@@ -1,0 +1,80 @@
+{% extends 'studentapp/student_base.html' %}
+
+{% block title %}{{ opportunity.title }} — IntelliCareer{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <a href="{% if kind == 'job' %}{% url 'studentapp:find_jobs' %}{% else %}{% url 'studentapp:find_internships' %}{% endif %}" style="color:var(--primary);font-weight:600;font-size:0.88rem;">&larr; Back to {% if kind == 'job' %}Find Jobs{% else %}Find Internships{% endif %}</a>
+      <h1 style="margin-top:0.35rem;">{{ opportunity.title }}</h1>
+      <p>{{ opportunity.company }} &middot; {{ opportunity.location }} &middot; {{ opportunity.work_mode }}</p>
+    </div>
+  </div>
+
+  <div class="grid-split">
+    <div>
+      <div class="panel">
+        <h2>Overview</h2>
+        <p style="color:#475569;">{{ opportunity.description }}</p>
+        <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-top:0.75rem;">
+          {% if kind == 'job' %}
+            <span class="badge badge-blue">{{ opportunity.job_type }}</span>
+            <span class="badge badge-green">{{ opportunity.salary }}</span>
+            <span class="badge badge-slate">{{ opportunity.experience }}</span>
+          {% else %}
+            <span class="badge badge-purple">{{ opportunity.duration }}</span>
+            <span class="badge badge-green">{{ opportunity.stipend }}</span>
+          {% endif %}
+          <span class="badge badge-purple">{{ opportunity.work_mode }}</span>
+        </div>
+      </div>
+
+      {% if opportunity.responsibility_list %}
+        <div class="panel">
+          <h3>Key Responsibilities</h3>
+          <ul>
+            {% for r in opportunity.responsibility_list %}<li>{{ r }}</li>{% endfor %}
+          </ul>
+        </div>
+      {% endif %}
+
+      {% if opportunity.requirement_list %}
+        <div class="panel">
+          <h3>Requirements</h3>
+          <ul>
+            {% for r in opportunity.requirement_list %}<li>{{ r }}</li>{% endfor %}
+          </ul>
+        </div>
+      {% endif %}
+    </div>
+
+    <div>
+      <div class="panel">
+        <h3>Application Status</h3>
+        {% if existing_app %}
+          <div class="alert alert-success">
+            Already Applied &middot; Status: <strong>{{ existing_app.status }}</strong>
+          </div>
+        {% else %}
+          <form method="post" action="{% url 'studentapp:apply_opportunity' opportunity.slug %}">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.path }}">
+            <div class="form-group">
+              <label for="oppNote">Cover Note / Portfolio URL (Optional)</label>
+              <textarea id="oppNote" name="note" rows="3" class="form-control" placeholder="Share a brief note or GitHub link..."></textarea>
+            </div>
+            <button type="submit" class="btn {% if kind == 'job' %}btn-primary{% else %}btn-secondary{% endif %}" style="width:100%;">Apply Now</button>
+          </form>
+        {% endif %}
+
+        <form method="post" action="{% url 'studentapp:toggle_saved' opportunity.slug %}" style="margin-top:0.75rem;">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.path }}">
+          <button type="submit" class="btn {% if is_saved %}btn-soft{% else %}btn-ghost{% endif %}" style="width:100%;">
+            {% if is_saved %}Saved ✓ (Remove){% else %}Save Listing{% endif %}
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+{% endblock %}

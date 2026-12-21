@@ -1,0 +1,104 @@
+{% extends 'companyapp/base.html' %}
+
+{% block title %}Aptitude Tests &amp; Results — IntelliCareer{% endblock %}
+
+{% block content %}
+  <div class="mb-4">
+    <h1 class="h3 fw-bold mb-1">Aptitude Test Management &amp; Result Analysis</h1>
+    <p class="text-muted mb-0">Create MCQ tests, assign them to job postings, and analyze real student submissions.</p>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-lg-5">
+      <div class="co-card p-4 h-100">
+        <h2 class="h6 fw-bold mb-3">Create New Aptitude Test</h2>
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="create_test">
+          <div class="mb-2"><label class="form-label small fw-semibold">Test Title *</label><input name="title" class="form-control" required placeholder="e.g., Backend Screening Test"></div>
+          <div class="mb-2"><label class="form-label small fw-semibold">Category</label>
+            <select name="category" class="form-select">
+              {% for c in categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="mb-2"><label class="form-label small fw-semibold">Assign to Job (Optional)</label>
+            <select name="opportunity" class="form-select">
+              <option value="">General</option>
+              {% for j in my_jobs %}<option value="{{ j.id }}">{{ j.title }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-6"><label class="form-label small fw-semibold">Duration (min)</label><input name="duration_minutes" type="number" class="form-control" value="15"></div>
+            <div class="col-6"><label class="form-label small fw-semibold">Passing Score %</label><input name="passing_score_pct" type="number" class="form-control" value="60"></div>
+          </div>
+          <div class="mb-3"><label class="form-label small fw-semibold">Description</label><textarea name="description" rows="2" class="form-control"></textarea></div>
+          <button type="submit" class="btn btn-ic-primary w-100">Create Test</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="col-lg-7">
+      <div class="co-card p-4 h-100">
+        <h2 class="h6 fw-bold mb-3">Your Tests &amp; Add MCQ Questions</h2>
+        {% for a in assignments %}
+          <div class="border rounded-3 p-3 mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <div>
+                <strong>{{ a.assessment.title }}</strong>
+                <span class="badge bg-primary-subtle text-primary ms-1">{{ a.category }}</span>
+                {% if a.is_closed %}<span class="badge bg-secondary ms-1">Closed</span>{% endif %}
+                <div class="small text-muted">{{ a.assessment.questions.count }} Qs &middot; {{ a.assessment.duration_minutes }} min &middot; Pass: {{ a.passing_score_pct }}%</div>
+              </div>
+              <form method="post">{% csrf_token %}<input type="hidden" name="action" value="toggle_close"><input type="hidden" name="assignment_id" value="{{ a.id }}"><button type="submit" class="btn btn-sm btn-outline-secondary">{% if a.is_closed %}Reopen{% else %}Close{% endif %}</button></form>
+            </div>
+            <details class="small">
+              <summary class="text-primary fw-semibold" style="cursor:pointer;">+ Add Question</summary>
+              <form method="post" class="mt-2">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="add_question">
+                <input type="hidden" name="assignment_id" value="{{ a.id }}">
+                <input name="question_text" class="form-control form-control-sm mb-2" required placeholder="Question text">
+                <div class="row g-1 mb-2">
+                  <div class="col-6"><input name="option_a" class="form-control form-control-sm" required placeholder="Option A"></div>
+                  <div class="col-6"><input name="option_b" class="form-control form-control-sm" required placeholder="Option B"></div>
+                  <div class="col-6"><input name="option_c" class="form-control form-control-sm" required placeholder="Option C"></div>
+                  <div class="col-6"><input name="option_d" class="form-control form-control-sm" required placeholder="Option D"></div>
+                </div>
+                <div class="d-flex gap-2">
+                  <select name="correct_option" class="form-select form-select-sm" style="width:auto;"><option value="A">Correct: A</option><option value="B">Correct: B</option><option value="C">Correct: C</option><option value="D">Correct: D</option></select>
+                  <button type="submit" class="btn btn-sm btn-ic-purple">Save Question</button>
+                </div>
+              </form>
+            </details>
+          </div>
+        {% empty %}
+          <p class="small text-muted mb-0">No recruiter aptitude tests created yet.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="co-card p-4">
+    <h2 class="h6 fw-bold mb-3">Candidate Attempt Results</h2>
+    {% if results %}
+      <div class="table-responsive">
+        <table class="table table-hover small mb-0">
+          <thead class="table-light"><tr><th>Candidate</th><th>Test</th><th>Score</th><th>Percentage</th><th>Taken At</th></tr></thead>
+          <tbody>
+            {% for r in results %}
+              <tr>
+                <td><strong>{{ r.user.get_full_name|default:r.user.username }}</strong></td>
+                <td>{{ r.assessment.title }}</td>
+                <td>{{ r.score }} / {{ r.total_questions }}</td>
+                <td><span class="badge {% if r.percentage >= 60 %}bg-success-subtle text-success{% else %}bg-danger-subtle text-danger{% endif %}">{{ r.percentage }}%</span></td>
+                <td>{{ r.taken_at|date:"d M Y, H:i" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="small text-muted mb-0">No student attempts recorded yet for your tests.</p>
+    {% endif %}
+  </div>
+{% endblock %}

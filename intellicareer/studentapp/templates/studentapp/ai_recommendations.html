@@ -1,0 +1,89 @@
+{% extends 'studentapp/student_base.html' %}
+
+{% block title %}AI Recommendations — IntelliCareer{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h1>AI Job, Career Path &amp; Course Recommendations</h1>
+      <p>Powered by real TF-IDF + Cosine Similarity comparing your profile &amp; uploaded resume skills.</p>
+    </div>
+  </div>
+
+  <div class="panel">
+    <form method="post">
+      {% csrf_token %}
+      <div class="form-group">
+        <label for="recSkills">Your Skills (leave blank to auto-use profile + uploaded resume)</label>
+        <input id="recSkills" name="skills" class="form-control" value="{{ student_skills|join:', ' }}" placeholder="Python, Django, SQL, Git, HTML">
+      </div>
+      <button type="submit" class="btn btn-primary">Generate Career &amp; Course Recommendations</button>
+    </form>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-bottom:0.8rem;">AI-Matched Jobs &amp; Internships</h2>
+    <div class="grid-2">
+      {% for jr in job_recs %}
+        <div class="opp-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>{{ jr.title }}</strong>
+            <span class="badge badge-blue">{{ jr.match_score }}% Match</span>
+          </div>
+          <small style="color:var(--muted);">{{ jr.company }} &middot; {{ jr.location }} &middot; {{ jr.work_mode }}</small>
+          <p style="margin:0.35rem 0;font-size:0.85rem;color:#334155;">{{ jr.explanation }}</p>
+          <div class="skills-row">
+            {% for sk in jr.matching_skills %}<span class="badge badge-green">{{ sk }}</span>{% endfor %}
+            {% for sk in jr.missing_skills %}<span class="badge badge-amber">Missing: {{ sk }}</span>{% endfor %}
+          </div>
+          <div class="opp-actions">
+            {% if jr.opportunity_type == 'job' %}
+              <a href="{% url 'studentapp:job_detail' jr.slug %}" class="btn btn-soft btn-sm">Open Job</a>
+            {% else %}
+              <a href="{% url 'studentapp:internship_detail' jr.slug %}" class="btn btn-soft btn-sm">Open Internship</a>
+            {% endif %}
+          </div>
+        </div>
+      {% empty %}
+        <p style="color:var(--muted);">No active opportunities available.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="panel">
+      <h2 style="margin-bottom:0.8rem;">Top 5 Career Path Recommendations</h2>
+      {% if career_rec %}
+        {% for c in career_rec.recommendations %}
+          <div style="padding:0.75rem 0;border-bottom:1px solid var(--border);">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong>{{ c.role }}</strong>
+              <span class="badge badge-purple">{{ c.match_score }}%</span>
+            </div>
+            <p style="margin:0.25rem 0;font-size:0.85rem;color:var(--muted);">{{ c.explanation }}</p>
+            {% if c.skill_gaps %}<small>Skill Gaps: <strong>{{ c.skill_gaps|join:", " }}</strong></small>{% endif %}
+          </div>
+        {% endfor %}
+      {% else %}
+        <p style="color:var(--muted);">Click <strong>Generate Career &amp; Course Recommendations</strong> above to calculate your top 5 career paths.</p>
+      {% endif %}
+    </div>
+
+    <div class="panel">
+      <h2 style="margin-bottom:0.8rem;">Recommended Courses</h2>
+      {% if course_rec %}
+        {% for co in course_rec.courses %}
+          <div class="list-row">
+            <div>
+              <strong>{{ co.title }}</strong><br>
+              <small style="color:var(--muted);">{{ co.platform }} &middot; {{ co.level }}</small>
+            </div>
+            <a href="{{ co.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-soft btn-sm">Open</a>
+          </div>
+        {% endfor %}
+      {% else %}
+        <p style="color:var(--muted);">Generate recommendations to receive courses matched to your missing skills.</p>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

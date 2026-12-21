@@ -1,0 +1,145 @@
+{% extends 'studentapp/student_base.html' %}
+
+{% block title %}AI Skill Gap Analyzer — IntelliCareer{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h1>AI Skill Gap Analysis</h1>
+      <p>Compare your current profile and resume skills against any active job or career path to build a prioritized learning roadmap.</p>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-bottom:0.8rem;">Run Skill Gap Comparison</h2>
+    <p style="font-size:0.88rem;color:var(--muted);margin-bottom:0.85rem;">
+      Your detected skills ({{ student_skills|length }}):
+      {% if student_skills %}
+        <strong>{{ student_skills|join:", " }}</strong>
+      {% else %}
+        <em>None detected yet — update your profile or upload a resume first.</em>
+      {% endif %}
+    </p>
+    <form method="post">
+      {% csrf_token %}
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem;align-items:end;">
+        <div class="form-group" style="margin-bottom:0;">
+          <label for="sgJob">Target Job / Internship</label>
+          <select id="sgJob" name="opportunity_id" class="form-control">
+            <option value="">-- Select a job listing --</option>
+            {% for job in jobs %}
+              <option value="{{ job.id }}">{{ job.title }} — {{ job.company }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label for="sgRole">Or Target Career Path</label>
+          <select id="sgRole" name="career_role" class="form-control">
+            <option value="">-- Select a career path --</option>
+            {% for role in career_roles %}
+              <option value="{{ role }}">{{ role }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <button type="submit" class="btn btn-primary">Analyze Skill Gaps</button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  {% if latest %}
+    <div class="panel" style="border-left:4px solid var(--primary);">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;">
+        <div>
+          <h2 style="margin:0;">{{ latest.target_role }}</h2>
+          <small style="color:var(--muted);">{{ latest.method }} &middot; {{ latest.created_at|date:"d M Y, H:i" }}</small>
+        </div>
+        <span class="badge {% if latest.coverage_pct >= 70 %}badge-green{% elif latest.coverage_pct >= 40 %}badge-blue{% else %}badge-purple{% endif %}" style="font-size:0.95rem;padding:0.4rem 0.8rem;">
+          {{ latest.coverage_pct }}% Skill Coverage
+        </span>
+      </div>
+
+      <div style="background:#e2e8f0;border-radius:999px;height:10px;overflow:hidden;margin:1rem 0;">
+        <div style="width:{{ latest.coverage_pct }}%;height:100%;background:linear-gradient(90deg,#2563EB,#7C3AED);"></div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;margin-top:1rem;">
+        <div>
+          <h3 style="font-size:0.95rem;color:#15803d;">Matching Skills ({{ latest.matching_skills|length }})</h3>
+          <div class="skills-row">
+            {% for s in latest.matching_skills %}<span class="badge badge-green">{{ s }}</span>{% empty %}<small style="color:var(--muted);">None matched yet.</small>{% endfor %}
+          </div>
+        </div>
+        <div>
+          <h3 style="font-size:0.95rem;color:#b91c1c;">Missing Technical Skills ({{ latest.missing_technical_skills|length }})</h3>
+          <div class="skills-row">
+            {% for s in latest.missing_technical_skills %}<span class="badge badge-purple">{{ s }}</span>{% empty %}<small style="color:var(--muted);">No technical gaps detected!</small>{% endfor %}
+          </div>
+        </div>
+        <div>
+          <h3 style="font-size:0.95rem;color:#475569;">Missing Soft Skills ({{ latest.missing_soft_skills|length }})</h3>
+          <div class="skills-row">
+            {% for s in latest.missing_soft_skills %}<span class="skill-tag">{{ s }}</span>{% empty %}<small style="color:var(--muted);">No soft skill gaps listed.</small>{% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2 style="margin-bottom:0.8rem;">Personalized Learning Roadmap</h2>
+      {% for phase in latest.learning_roadmap %}
+        <div style="padding:0.85rem 1rem;background:#f8fafc;border:1px solid var(--border);border-radius:10px;margin-bottom:0.65rem;">
+          <strong>{{ phase.phase }}</strong>
+          <div class="skills-row" style="margin:0.4rem 0;">
+            {% for f in phase.focus_skills %}<span class="badge badge-blue">{{ f }}</span>{% endfor %}
+          </div>
+          <p style="margin:0;font-size:0.88rem;color:var(--muted);">{{ phase.action }}</p>
+        </div>
+      {% endfor %}
+    </div>
+
+    {% if latest.recommended_courses %}
+      <div class="panel">
+        <h2 style="margin-bottom:0.8rem;">Recommended Catalog Courses</h2>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0.9rem;">
+          {% for c in latest.recommended_courses %}
+            <div style="border:1px solid var(--border);border-radius:12px;padding:0.95rem;">
+              <div style="display:flex;justify-content:space-between;gap:0.5rem;">
+                <strong>{{ c.title }}</strong>
+                <span class="badge badge-blue">{{ c.platform }}</span>
+              </div>
+              <p style="font-size:0.84rem;color:var(--muted);margin:0.4rem 0;">{{ c.reason }}</p>
+              <a href="{{ c.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Open Course &rarr;</a>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+  {% else %}
+    <div class="panel" style="text-align:center;color:var(--muted);padding:2rem;">
+      No skill gap analyses saved yet. Choose a job or career path above to generate your first roadmap.
+    </div>
+  {% endif %}
+
+  {% if history %}
+    <div class="panel">
+      <h2 style="margin-bottom:0.75rem;">Recent Analyses</h2>
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead><tr><th>Target</th><th>Coverage</th><th>Technical Gaps</th><th>Date</th></tr></thead>
+          <tbody>
+            {% for row in history %}
+              <tr>
+                <td><strong>{{ row.target_role }}</strong></td>
+                <td>{{ row.coverage_pct }}%</td>
+                <td>{{ row.missing_technical_skills|join:", "|default:"None" }}</td>
+                <td>{{ row.created_at|date:"d M Y" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endif %}
+{% endblock %}

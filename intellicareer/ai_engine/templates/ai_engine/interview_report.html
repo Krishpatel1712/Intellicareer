@@ -1,0 +1,81 @@
+{% extends base_tpl %}
+
+{% block title %}Interview Performance Report — {{ session.job_role }}{% endblock %}
+
+{% block content %}
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;margin-bottom:1.25rem;">
+    <div>
+      <h1 style="font-size:1.5rem;margin:0;">Interview Performance Report</h1>
+      <p style="color:#64748b;margin:0.2rem 0 0;font-size:0.9rem;">
+        {{ session.job_role }} &middot; {{ report.answered_questions }}/{{ report.total_questions }} answered &middot; Generated {{ report.generated_at|date:"d M Y, H:i" }}
+      </p>
+    </div>
+    <span style="background:#2563EB;color:#fff;padding:0.45rem 0.95rem;border-radius:999px;font-weight:700;">
+      Overall Score: {{ report.overall_score }}/100
+    </span>
+  </div>
+
+  <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:0.85rem 1rem;margin-bottom:1.25rem;font-size:0.86rem;color:#1e3a8a;">
+    <strong>Transparency Note:</strong> {{ report.limitations_note }}
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;margin-bottom:1.25rem;">
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:1rem;">
+      <div style="font-weight:700;color:#15803d;margin-bottom:0.4rem;">Strong Areas</div>
+      {% if report.strong_areas %}
+        <ul style="margin:0;padding-left:1.1rem;font-size:0.88rem;">{% for item in report.strong_areas %}<li>{{ item }}</li>{% endfor %}</ul>
+      {% else %}
+        <small style="color:#64748b;">No areas scored 70+ yet.</small>
+      {% endif %}
+    </div>
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:1rem;">
+      <div style="font-weight:700;color:#b91c1c;margin-bottom:0.4rem;">Weak / Unanswered Areas</div>
+      {% if report.weak_areas %}
+        <ul style="margin:0;padding-left:1.1rem;font-size:0.88rem;">{% for item in report.weak_areas %}<li>{{ item }}</li>{% endfor %}</ul>
+      {% else %}
+        <small style="color:#64748b;">Great job — no weak areas flagged!</small>
+      {% endif %}
+    </div>
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:1rem;">
+      <div style="font-weight:700;color:#7C3AED;margin-bottom:0.4rem;">Technical Concept Gaps</div>
+      {% if report.technical_skill_gaps %}
+        <div style="display:flex;flex-wrap:wrap;gap:0.35rem;">
+          {% for g in report.technical_skill_gaps %}<span style="background:#f3e8ff;color:#6d28d9;padding:0.2rem 0.55rem;border-radius:999px;font-size:0.78rem;font-weight:600;">{{ g }}</span>{% endfor %}
+        </div>
+      {% else %}
+        <small style="color:#64748b;">All expected concepts covered.</small>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if report.recommendations %}
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:1rem;margin-bottom:1.25rem;">
+      <h2 style="font-size:1.05rem;margin:0 0 0.5rem;">Recommendations</h2>
+      <ul style="margin:0;padding-left:1.2rem;font-size:0.9rem;">
+        {% for rec in report.recommendations %}<li>{{ rec }}</li>{% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:1rem;">
+    <h2 style="font-size:1.05rem;margin:0 0 0.75rem;">Question-by-Question Breakdown</h2>
+    {% for q in report.question_breakdown %}
+      <div style="border-bottom:1px solid #f1f5f9;padding:0.8rem 0;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+          <strong>Q{{ q.order }} ({{ q.topic }}): {{ q.question_text }}</strong>
+          {% if q.answered %}
+            <span style="background:#dbeafe;color:#1d4ed8;padding:0.2rem 0.6rem;border-radius:999px;font-size:0.8rem;font-weight:600;">{{ q.overall_score }}/100</span>
+          {% else %}
+            <span style="background:#f1f5f9;color:#64748b;padding:0.2rem 0.6rem;border-radius:999px;font-size:0.8rem;">Unanswered</span>
+          {% endif %}
+        </div>
+        {% if q.answered %}
+          <small style="color:#475569;display:block;margin-top:0.25rem;">
+            Accuracy: {{ q.accuracy_score }} &middot; Relevance: {{ q.relevance_score }} &middot; Completeness: {{ q.completeness_score }}
+          </small>
+        {% endif %}
+        <p style="margin:0.25rem 0 0;font-size:0.86rem;color:#64748b;">{{ q.feedback }}</p>
+      </div>
+    {% endfor %}
+  </div>
+{% endblock %}

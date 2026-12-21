@@ -1,0 +1,117 @@
+{% extends 'accountapp/base.html' %}
+
+{% block title %}Admin Dashboard — IntelliCareer{% endblock %}
+
+{% block content %}
+  <section class="page-banner">
+    <div class="container" style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:1rem;">
+      <div>
+        <span class="section-kicker">Admin Control Panel</span>
+        <h1>Welcome, {{ user.first_name|default:user.username }}!</h1>
+        <p>Monitor verified user accounts, opportunities, applications, and incoming contact messages.</p>
+      </div>
+      <a href="{% url 'accountapp:opportunity_create' %}" class="btn btn-primary">+ Add Opportunity</a>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="dashboard-grid">
+        <div class="dash-stat">
+          <div class="dash-stat-label">Total Accounts</div>
+          <div class="dash-stat-value">{{ total_users }}</div>
+        </div>
+        <div class="dash-stat green">
+          <div class="dash-stat-label">Opportunities</div>
+          <div class="dash-stat-value">{{ opportunity_count }}</div>
+        </div>
+        <div class="dash-stat purple">
+          <div class="dash-stat-label">Applications / New Messages</div>
+          <div class="dash-stat-value">{{ application_count }} / {{ contact_count }}</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Recent Registered Profiles</h2>
+        <div class="data-table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>User</th>
+                <th>Email</th>
+                <th>Role</th>
+                <th>Profile Complete</th>
+                <th>Joined</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for p in recent_profiles %}
+                <tr>
+                  <td><strong>{{ p.user.get_full_name|default:p.user.username }}</strong></td>
+                  <td>{{ p.user.email }}</td>
+                  <td><span class="badge {% if p.role == 'admin' %}badge-amber{% elif p.role == 'recruiter' %}badge-purple{% else %}badge-blue{% endif %}">{{ p.get_role_display }}</span></td>
+                  <td>{% if p.profile_completed %}Yes{% else %}Pending{% endif %}</td>
+                  <td>{{ p.created_at|date:"d M Y" }}</td>
+                </tr>
+              {% empty %}
+                <tr><td colspan="5" style="text-align:center;color:var(--text-muted);">No user profiles yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Contact Messages</h2>
+        {% if recent_messages %}
+          <div class="data-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Sender</th>
+                  <th>Subject &amp; Message</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for msg in recent_messages %}
+                  <tr>
+                    <td>
+                      <strong>{{ msg.name }}</strong><br>
+                      <small style="color:var(--text-muted);">{{ msg.email }}</small>
+                    </td>
+                    <td>
+                      <strong>{{ msg.subject }}</strong><br>
+                      <small style="color:var(--text-muted);">{{ msg.message|truncatewords:20 }}</small>
+                    </td>
+                    <td><span class="badge {% if msg.status == 'Resolved' %}badge-green{% elif msg.status == 'Reviewed' %}badge-blue{% else %}badge-amber{% endif %}">{{ msg.status }}</span></td>
+                    <td>
+                      <div style="display:flex;gap:0.4rem;align-items:center;flex-wrap:wrap;">
+                        <form method="post" action="{% url 'accountapp:contact_message_status' msg.pk %}" style="display:flex;gap:0.35rem;align-items:center;">
+                          {% csrf_token %}
+                          <select name="status" class="filter-select" style="padding:0.35rem 0.55rem;width:auto;">
+                            {% for s in message_statuses %}
+                              <option value="{{ s }}" {% if msg.status == s %}selected{% endif %}>{{ s }}</option>
+                            {% endfor %}
+                          </select>
+                          <button type="submit" class="btn btn-soft btn-sm">Update</button>
+                        </form>
+                        <form method="post" action="{% url 'accountapp:contact_message_delete' msg.pk %}">
+                          {% csrf_token %}
+                          <button type="submit" class="btn btn-ghost btn-sm" style="color:var(--danger);">Delete</button>
+                        </form>
+                      </div>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p style="color:var(--text-muted);margin:0;">No contact messages submitted yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+{% endblock %}

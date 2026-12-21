@@ -1,0 +1,76 @@
+{% extends 'studentapp/student_base.html' %}
+
+{% block title %}Find Internships — IntelliCareer{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h1>Find Internships</h1>
+      <p>Discover student-friendly internships by company, location, skills, or duration.</p>
+    </div>
+  </div>
+
+  <form method="get" class="filter-bar" style="grid-template-columns:1.3fr 1fr 1fr 0.9fr auto;">
+    <input type="text" name="q" value="{{ filters.q }}" class="form-control" placeholder="Role or company">
+    <input type="text" name="location" value="{{ filters.location }}" class="form-control" placeholder="Location or Remote">
+    <input type="text" name="skills" value="{{ filters.skills }}" class="form-control" placeholder="Skill (Python, Figma...)">
+    <select name="duration" class="form-control">
+      <option value="">Any Duration</option>
+      <option value="3" {% if filters.duration == '3' %}selected{% endif %}>3 Months</option>
+      <option value="4" {% if filters.duration == '4' %}selected{% endif %}>4 Months</option>
+      <option value="6" {% if filters.duration == '6' %}selected{% endif %}>6 Months</option>
+    </select>
+    <button type="submit" class="btn btn-secondary">Filter</button>
+  </form>
+
+  {% if internships %}
+    <div class="grid-2">
+      {% for intern in internships %}
+        <article class="opp-card">
+          <div class="opp-card-head">
+            <div class="company-logo" style="background: {{ intern.logo_bg }};">{{ intern.company_initials }}</div>
+            <div>
+              <h3 style="margin:0;font-size:1.05rem;">{{ intern.title }}</h3>
+              <small style="color:var(--muted);">{{ intern.company }} &middot; {{ intern.location }}</small>
+            </div>
+          </div>
+          <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+            <span class="badge badge-green">{{ intern.work_mode }}</span>
+            <span class="badge badge-purple">{{ intern.duration }}</span>
+            <span class="badge badge-blue">{{ intern.stipend }}</span>
+            {% if intern.is_sample %}<span class="badge badge-amber">Sample</span>{% endif %}
+          </div>
+          <div class="skills-row">
+            {% for sk in intern.skill_list %}<span class="skill-tag">{{ sk }}</span>{% endfor %}
+          </div>
+          <div class="opp-actions">
+            <a href="{% url 'studentapp:internship_detail' intern.slug %}" class="btn btn-soft btn-sm">Details</a>
+            <div style="display:flex;gap:0.45rem;">
+              <form method="post" action="{% url 'studentapp:toggle_saved' intern.slug %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <button type="submit" class="btn {% if intern.id in saved_ids %}btn-soft{% else %}btn-ghost{% endif %} btn-sm">
+                  {% if intern.id in saved_ids %}Saved{% else %}Save{% endif %}
+                </button>
+              </form>
+              {% if intern.id in applied_map %}
+                <span class="badge badge-green" style="padding:0.4rem 0.7rem;">Applied</span>
+              {% else %}
+                <form method="post" action="{% url 'studentapp:apply_opportunity' intern.slug %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                  <button type="submit" class="btn btn-secondary btn-sm">Apply Now</button>
+                </form>
+              {% endif %}
+            </div>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="panel" style="text-align:center;">
+      <p style="color:var(--muted);">No internships matched your search criteria.</p>
+      <a href="{% url 'studentapp:find_internships' %}" class="btn btn-secondary btn-sm">Clear Filters</a>
+    </div>
+  {% endif %}
+{% endblock %}

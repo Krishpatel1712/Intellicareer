@@ -1,0 +1,131 @@
+{% extends 'accountapp/base.html' %}
+
+{% block title %}{{ opportunity.title }} — IntelliCareer{% endblock %}
+
+{% block content %}
+  <section class="page-banner">
+    <div class="container">
+      <a href="{% if kind == 'job' %}{% url 'accountapp:jobs' %}{% else %}{% url 'accountapp:internships' %}{% endif %}" class="card-link" style="margin-bottom:0.85rem;">
+        &larr; Back to {% if kind == 'job' %}All Jobs{% else %}All Internships{% endif %}
+      </a>
+      <div style="display:flex;align-items:center;gap:1.1rem;flex-wrap:wrap;margin-top:0.4rem;">
+        <div class="company-logo" style="width:60px;height:60px;font-size:1.25rem;background:{{ opportunity.logo_bg }};">{{ opportunity.company_initials }}</div>
+        <div>
+          <h1 style="margin:0 0 0.2rem;">{{ opportunity.title }}</h1>
+          <p style="margin:0;"><strong>{{ opportunity.company }}</strong> &middot; {{ opportunity.location }} &middot; {{ opportunity.work_mode }}</p>
+        </div>
+      </div>
+      {% if opportunity.is_sample %}
+        <span class="demo-notice">Demo Content: Sample {{ kind }} listing for demonstration purposes — not a real vacancy.</span>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="detail-grid">
+        <div>
+          <div class="panel">
+            <h2>Role Overview</h2>
+            <p style="color:#475569;margin-top:0;">{{ opportunity.description }}</p>
+            <div class="badges-row" style="margin-top:1rem;">
+              {% if kind == 'job' %}
+                {% if opportunity.job_type %}<span class="badge badge-blue">{{ opportunity.job_type }}</span>{% endif %}
+                {% if opportunity.experience %}<span class="badge badge-slate">{{ opportunity.experience }}</span>{% endif %}
+                {% if opportunity.salary %}<span class="badge badge-green">{{ opportunity.salary }}</span>{% endif %}
+              {% else %}
+                {% if opportunity.duration %}<span class="badge badge-purple">{{ opportunity.duration }}</span>{% endif %}
+                {% if opportunity.stipend %}<span class="badge badge-green">{{ opportunity.stipend }}</span>{% endif %}
+              {% endif %}
+              <span class="badge badge-purple">{{ opportunity.work_mode }}</span>
+            </div>
+          </div>
+
+          {% if opportunity.responsibility_list %}
+            <div class="panel">
+              <h3>Key Responsibilities</h3>
+              <ul class="clean-list">
+                {% for item in opportunity.responsibility_list %}
+                  <li>{{ item }}</li>
+                {% endfor %}
+              </ul>
+            </div>
+          {% endif %}
+
+          {% if opportunity.requirement_list %}
+            <div class="panel">
+              <h3>Requirements</h3>
+              <ul class="clean-list">
+                {% for item in opportunity.requirement_list %}
+                  <li>{{ item }}</li>
+                {% endfor %}
+              </ul>
+            </div>
+          {% endif %}
+
+          <div class="panel">
+            <h3>Required Skills</h3>
+            <div class="skills-row" style="margin-bottom:0;">
+              {% for skill in opportunity.skill_list %}
+                <span class="skill-tag">{{ skill }}</span>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+
+        <aside>
+          <div class="panel">
+            <h3>Apply for This {% if kind == 'job' %}Job{% else %}Internship{% endif %}</h3>
+            {% if already_applied %}
+              <div class="alert alert-success" style="margin-bottom:1rem;">
+                Application submitted and saved in the database!
+              </div>
+            {% endif %}
+            <form method="post">
+              {% csrf_token %}
+              <div class="form-group">
+                <label for="appName">Full Name</label>
+                <input id="appName" name="full_name" type="text" class="form-control" required value="{% if user.is_authenticated %}{{ user.get_full_name|default:user.username }}{% endif %}" placeholder="Enter your full name">
+              </div>
+              <div class="form-group">
+                <label for="appEmail">Email Address</label>
+                <input id="appEmail" name="email" type="email" class="form-control" required value="{% if user.is_authenticated %}{{ user.email }}{% endif %}" placeholder="you@example.com">
+              </div>
+              <div class="form-group">
+                <label for="appNote">Short Note / Portfolio Link (Optional)</label>
+                <textarea id="appNote" name="note" rows="3" class="form-control" placeholder="Share a GitHub/portfolio URL or brief introduction..."></textarea>
+              </div>
+              <button type="submit" class="btn {% if kind == 'job' %}btn-primary{% else %}btn-secondary{% endif %}" style="width:100%;">
+                {% if already_applied %}Application Submitted{% else %}Submit Application{% endif %}
+              </button>
+            </form>
+
+            {% if user.is_authenticated %}
+              <form method="post" action="{% url 'accountapp:saved_toggle' opportunity.slug %}" style="margin-top:0.75rem;">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.path }}">
+                <button type="submit" class="btn {% if is_saved %}btn-soft{% else %}btn-ghost{% endif %}" style="width:100%;">
+                  {% if is_saved %}Saved to Dashboard ✓ (Remove){% else %}Save to Dashboard{% endif %}
+                </button>
+              </form>
+            {% else %}
+              <button
+                type="button"
+                class="btn btn-ghost"
+                style="width:100%;margin-top:0.75rem;"
+                data-save-id="{{ kind }}-{{ opportunity.slug }}"
+                data-save-title="{{ opportunity.title }}"
+                data-save-company="{{ opportunity.company }}"
+                data-save-kind="{{ kind }}"
+                data-save-url="{{ request.path }}"
+                data-save-label="text"
+              >
+                Save This Opportunity
+              </button>
+            {% endif %}
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+{% endblock %}

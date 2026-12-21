@@ -1,0 +1,84 @@
+{% extends 'studentapp/student_base.html' %}
+
+{% block title %}{{ assessment.title }} — Skill Assessment{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <a href="{% url 'studentapp:skill_assessment' %}" style="color:var(--primary);font-weight:600;font-size:0.88rem;">&larr; Back to Assessments</a>
+      <h1 style="margin-top:0.3rem;">{{ assessment.title }}</h1>
+      <p>{{ assessment.description }} &middot; {{ assessment.difficulty }} &middot; {{ questions|length }} Questions</p>
+    </div>
+  </div>
+
+  {% if result_obj %}
+    <div class="panel" style="border-left:5px solid {% if result_obj.percentage >= 70 %}var(--success){% else %}var(--warning){% endif %};">
+      <h2>Your Score: {{ result_obj.score }} / {{ result_obj.total_questions }} ({{ result_obj.percentage }}%)</h2>
+      <p style="margin:0.35rem 0 0;color:var(--muted);">Result saved to your assessment history.</p>
+    </div>
+
+    <div class="panel">
+      <h2 style="margin-bottom:0.85rem;">Answer Review</h2>
+      {% for item in review_items %}
+        <div style="padding:0.9rem 0;border-bottom:1px solid var(--border);">
+          <div>
+            <span class="badge {% if item.is_correct %}badge-green{% else %}badge-red{% endif %}">{% if item.is_correct %}Correct{% else %}Incorrect{% endif %}</span>
+            <strong style="margin-left:0.4rem;">Q{{ forloop.counter }}. {{ item.question.question_text }}</strong>
+          </div>
+          <div style="margin-top:0.35rem;font-size:0.88rem;">
+            Your answer: <strong>{{ item.picked_text }}</strong>
+            {% if not item.is_correct %} &middot; Correct answer: <strong style="color:var(--success);">{{ item.correct_text }}</strong>{% endif %}
+          </div>
+          {% if item.question.explanation %}
+            <small style="color:var(--muted);display:block;margin-top:0.2rem;">{{ item.question.explanation }}</small>
+          {% endif %}
+        </div>
+      {% endfor %}
+      <div style="margin-top:1rem;display:flex;gap:0.65rem;">
+        <a href="{% url 'studentapp:take_assessment' assessment.slug %}" class="btn btn-outline btn-sm">Retake Test</a>
+        <a href="{% url 'studentapp:skill_assessment' %}" class="btn btn-primary btn-sm">All Assessments</a>
+      </div>
+    </div>
+  {% else %}
+    <div class="panel" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;border-left:4px solid var(--primary);">
+      <span style="font-size:0.9rem;color:var(--muted);">Time remaining (auto-submits when time reaches 00:00):</span>
+      <strong id="assessTimer" style="font-size:1.2rem;color:var(--primary);">{{ assessment.duration_minutes }}:00</strong>
+    </div>
+    <div class="panel">
+      <form method="post" id="assessForm">
+        {% csrf_token %}
+        {% for q in questions %}
+          <div style="padding:1rem 0;border-bottom:1px solid var(--border);">
+            <p style="margin:0 0 0.6rem;font-weight:600;">Q{{ forloop.counter }}. {{ q.question_text }}</p>
+            <div style="display:grid;gap:0.4rem;">
+              <label style="display:flex;gap:0.5rem;align-items:center;cursor:pointer;"><input type="radio" name="q_{{ q.id }}" value="A"> A. {{ q.option_a }}</label>
+              <label style="display:flex;gap:0.5rem;align-items:center;cursor:pointer;"><input type="radio" name="q_{{ q.id }}" value="B"> B. {{ q.option_b }}</label>
+              <label style="display:flex;gap:0.5rem;align-items:center;cursor:pointer;"><input type="radio" name="q_{{ q.id }}" value="C"> C. {{ q.option_c }}</label>
+              <label style="display:flex;gap:0.5rem;align-items:center;cursor:pointer;"><input type="radio" name="q_{{ q.id }}" value="D"> D. {{ q.option_d }}</label>
+            </div>
+          </div>
+        {% endfor %}
+        <button type="submit" class="btn btn-primary" style="margin-top:1.1rem;">Submit Assessment</button>
+      </form>
+    </div>
+    <script>
+      (function () {
+        let secs = {{ assessment.duration_minutes }} * 60;
+        const el = document.getElementById("assessTimer");
+        const form = document.getElementById("assessForm");
+        if (!el || !form) return;
+        const tick = setInterval(() => {
+          secs -= 1;
+          const m = Math.max(0, Math.floor(secs / 60));
+          const s = Math.max(0, secs % 60);
+          el.textContent = String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+          if (secs <= 60) el.style.color = "#dc2626";
+          if (secs <= 0) {
+            clearInterval(tick);
+            form.submit();
+          }
+        }, 1000);
+      })();
+    </script>
+  {% endif %}
+{% endblock %}

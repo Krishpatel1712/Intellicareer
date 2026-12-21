@@ -1,0 +1,108 @@
+{% extends 'studentapp/student_base.html' %}
+
+{% block title %}AI Resume Analyzer — IntelliCareer{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h1>AI Resume Management &amp; Scoring</h1>
+      <p>Upload a PDF or DOCX resume, review extracted details, and run explainable 6-dimension AI scoring against any job description.</p>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <!-- Upload Resume -->
+    <div class="panel">
+      <h2 style="margin-bottom:0.8rem;">1. Upload Resume (PDF / DOCX / TXT, max 5 MB)</h2>
+      <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="upload">
+        <div class="form-group">
+          <input type="file" name="file" accept=".pdf,.docx,.txt" class="form-control" required>
+        </div>
+        <button type="submit" class="btn btn-primary">Upload &amp; Extract Resume</button>
+      </form>
+
+      {% if current_resume %}
+        <hr style="border:none;border-top:1px solid var(--border);margin:1.2rem 0;">
+        <h3>Review &amp; Edit Extracted Details</h3>
+        <small style="color:var(--muted);">Method: {{ current_resume.extraction_method }} &middot; File: {{ current_resume.original_filename }}</small>
+        <form method="post" style="margin-top:0.8rem;">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="update_parsed">
+          <div class="grid-2">
+            <div class="form-group"><label>Name</label><input name="p_name" class="form-control" value="{{ current_resume.parsed_data.name|default:'' }}"></div>
+            <div class="form-group"><label>Email</label><input name="p_email" class="form-control" value="{{ current_resume.parsed_data.email|default:'' }}"></div>
+          </div>
+          <div class="form-group"><label>Phone</label><input name="p_phone" class="form-control" value="{{ current_resume.parsed_data.phone|default:'' }}"></div>
+          <div class="form-group"><label>Technical Skills (comma-separated)</label><input name="p_skills" class="form-control" value="{{ current_resume.parsed_data.technical_skills|join:', ' }}"></div>
+          <div class="form-group"><label>Soft Skills (comma-separated)</label><input name="p_soft" class="form-control" value="{{ current_resume.parsed_data.soft_skills|join:', ' }}"></div>
+          <button type="submit" class="btn btn-outline btn-sm">Save Extracted Edits</button>
+        </form>
+      {% endif %}
+    </div>
+
+    <!-- Run Analysis -->
+    <div class="panel">
+      <h2 style="margin-bottom:0.8rem;">2. Run Explainable AI Scoring</h2>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="analyze">
+        <div class="form-group">
+          <label for="targetJob">Optional Target Job (for TF-IDF Job-Specific Match)</label>
+          <select id="targetJob" name="target_opportunity" class="form-control">
+            <option value="">General Resume Evaluation</option>
+            {% for j in jobs %}
+              <option value="{{ j.id }}">{{ j.title }} — {{ j.company }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button type="submit" class="btn btn-secondary">Analyze &amp; Score Resume</button>
+      </form>
+
+      {% if resume_history %}
+        <hr style="border:none;border-top:1px solid var(--border);margin:1.2rem 0;">
+        <h3>Upload History</h3>
+        {% for rh in resume_history %}
+          <div class="list-row">
+            <div>
+              <strong>{{ rh.original_filename }}</strong> {% if rh.is_current %}<span class="badge badge-green">Active</span>{% endif %}<br>
+              <small style="color:var(--muted);">{{ rh.uploaded_at|date:"d M Y, H:i" }} &middot; {{ rh.file_type|upper }}</small>
+            </div>
+          </div>
+        {% endfor %}
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Analysis History -->
+  <div class="panel">
+    <h2 style="margin-bottom:0.9rem;">Resume Analysis History</h2>
+    {% for a in analyses %}
+      <div style="border:1px solid var(--border);border-radius:14px;padding:1.1rem;margin-bottom:0.9rem;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+          <div>
+            <strong>Overall Score: {{ a.overall_score }}/100</strong>
+            {% if a.job_match_score is not None %}
+              <span class="badge badge-purple" style="margin-left:0.4rem;">Job Match ({{ a.target_opportunity.title }}): {{ a.job_match_score }}%</span>
+            {% endif %}
+          </div>
+          <small style="color:var(--muted);">{{ a.created_at|date:"d M Y, H:i" }} &middot; {{ a.scoring_method }}</small>
+        </div>
+        <div class="skills-row" style="margin:0.75rem 0;">
+          <span class="skill-tag">Tech: {{ a.technical_score }}</span>
+          <span class="skill-tag">Soft: {{ a.soft_skills_score }}</span>
+          <span class="skill-tag">Education: {{ a.education_score }}</span>
+          <span class="skill-tag">Experience: {{ a.experience_score }}</span>
+          <span class="skill-tag">Projects: {{ a.projects_score }}</span>
+          <span class="skill-tag">Certs: {{ a.certifications_score }}</span>
+        </div>
+        {% if a.strengths %}<p style="margin:0.35rem 0;font-size:0.88rem;"><strong>Strengths:</strong> {{ a.strengths|join:" · " }}</p>{% endif %}
+        {% if a.suggestions %}<p style="margin:0.35rem 0;font-size:0.88rem;"><strong>Suggestions:</strong> {{ a.suggestions|join:" · " }}</p>{% endif %}
+        {% if a.recommended_skills %}<p style="margin:0.35rem 0;font-size:0.88rem;"><strong>Skills to Learn:</strong> {{ a.recommended_skills|join:", " }}</p>{% endif %}
+      </div>
+    {% empty %}
+      <p style="margin:0;color:var(--muted);">No resume evaluations yet. Upload a PDF/DOCX resume and click Analyze.</p>
+    {% endfor %}
+  </div>
+{% endblock %}

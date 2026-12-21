@@ -1,0 +1,51 @@
+{% extends 'companyapp/base.html' %}
+
+{% block title %}{{ opportunity.title }} — IntelliCareer{% endblock %}
+
+{% block content %}
+  <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-4">
+    <div>
+      <a href="{% if opportunity.opportunity_type == 'job' %}{% url 'companyapp:manage_jobs' %}{% else %}{% url 'companyapp:manage_internships' %}{% endif %}" class="small text-decoration-none">&larr; Back to Listings</a>
+      <h1 class="h3 fw-bold mb-1 mt-1">{{ opportunity.title }}</h1>
+      <p class="text-muted mb-0">{{ opportunity.location }} &middot; {{ opportunity.work_mode }} &middot; Vacancies: {{ opportunity.vacancies }} &middot; Status: <strong>{{ opportunity.listing_status }}</strong></p>
+    </div>
+    <a href="{% if opportunity.opportunity_type == 'job' %}{% url 'companyapp:edit_job' opportunity.slug %}{% else %}{% url 'companyapp:edit_internship' opportunity.slug %}{% endif %}" class="btn btn-ic-primary btn-sm"><i class="bi bi-pencil me-1"></i>Edit</a>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <div class="co-card p-4 mb-3">
+        <h2 class="h6 fw-bold">Description</h2>
+        <p class="text-secondary">{{ opportunity.description|linebreaksbr }}</p>
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          {% for sk in opportunity.skill_list %}<span class="badge bg-light text-dark border">{{ sk }}</span>{% endfor %}
+        </div>
+        {% if opportunity.responsibility_list %}
+          <h3 class="h6 fw-bold">Responsibilities</h3>
+          <ul class="small text-secondary">{% for r in opportunity.responsibility_list %}<li>{{ r }}</li>{% endfor %}</ul>
+        {% endif %}
+        {% if opportunity.requirement_list %}
+          <h3 class="h6 fw-bold">Requirements</h3>
+          <ul class="small text-secondary mb-0">{% for r in opportunity.requirement_list %}<li>{{ r }}</li>{% endfor %}</ul>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="col-lg-5">
+      <div class="co-card p-4">
+        <h2 class="h6 fw-bold mb-3">Applicants ({{ applications|length }})</h2>
+        {% for app in applications %}
+          <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+            <div>
+              <strong>{{ app.full_name }}</strong>
+              <div class="small text-muted">{{ app.email }}</div>
+            </div>
+            <a href="{% url 'companyapp:application_detail' app.pk %}" class="btn btn-sm btn-outline-primary">Review</a>
+          </div>
+        {% empty %}
+          <p class="text-muted small mb-0">No applicants yet.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+{% endblock %}

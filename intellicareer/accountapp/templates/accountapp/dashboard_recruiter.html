@@ -1,0 +1,138 @@
+{% extends 'accountapp/base.html' %}
+
+{% block title %}Recruiter Dashboard — IntelliCareer{% endblock %}
+
+{% block content %}
+  <section class="page-banner">
+    <div class="container" style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:1rem;">
+      <div>
+        <span class="section-kicker purple">Recruiter Dashboard</span>
+        <h1>Welcome, {{ user.first_name|default:user.username }}!</h1>
+        <p>Create, update, and manage your job &amp; internship postings and review candidate applications.</p>
+      </div>
+      <a href="{% url 'accountapp:opportunity_create' %}" class="btn btn-secondary">+ Post New Opportunity</a>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="dashboard-grid">
+        <div class="dash-stat purple">
+          <div class="dash-stat-label">Your Postings</div>
+          <div class="dash-stat-value">{{ my_opportunities|length }}</div>
+        </div>
+        <div class="dash-stat">
+          <div class="dash-stat-label">Applications Received</div>
+          <div class="dash-stat-value">{{ received_applications|length }}</div>
+        </div>
+        <div class="dash-stat green">
+          <div class="dash-stat-label">Company</div>
+          <div class="dash-stat-value" style="font-size:1.25rem;">{{ profile.company_name|default:"Not Set" }}</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;margin-bottom:1rem;">
+          <h2 style="margin:0;">Your Posted Opportunities</h2>
+          <a href="{% url 'accountapp:opportunity_create' %}" class="btn btn-primary btn-sm">+ Create Listing</a>
+        </div>
+        {% if my_opportunities %}
+          <div class="data-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Title</th>
+                  <th>Type</th>
+                  <th>Location</th>
+                  <th>Mode</th>
+                  <th>Created</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for opp in my_opportunities %}
+                  <tr>
+                    <td><strong>{{ opp.title }}</strong></td>
+                    <td><span class="badge {% if opp.opportunity_type == 'job' %}badge-blue{% else %}badge-purple{% endif %}">{{ opp.get_opportunity_type_display }}</span></td>
+                    <td>{{ opp.location }}</td>
+                    <td>{{ opp.work_mode }}</td>
+                    <td>{{ opp.created_at|date:"d M Y" }}</td>
+                    <td style="display:flex;gap:0.45rem;">
+                      <a href="{% url 'accountapp:opportunity_edit' opp.slug %}" class="btn btn-soft btn-sm">Edit</a>
+                      <form method="post" action="{% url 'accountapp:opportunity_delete' opp.slug %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-ghost btn-sm" style="color:var(--danger);">Delete</button>
+                      </form>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p style="color:var(--text-muted);margin:0;">You haven&apos;t posted any opportunities yet. Click <strong>+ Create Listing</strong> to publish your first job or internship.</p>
+        {% endif %}
+      </div>
+
+      <div class="panel">
+        <h2>Received Applications</h2>
+        {% if received_applications %}
+          <div class="data-table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Applicant</th>
+                  <th>Email</th>
+                  <th>Role</th>
+                  <th>Status</th>
+                  <th>Update</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for app in received_applications %}
+                  <tr>
+                    <td><strong>{{ app.full_name }}</strong></td>
+                    <td>{{ app.email }}</td>
+                    <td>{{ app.opportunity.title }}</td>
+                    <td><span class="badge badge-blue">{{ app.status }}</span></td>
+                    <td>
+                      <form method="post" action="{% url 'accountapp:application_status_update' app.pk %}" style="display:flex;gap:0.4rem;align-items:center;">
+                        {% csrf_token %}
+                        <select name="status" class="filter-select" style="padding:0.35rem 0.6rem;width:auto;">
+                          {% for s in application_statuses %}
+                            <option value="{{ s }}" {% if app.status == s %}selected{% endif %}>{{ s }}</option>
+                          {% endfor %}
+                        </select>
+                        <button type="submit" class="btn btn-primary btn-sm">Save</button>
+                      </form>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p style="color:var(--text-muted);margin:0;">Applications submitted to your posted roles will appear here.</p>
+        {% endif %}
+      </div>
+
+      <div class="panel">
+        <h2>Company Details</h2>
+        <form method="post" style="max-width:560px;">
+          {% csrf_token %}
+          <div class="cards-grid-2">
+            <div class="form-group">
+              <label for="rcCompany">Company Name</label>
+              <input id="rcCompany" name="company_name" type="text" class="form-control" value="{{ profile.company_name }}" placeholder="e.g., NovaTech Systems">
+            </div>
+            <div class="form-group">
+              <label for="rcLocation">Hiring Location</label>
+              <input id="rcLocation" name="location" type="text" class="form-control" value="{{ profile.location }}" placeholder="e.g., Ahmedabad, Gujarat">
+            </div>
+          </div>
+          <button type="submit" class="btn btn-secondary">Save Company Details</button>
+        </form>
+      </div>
+    </div>
+  </section>
+{% endblock %}

@@ -1,0 +1,91 @@
+{% extends 'companyapp/base.html' %}
+
+{% block title %}Applications — IntelliCareer{% endblock %}
+
+{% block content %}
+  <div class="mb-4">
+    <h1 class="h3 fw-bold mb-1">Applications &amp; Applicants</h1>
+    <p class="text-muted mb-0">Review students who applied to your company&apos;s jobs and internships.</p>
+  </div>
+
+  <form method="get" class="co-card p-3 mb-4 row g-2 align-items-center">
+    <div class="col-md-3"><input type="text" name="q" value="{{ q }}" data-table-search="#coAppsTable" class="form-control" placeholder="Student name or email..."></div>
+    <div class="col-md-3">
+      <select name="job" class="form-select">
+        <option value="">All Roles</option>
+        {% for item in my_listings %}
+          <option value="{{ item.slug }}" {% if job_slug == item.slug %}selected{% endif %}>{{ item.title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <select name="status" class="form-select">
+        <option value="">All Statuses</option>
+        {% for s in statuses %}
+          <option value="{{ s }}" {% if status_filter == s %}selected{% endif %}>{{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2"><input type="date" name="date" value="{{ date_filter }}" class="form-control"></div>
+    <div class="col-md-2 d-grid"><button type="submit" class="btn btn-ic-primary">Filter</button></div>
+  </form>
+
+  <div class="co-card p-3">
+    {% if page_obj.object_list %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small" id="coAppsTable">
+          <thead class="table-light">
+            <tr><th>Student</th><th>Applied Position</th><th>Date</th><th>Skills / Qual.</th><th>Resume</th><th>Status</th><th class="text-end">Actions</th></tr>
+          </thead>
+          <tbody>
+            {% for app in page_obj %}
+              <tr>
+                <td>
+                  <strong>{{ app.full_name }}</strong>
+                  <div class="text-muted">{{ app.email }}</div>
+                </td>
+                <td>{{ app.opportunity.title }}</td>
+                <td>{{ app.created_at|date:"d M Y" }}</td>
+                <td>
+                  {% if app.applicant and app.applicant.profile %}
+                    {{ app.applicant.profile.degree|default:"—" }}
+                    <div class="text-muted">{{ app.applicant.profile.skills|truncatechars:28 }}</div>
+                  {% else %}—{% endif %}
+                </td>
+                <td>
+                  {% if app.applicant %}
+                    <a href="{% url 'companyapp:download_candidate_resume' app.applicant.id %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-file-earmark-pdf"></i> PDF</a>
+                  {% else %}—{% endif %}
+                </td>
+                <td><span class="badge {% if app.status == 'Selected' or app.status == 'Shortlisted' %}bg-success-subtle text-success{% elif app.status == 'Rejected' %}bg-danger-subtle text-danger{% else %}bg-primary-subtle text-primary{% endif %}">{{ app.status }}</span></td>
+                <td class="text-end">
+                  <div class="d-inline-flex gap-1">
+                    <a href="{% url 'companyapp:application_detail' app.pk %}" class="btn btn-sm btn-ic-primary">View</a>
+                    {% if app.applicant %}
+                      <a href="{% url 'companyapp:schedule_interview' %}?application={{ app.pk }}" class="btn btn-sm btn-outline-secondary" title="Schedule Interview"><i class="bi bi-calendar-plus"></i></a>
+                    {% endif %}
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="co-table-empty" data-table-empty="#coAppsTable">No matching applicants on this page.</div>
+      {% if page_obj.has_other_pages %}
+        <nav class="mt-3"><ul class="pagination pagination-sm justify-content-end mb-0">
+          {% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}&q={{ q }}&job={{ job_slug }}&status={{ status_filter }}&date={{ date_filter }}">Prev</a></li>{% endif %}
+          <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+          {% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}&q={{ q }}&job={{ job_slug }}&status={{ status_filter }}&date={{ date_filter }}">Next</a></li>{% endif %}
+        </ul></nav>
+      {% endif %}
+    {% else %}
+      <p class="text-muted text-center py-4 mb-0">No applications matched your filters.</p>
+    {% endif %}
+  </div>
+{% endblock %}
+
+{% block extra_js %}
+  {% load static %}
+  <script src="{% static 'companyapp/js/forms.js' %}?v=2.0" defer></script>
+{% endblock %}

@@ -1,0 +1,58 @@
+{% extends 'accountapp/base.html' %}
+
+{% block title %}Contact Us — IntelliCareer{% endblock %}
+
+{% block content %}
+  <section class="page-banner">
+    <div class="container">
+      <span class="section-kicker">Support</span>
+      <h1>Contact Us</h1>
+      <p>Have a question about IntelliCareer, career guidance tracks, or platform feedback? Send us a message anytime.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="detail-grid">
+        <div class="panel">
+          <h2>Send a Message</h2>
+          <form method="post">
+            {% csrf_token %}
+            <div class="form-group">
+              <label for="cName">Your Name</label>
+              <input id="cName" type="text" name="name" class="form-control" required value="{{ form_data.name|default:'' }}" placeholder="Enter your full name">
+            </div>
+            <div class="form-group">
+              <label for="cEmail">Email Address</label>
+              <input id="cEmail" type="email" name="email" class="form-control" required value="{{ form_data.email|default:'' }}" placeholder="you@example.com">
+            </div>
+            <div class="form-group">
+              <label for="cSubject">Topic</label>
+              <select id="cSubject" name="subject" class="filter-select">
+                <option value="General Inquiry" {% if form_data.subject == 'General Inquiry' %}selected{% endif %}>General Inquiry</option>
+                <option value="Career Guidance" {% if form_data.subject == 'Career Guidance' %}selected{% endif %}>Career Guidance</option>
+                <option value="Resume Builder Help" {% if form_data.subject == 'Resume Builder Help' %}selected{% endif %}>Resume Builder Help</option>
+                <option value="Feedback" {% if form_data.subject == 'Feedback' %}selected{% endif %}>Feedback</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="cMessage">Message</label>
+              <textarea id="cMessage" name="message" rows="5" class="form-control" required placeholder="How can we help you?">{{ form_data.message|default:'' }}</textarea>
+            </div>
+            <button type="submit" class="btn btn-primary btn-lg">Send Message</button>
+          </form>
+        </div>
+
+        <aside>
+          <div class="panel">
+            <h3>Get in Touch</h3>
+            <p style="color:var(--text-muted);margin-top:0;">Reach out via email or explore our guidance hub for instant student answers.</p>
+            <p style="margin:0.5rem 0;"><strong>Email:</strong> <a href="mailto:support@intellicareer.in" style="color:var(--primary);">support@intellicareer.in</a></p>
+            <p style="margin:0.5rem 0;"><strong>Location:</strong> Ahmedabad, Gujarat, India</p>
+            <a href="{% url 'accountapp:career_guidance' %}#faqs" class="btn btn-soft btn-sm" style="margin-top:0.8rem;">View FAQs</a>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+{% endblock %}

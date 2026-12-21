@@ -1,0 +1,14 @@
+[
+  {"title": "Python for Everybody", "platform": "Coursera", "skills": ["Python", "Data Structures", "SQL", "Web Scraping"], "level": "Beginner", "url": "https://www.coursera.org/specializations/python"},
+  {"title": "Django for Everybody", "platform": "Coursera", "skills": ["Django", "Python", "HTML", "CSS", "SQL", "REST API"], "level": "Intermediate", "url": "https://www.coursera.org/specializations/django"},
+  {"title": "CS50's Web Programming with Python & JavaScript", "platform": "edX", "skills": ["Python", "Django", "JavaScript", "HTML", "CSS", "SQL", "Git"], "level": "Intermediate", "url": "https://cs50.harvard.edu/web/"},
+  {"title": "Full-Stack React & Modern JavaScript", "platform": "freeCodeCamp", "skills": ["React", "JavaScript", "HTML", "CSS", "TypeScript", "Node.js"], "level": "Beginner-Intermediate", "url": "https://www.freecodecamp.org/"},
+  {"title": "Google Data Analytics Professional Certificate", "platform": "Coursera", "skills": ["SQL", "Excel", "Data Cleaning", "Statistics", "Power BI", "Data Visualization"], "level": "Beginner", "url": "https://grow.google/certificates/data-analytics/"},
+  {"title": "Machine Learning Specialization", "platform": "DeepLearning.AI", "skills": ["Python", "Machine Learning", "Scikit-learn", "NumPy", "Pandas", "NLP"], "level": "Intermediate", "url": "https://www.deeplearning.ai/"},
+  {"title": "Generative AI & RAG with LangChain", "platform": "DeepLearning.AI", "skills": ["LangChain", "Python", "NLP", "Vector Databases", "FAISS", "LLM"], "level": "Intermediate", "url": "https://www.deeplearning.ai/short-courses/"},
+  {"title": "AWS Cloud Practitioner & Solutions Architect", "platform": "AWS Skill Builder", "skills": ["AWS", "Cloud", "Docker", "DevOps", "Linux", "Security"], "level": "Beginner-Intermediate", "url": "https://skillbuilder.aws/"},
+  {"title": "Google Cybersecurity Certificate", "platform": "Coursera", "skills": ["Cyber Security", "Networking", "Linux", "SQL", "Python", "Security"], "level": "Beginner", "url": "https://grow.google/certificates/cybersecurity/"},
+  {"title": "Figma UI/UX Design Essentials", "platform": "Udemy", "skills": ["Figma", "UI", "UX", "Prototyping", "Wireframing", "Design Systems"], "level": "Beginner", "url": "https://www.udemy.com/"},
+  {"title": "Java & Spring Boot Microservices", "platform": "Udemy", "skills": ["Java", "Spring Boot", "MySQL", "REST API", "Git", "Docker"], "level": "Intermediate", "url": "https://www.udemy.com/"},
+  {"title": "Ethereum & Solidity Smart Contracts", "platform": "Cyfrin Updraft", "skills": ["Blockchain", "Solidity", "Cryptography", "Web3", "Smart Contracts"], "level": "Intermediate", "url": "https://updraft.cyfrin.io/"}
+]

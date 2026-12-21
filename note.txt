@@ -1,0 +1,52 @@
+1. login page
+2. register page
+3. home page
+
+# home page
+
+1. navabar ma ketla add kar vana
+2. hero section
+3. explore opportunities
+4. featured job
+5. latest intership
+6. how to intellicareer works
+7. why choose intellicareer
+8. career guidance
+9. footer
+
+1. navabar
+
+-- logo
+-- home
+-- find jobs
+-- intership
+-- career guidance
+-- resume bulider
+-- about
+-- contact
+-- login
+-- sign up
+
+2. hero section
+
+
+# Dashboard
+
+1.student
+2.company
+3.admin
+
+# student
+
+Dashboard
+My Profile
+Find Jobs
+Find Internships
+My Applications
+Saved Jobs
+Resume Builder
+Career Guidance
+Skill Assessment
+Notifications
+Settings
+Logout

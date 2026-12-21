@@ -1,0 +1,98 @@
+{% extends 'studentapp/student_base.html' %}
+
+{% block title %}Settings — IntelliCareer{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h1>Settings</h1>
+      <p>Manage your account details, password, notifications, privacy, and account status.</p>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <!-- Account Information -->
+    <div class="panel">
+      <h2 style="margin-bottom:0.9rem;">Account Information</h2>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="account">
+        <div class="form-group">
+          <label for="sFirst">First Name</label>
+          <input id="sFirst" name="first_name" type="text" class="form-control" required value="{{ request.user.first_name }}">
+        </div>
+        <div class="form-group">
+          <label for="sLast">Last Name</label>
+          <input id="sLast" name="last_name" type="text" class="form-control" value="{{ request.user.last_name }}">
+        </div>
+        <div class="form-group">
+          <label for="sEmail">Email Address</label>
+          <input id="sEmail" name="email" type="email" class="form-control" required value="{{ request.user.email }}">
+        </div>
+        <button type="submit" class="btn btn-primary">Save Account Info</button>
+      </form>
+    </div>
+
+    <!-- Change Password -->
+    <div class="panel">
+      <h2 style="margin-bottom:0.9rem;">Change Password</h2>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="password">
+        {% for field in pw_form %}
+          <div class="form-group">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            <input id="{{ field.id_for_label }}" name="{{ field.name }}" type="password" class="form-control" required>
+            {% if field.errors %}
+              <small style="color:var(--danger);">{{ field.errors|striptags }}</small>
+            {% endif %}
+          </div>
+        {% endfor %}
+        <button type="submit" class="btn btn-secondary">Update Password</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <!-- Notification & Privacy Preferences -->
+    <div class="panel">
+      <h2 style="margin-bottom:0.9rem;">Notifications &amp; Privacy</h2>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="preferences">
+        <label style="display:flex;gap:0.6rem;align-items:center;margin-bottom:0.75rem;cursor:pointer;">
+          <input type="checkbox" name="email_notifications" {% if student_settings.email_notifications %}checked{% endif %}>
+          <span>Receive email notifications for application updates</span>
+        </label>
+        <label style="display:flex;gap:0.6rem;align-items:center;margin-bottom:0.75rem;cursor:pointer;">
+          <input type="checkbox" name="job_alerts" {% if student_settings.job_alerts %}checked{% endif %}>
+          <span>Send new job &amp; internship alerts</span>
+        </label>
+        <label style="display:flex;gap:0.6rem;align-items:center;margin-bottom:0.75rem;cursor:pointer;">
+          <input type="checkbox" name="interview_reminders" {% if student_settings.interview_reminders %}checked{% endif %}>
+          <span>Send interview schedule reminders</span>
+        </label>
+        <label style="display:flex;gap:0.6rem;align-items:center;margin-bottom:1.1rem;cursor:pointer;">
+          <input type="checkbox" name="profile_visible_to_recruiters" {% if student_settings.profile_visible_to_recruiters %}checked{% endif %}>
+          <span>Allow verified recruiters to view my profile</span>
+        </label>
+        <button type="submit" class="btn btn-primary">Save Preferences</button>
+      </form>
+    </div>
+
+    <!-- Account Deactivation -->
+    <div class="panel" style="border-color:#fecaca;">
+      <h2 style="color:var(--danger);margin-bottom:0.5rem;">Deactivate Account</h2>
+      <p style="color:var(--muted);font-size:0.9rem;">Deactivating your account disables login immediately. Type <strong>DEACTIVATE</strong> below to confirm.</p>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="deactivate">
+        <div class="form-group">
+          <label for="sConfirm">Confirmation Text</label>
+          <input id="sConfirm" name="confirm_text" type="text" class="form-control" placeholder="Type DEACTIVATE">
+        </div>
+        <button type="submit" class="btn btn-danger">Deactivate My Account</button>
+      </form>
+    </div>
+  </div>
+{% endblock %}

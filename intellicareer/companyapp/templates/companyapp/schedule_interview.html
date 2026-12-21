@@ -1,0 +1,34 @@
+{% extends 'companyapp/base.html' %}
+
+{% block title %}{% if is_edit %}Edit{% else %}Schedule{% endif %} Interview — IntelliCareer{% endblock %}
+
+{% block content %}
+  <div class="mb-4">
+    <h1 class="h3 fw-bold mb-1">{% if is_edit %}Edit Interview{% else %}Schedule New Interview{% endif %}</h1>
+    <p class="text-muted mb-0">The student receives an instant notification when you save.</p>
+  </div>
+
+  <div class="co-card p-4" style="max-width:780px;">
+    <form method="post">
+      {% csrf_token %}
+      <div class="row g-3">
+        {% for field in form %}
+          <div class="{% if field.name == 'notes' %}col-12{% else %}col-md-6{% endif %}">
+            <label for="{{ field.id_for_label }}" class="form-label fw-semibold small">{{ field.label }}</label>
+            {{ field }}
+            {% if field.errors %}<div class="text-danger small mt-1">{{ field.errors|striptags }}</div>{% endif %}
+          </div>
+        {% endfor %}
+      </div>
+      <div class="mt-4 d-flex gap-2">
+        <button type="submit" class="btn btn-ic-purple px-4">{% if is_edit %}Save Changes{% else %}Schedule Interview{% endif %}</button>
+        <a href="{% url 'companyapp:interviews' %}" class="btn btn-outline-secondary">Cancel</a>
+      </div>
+    </form>
+  </div>
+{% endblock %}
+
+{% block extra_js %}
+  {% load static %}
+  <script src="{% static 'companyapp/js/forms.js' %}?v=2.0" defer></script>
+{% endblock %}

@@ -1,0 +1,34 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}IntelliCareer — Authentication{% endblock %}</title>
+  <meta name="description" content="Sign in or create your IntelliCareer account.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'accountapp/css/style.css' %}?v=3.1">
+</head>
+<body class="auth-standalone-body">
+  {% if messages %}
+    <div class="auth-alerts-container">
+      {% for message in messages %}
+        <div class="alert alert-{% if message.tags == 'error' %}error{% elif message.tags == 'success' %}success{% else %}info{% endif %}" role="status">
+          <span>{{ message }}</span>
+          <button type="button" class="alert-close" aria-label="Dismiss notification">&times;</button>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <main class="auth-standalone-main">
+    {% block content %}{% endblock %}
+  </main>
+
+  <div class="toast" id="icToast" role="status" aria-live="polite"></div>
+  <script src="{% static 'accountapp/js/main.js' %}?v=3.1"></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

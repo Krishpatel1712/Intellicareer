@@ -1,0 +1,52 @@
+{% extends 'companyapp/base.html' %}
+
+{% block title %}Interview Feedback — IntelliCareer{% endblock %}
+
+{% block content %}
+  <div class="mb-4">
+    <a href="{% url 'companyapp:interviews' %}" class="small text-decoration-none">&larr; Back to Interviews</a>
+    <h1 class="h3 fw-bold mb-1 mt-1">Interview Feedback &amp; Evaluation</h1>
+    <p class="text-muted mb-0">{{ interview.student.get_full_name|default:interview.student.username }} &middot; {{ interview.opportunity.title }}</p>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <div class="co-card p-4">
+        <h2 class="h6 fw-bold mb-3">Recruiter Evaluation <span class="badge bg-primary-subtle text-primary">Human Feedback</span></h2>
+        <form method="post">
+          {% csrf_token %}
+          <div class="row g-2 mb-3">
+            <div class="col-md-6"><label class="form-label small fw-semibold">Round #</label><input name="round_number" type="number" min="1" class="form-control" value="{{ feedback.round_number|default:1 }}"></div>
+            <div class="col-md-6"><label class="form-label small fw-semibold">Interview Type</label><input name="interview_type" class="form-control" value="{{ feedback.interview_type|default:'Technical Interview' }}"></div>
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-4"><label class="form-label small fw-semibold">Technical (0–10)</label><input name="technical_score" type="number" min="0" max="10" class="form-control" value="{{ feedback.technical_score|default:0 }}"></div>
+            <div class="col-4"><label class="form-label small fw-semibold">Communication (0–10)</label><input name="communication_score" type="number" min="0" max="10" class="form-control" value="{{ feedback.communication_score|default:0 }}"></div>
+            <div class="col-4"><label class="form-label small fw-semibold">Problem Solving (0–10)</label><input name="problem_solving_score" type="number" min="0" max="10" class="form-control" value="{{ feedback.problem_solving_score|default:0 }}"></div>
+          </div>
+          <div class="mb-3"><label class="form-label small fw-semibold">Outcome</label>
+            <select name="outcome" class="form-select">
+              {% for o in outcomes %}<option value="{{ o }}" {% if feedback.outcome == o %}selected{% endif %}>{{ o }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="mb-3"><label class="form-label small fw-semibold">Interviewer Comments</label><textarea name="comments" rows="4" class="form-control">{{ feedback.comments|default:'' }}</textarea></div>
+          <button type="submit" class="btn btn-ic-primary">Save Feedback</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="col-lg-5">
+      <div class="co-card p-4">
+        <h2 class="h6 fw-bold mb-3">Candidate AI Mock Interviews <span class="badge bg-info-subtle text-info">AI-Generated</span></h2>
+        {% for ms in mock_sessions %}
+          <div class="border rounded p-3 mb-2 small">
+            <div class="d-flex justify-content-between"><strong>{{ ms.job_role }}</strong><span class="badge bg-success-subtle text-success">{{ ms.overall_score }}/100</span></div>
+            <p class="text-muted mb-0 mt-1">{{ ms.summary_feedback }}</p>
+          </div>
+        {% empty %}
+          <p class="small text-muted mb-0">No shared AI mock interview sessions found.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+{% endblock %}

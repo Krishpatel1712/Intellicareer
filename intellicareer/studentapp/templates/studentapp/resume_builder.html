@@ -1,0 +1,113 @@
+{% extends 'studentapp/student_base.html' %}
+
+{% block title %}Resume Builder — IntelliCareer{% endblock %}
+
+{% block content %}
+  <div class="page-header no-print">
+    <div>
+      <h1>Resume Builder</h1>
+      <p>Create, edit, preview, save, and download your resume as a real PDF file.</p>
+    </div>
+    <div style="display:flex;gap:0.6rem;flex-wrap:wrap;">
+      <a href="{% url 'studentapp:resume_download_pdf' %}" class="btn btn-primary">Download PDF</a>
+      <button type="button" id="srPrintBtn" class="btn btn-outline">Print Preview</button>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="panel no-print">
+      <form method="post">
+        {% csrf_token %}
+        <div class="form-group">
+          <label for="srName">Full Name *</label>
+          <input id="srName" name="full_name" type="text" class="form-control" required value="{{ resume.full_name|default:request.user.get_full_name }}">
+        </div>
+        <div class="form-group">
+          <label for="srHeadline">Headline</label>
+          <input id="srHeadline" name="headline" type="text" class="form-control" value="{{ resume.headline|default:user_profile.headline }}" placeholder="e.g., B.Tech Student | Python & Django Developer">
+        </div>
+        <div class="form-group">
+          <label for="srContact">Contact Info</label>
+          <input id="srContact" name="contact_info" type="text" class="form-control" value="{{ resume.contact_info|default:request.user.email }}" placeholder="email | phone | city">
+        </div>
+        <div class="form-group">
+          <label for="srSummary">Career Objective</label>
+          <textarea id="srSummary" name="summary" rows="3" class="form-control">{{ resume.summary|default:'' }}</textarea>
+        </div>
+        <div class="form-group">
+          <label for="srEducation">Education</label>
+          <textarea id="srEducation" name="education" rows="2" class="form-control">{{ resume.education|default:'' }}</textarea>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="srSkills">Technical Skills</label>
+            <input id="srSkills" name="skills" type="text" class="form-control" value="{{ resume.skills|default:user_profile.skills }}">
+          </div>
+          <div class="form-group">
+            <label for="srSoftSkills">Soft Skills</label>
+            <input id="srSoftSkills" name="soft_skills" type="text" class="form-control" value="{{ extra.soft_skills|default:student_details.soft_skills }}">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="srProjects">Projects</label>
+          <textarea id="srProjects" name="projects" rows="3" class="form-control">{{ resume.projects|default:student_details.projects }}</textarea>
+        </div>
+        <div class="form-group">
+          <label for="srExperience">Work Experience</label>
+          <textarea id="srExperience" name="experience" rows="2" class="form-control">{{ extra.experience|default:'' }}</textarea>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="srCertifications">Certifications</label>
+            <textarea id="srCertifications" name="certifications" rows="2" class="form-control">{{ extra.certifications|default:'' }}</textarea>
+          </div>
+          <div class="form-group">
+            <label for="srAchievements">Achievements</label>
+            <textarea id="srAchievements" name="achievements" rows="2" class="form-control">{{ extra.achievements|default:'' }}</textarea>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="srLinkedin">LinkedIn URL</label>
+            <input id="srLinkedin" name="linkedin_url" type="url" class="form-control" value="{{ extra.linkedin_url|default:student_details.linkedin_url }}">
+          </div>
+          <div class="form-group">
+            <label for="srGithub">GitHub URL</label>
+            <input id="srGithub" name="github_url" type="url" class="form-control" value="{{ extra.github_url|default:student_details.github_url }}">
+          </div>
+        </div>
+        <button type="submit" class="btn btn-secondary" style="width:100%;">Save Resume</button>
+      </form>
+    </div>
+
+    <div class="resume-preview">
+      <h2 id="spvName">{{ resume.full_name|default:'Your Full Name' }}</h2>
+      <p id="spvHeadline" style="color:var(--primary);font-weight:600;margin:0.2rem 0;"></p>
+      <p id="spvContact" style="color:var(--muted);font-size:0.86rem;margin:0;"></p>
+
+      <div class="resume-sec-title">Career Objective</div>
+      <p id="spvSummary" style="margin:0;font-size:0.9rem;white-space:pre-line;"></p>
+
+      <div class="resume-sec-title">Education</div>
+      <p id="spvEducation" style="margin:0;font-size:0.9rem;white-space:pre-line;"></p>
+
+      <div class="resume-sec-title">Technical Skills</div>
+      <p id="spvSkills" style="margin:0;font-size:0.9rem;"></p>
+
+      <div class="resume-sec-title">Soft Skills</div>
+      <p id="spvSoftSkills" style="margin:0;font-size:0.9rem;"></p>
+
+      <div class="resume-sec-title">Projects</div>
+      <p id="spvProjects" style="margin:0;font-size:0.9rem;white-space:pre-line;"></p>
+
+      <div class="resume-sec-title">Work Experience</div>
+      <p id="spvExperience" style="margin:0;font-size:0.9rem;white-space:pre-line;"></p>
+
+      <div class="resume-sec-title">Certifications</div>
+      <p id="spvCertifications" style="margin:0;font-size:0.9rem;white-space:pre-line;"></p>
+
+      <div class="resume-sec-title">Achievements</div>
+      <p id="spvAchievements" style="margin:0;font-size:0.9rem;white-space:pre-line;"></p>
+    </div>
+  </div>
+{% endblock %}

@@ -1,0 +1,73 @@
+{% extends 'companyapp/base.html' %}
+
+{% block title %}Manage Internships — IntelliCareer{% endblock %}
+
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1">Manage Internships</h1>
+      <p class="text-muted mb-0">Control your active, draft, and closed internship postings.</p>
+    </div>
+    <a href="{% url 'companyapp:post_internship' %}" class="btn btn-ic-purple"><i class="bi bi-plus-circle me-1"></i>Post Internship</a>
+  </div>
+
+  <form method="get" class="co-card p-3 mb-4 row g-2 align-items-center">
+    <div class="col-md-6"><input type="text" name="q" value="{{ q }}" data-table-search="#coInternsTable" class="form-control" placeholder="Search title, location, or skills..."></div>
+    <div class="col-md-4">
+      <select name="status" class="form-select">
+        <option value="">All Statuses</option>
+        <option value="Active" {% if status_filter == 'Active' %}selected{% endif %}>Active</option>
+        <option value="Draft" {% if status_filter == 'Draft' %}selected{% endif %}>Draft</option>
+        <option value="Closed" {% if status_filter == 'Closed' %}selected{% endif %}>Closed</option>
+      </select>
+    </div>
+    <div class="col-md-2 d-grid"><button type="submit" class="btn btn-ic-purple">Filter</button></div>
+  </form>
+
+  <div class="co-card p-3">
+    {% if page_obj.object_list %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" id="coInternsTable">
+          <thead class="table-light">
+            <tr><th>Internship Title</th><th>Posted</th><th>Deadline</th><th>Applicants</th><th>Status</th><th class="text-end">Actions</th></tr>
+          </thead>
+          <tbody>
+            {% for opp in page_obj %}
+              <tr>
+                <td>
+                  <a href="{% url 'companyapp:listing_detail' opp.slug %}" class="fw-semibold text-decoration-none">{{ opp.title }}</a>
+                  <div class="text-muted small">{{ opp.duration }} &middot; {{ opp.stipend }} &middot; {{ opp.work_mode }}</div>
+                </td>
+                <td class="small">{{ opp.created_at|date:"d M Y" }}</td>
+                <td class="small">{{ opp.deadline|date:"d M Y"|default:"—" }}</td>
+                <td><span class="badge bg-primary-subtle text-primary">{{ opp.applicant_count }}</span></td>
+                <td><span class="badge {% if opp.listing_status == 'Active' %}bg-success-subtle text-success{% elif opp.listing_status == 'Draft' %}bg-warning-subtle text-warning{% else %}bg-secondary-subtle text-secondary{% endif %}">{{ opp.listing_status }}</span></td>
+                <td class="text-end">
+                  <div class="d-inline-flex flex-wrap gap-1 justify-content-end">
+                    <a href="{% url 'companyapp:listing_detail' opp.slug %}" class="btn btn-sm btn-light border"><i class="bi bi-eye"></i></a>
+                    <a href="{% url 'companyapp:edit_internship' opp.slug %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i></a>
+                    {% if opp.listing_status != 'Active' %}
+                      <form method="post" action="{% url 'companyapp:update_internship_status' opp.slug %}">{% csrf_token %}<input type="hidden" name="status" value="Active"><button type="submit" class="btn btn-sm btn-outline-success">Activate</button></form>
+                    {% endif %}
+                    {% if opp.listing_status == 'Active' %}
+                      <form method="post" action="{% url 'companyapp:update_internship_status' opp.slug %}">{% csrf_token %}<input type="hidden" name="status" value="Closed"><button type="submit" class="btn btn-sm btn-outline-warning">Close</button></form>
+                    {% endif %}
+                    <form method="post" action="{% url 'companyapp:delete_internship' opp.slug %}" data-confirm="Delete internship '{{ opp.title }}'?">{% csrf_token %}<button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button></form>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="co-table-empty" data-table-empty="#coInternsTable">No matching internships on this page.</div>
+    {% else %}
+      <p class="text-muted text-center py-4 mb-0">No internships found. <a href="{% url 'companyapp:post_internship' %}">Post your first internship</a>.</p>
+    {% endif %}
+  </div>
+{% endblock %}
+
+{% block extra_js %}
+  {% load static %}
+  <script src="{% static 'companyapp/js/forms.js' %}?v=2.0" defer></script>
+{% endblock %}

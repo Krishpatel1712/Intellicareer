@@ -1,0 +1,503 @@
+{% extends 'accountapp/base.html' %}
+
+{% block title %}IntelliCareer — Find Your Dream Job &amp; Build Your Future{% endblock %}
+
+{% block content %}
+  <!-- ========== SECTION 2: HERO SECTION ========== -->
+  <section class="hero" id="home">
+    <div class="container">
+      <div class="hero-grid">
+        <div>
+          <div class="hero-eyebrow">
+            <span class="dot"></span>
+            Built for Students, Freshers &amp; Job Seekers
+          </div>
+          <h1>
+            Find Your Dream Job &amp; Build Your Future With
+            <span class="gradient-text">IntelliCareer</span>
+          </h1>
+          <p class="hero-desc">
+            Discover the right opportunities, develop your skills, and take the next step toward your professional future.
+          </p>
+
+          <div class="search-card">
+            <form action="{% url 'accountapp:jobs' %}" method="get" class="search-form" autocomplete="off">
+              <div class="input-group input-group-relative">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <label class="sr-only" for="heroQuery">Job title or skill</label>
+                <input id="heroQuery" type="text" name="q" placeholder="Job title, skill (e.g. Python, React)">
+                <div class="search-suggestions" id="querySuggestions" role="listbox" aria-label="Role and skill suggestions"></div>
+              </div>
+              <div class="input-group input-group-relative">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                <label class="sr-only" for="heroLocation">Location</label>
+                <input id="heroLocation" type="text" name="location" placeholder="Location (e.g. Ahmedabad, Remote)">
+                <div class="search-suggestions" id="locationSuggestions" role="listbox" aria-label="Location suggestions"></div>
+              </div>
+              <button type="submit" class="btn btn-primary">Search Opportunities</button>
+            </form>
+          </div>
+
+          <div class="hero-ctas">
+            <a href="{% url 'accountapp:jobs' %}" class="btn btn-primary btn-lg">
+              Find Jobs
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            </a>
+            <a href="{% url 'accountapp:internships' %}" class="btn btn-outline btn-lg">Explore Internships</a>
+          </div>
+
+          <div class="hero-meta">
+            <span class="hero-meta-item">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6 9 17l-5-5"/></svg>
+              Curated Career Tracks
+            </span>
+            <span class="hero-meta-item">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6 9 17l-5-5"/></svg>
+              Interactive Resume Builder
+            </span>
+            <span class="hero-meta-item">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6 9 17l-5-5"/></svg>
+              Guided Interview Prep
+            </span>
+          </div>
+        </div>
+
+        <div class="hero-visual">
+          <div class="hero-art-card">
+            <svg viewBox="0 0 460 360" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Student exploring job opportunities and career roadmap on IntelliCareer">
+              <rect width="460" height="360" rx="20" fill="#FFFFFF"/>
+              <rect x="22" y="22" width="416" height="316" rx="16" fill="#F8FAFC" stroke="#E2E8F0"/>
+              <rect x="40" y="42" width="90" height="10" rx="5" fill="#2563EB"/>
+              <circle cx="384" cy="47" r="6" fill="#CBD5E1"/>
+              <circle cx="404" cy="47" r="6" fill="#A78BFA"/>
+              <rect x="40" y="72" width="175" height="122" rx="14" fill="#FFFFFF" stroke="#E2E8F0"/>
+              <circle cx="78" cy="108" r="20" fill="#EFF6FF"/>
+              <path d="M78 100a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm-12 24c2.4-4.5 7-7 12-7s9.6 2.5 12 7" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round"/>
+              <rect x="110" y="96" width="82" height="9" rx="4.5" fill="#1E293B"/>
+              <rect x="110" y="112" width="60" height="7" rx="3.5" fill="#94A3B8"/>
+              <rect x="56" y="144" width="52" height="20" rx="10" fill="#EFF6FF"/>
+              <rect x="66" y="151" width="32" height="6" rx="3" fill="#2563EB"/>
+              <rect x="116" y="144" width="62" height="20" rx="10" fill="#F5F3FF"/>
+              <rect x="128" y="151" width="38" height="6" rx="3" fill="#7C3AED"/>
+              <rect x="232" y="72" width="188" height="122" rx="14" fill="#FFFFFF" stroke="#E2E8F0"/>
+              <rect x="250" y="90" width="96" height="8" rx="4" fill="#1E293B"/>
+              <rect x="250" y="105" width="60" height="6" rx="3" fill="#94A3B8"/>
+              <rect x="254" y="154" width="18" height="24" rx="5" fill="#DBEAFE"/>
+              <rect x="282" y="140" width="18" height="38" rx="5" fill="#93C5FD"/>
+              <rect x="310" y="130" width="18" height="48" rx="5" fill="#7C3AED"/>
+              <rect x="338" y="118" width="18" height="60" rx="5" fill="#2563EB"/>
+              <rect x="366" y="106" width="18" height="72" rx="5" fill="url(#barGrad)"/>
+              <rect x="40" y="212" width="380" height="104" rx="14" fill="#FFFFFF" stroke="#E2E8F0"/>
+              <rect x="58" y="232" width="44" height="44" rx="12" fill="url(#barGrad)"/>
+              <path d="M74 254l4 4 9-9" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+              <rect x="116" y="234" width="145" height="10" rx="5" fill="#0F172A"/>
+              <rect x="116" y="252" width="102" height="8" rx="4" fill="#94A3B8"/>
+              <rect x="116" y="272" width="54" height="18" rx="9" fill="#ECFDF5"/>
+              <rect x="178" y="272" width="64" height="18" rx="9" fill="#EFF6FF"/>
+              <rect x="318" y="246" width="84" height="34" rx="10" fill="#2563EB"/>
+              <rect x="336" y="260" width="48" height="6" rx="3" fill="#FFFFFF"/>
+              <defs>
+                <linearGradient id="barGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#2563EB"/>
+                  <stop offset="100%" stop-color="#7C3AED"/>
+                </linearGradient>
+              </defs>
+            </svg>
+
+            <div class="floating-badge floating-badge-top">
+              <span class="floating-icon blue">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m12 3 1.9 5.8h6.1l-4.9 3.6 1.9 5.8-5-3.6-5 3.6 1.9-5.8-4.9-3.6h6.1z"/></svg>
+              </span>
+              <div>
+                <strong>Smart Career Tracks</strong>
+                <span>6 curated domains</span>
+              </div>
+            </div>
+
+            <div class="floating-badge floating-badge-bottom">
+              <span class="floating-icon purple">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="m9 15 2 2 4-4"/></svg>
+              </span>
+              <div>
+                <strong>Resume Builder Ready</strong>
+                <span>Live preview &amp; PDF</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Animated Quick Highlights Strip -->
+      <div class="stats-strip reveal">
+        <div class="stat-tile">
+          <div class="icon-box accent-blue" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          </div>
+          <div>
+            <div class="stat-value" data-count-to="6" data-count-suffix="+">6+</div>
+            <div class="stat-label">Career Categories</div>
+          </div>
+        </div>
+        <div class="stat-tile">
+          <div class="icon-box accent-purple" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+          </div>
+          <div>
+            <div class="stat-value" data-count-to="10" data-count-suffix="+">10+</div>
+            <div class="stat-label">Sample Listings</div>
+          </div>
+        </div>
+        <div class="stat-tile">
+          <div class="icon-box accent-emerald" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+          </div>
+          <div>
+            <div class="stat-value" data-count-to="4" data-count-suffix=" Steps">4 Steps</div>
+            <div class="stat-label">Guided Career Flow</div>
+          </div>
+        </div>
+        <div class="stat-tile">
+          <div class="icon-box accent-amber" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+          </div>
+          <div>
+            <div class="stat-value" data-count-to="100" data-count-suffix="%">100%</div>
+            <div class="stat-label">Student Friendly</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== SECTION 3: EXPLORE OPPORTUNITIES ========== -->
+  <section class="section" id="explore-opportunities">
+    <div class="container">
+      <div class="section-header reveal">
+        <span class="section-kicker">Categories</span>
+        <h2 class="section-title">Explore Opportunities</h2>
+        <p class="section-subtitle">Discover opportunities that match your skills and career interests.</p>
+      </div>
+
+      <div class="categories-grid reveal">
+        {% for cat in categories %}
+          <a href="{% url 'accountapp:jobs' %}?category={{ cat.slug }}" class="category-card">
+            <div class="icon-box accent-{{ cat.accent }}" aria-hidden="true">
+              {% if cat.icon == 'code' %}
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+              {% elif cat.icon == 'chart' %}
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+              {% elif cat.icon == 'palette' %}
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2a10 10 0 0 0 0 20c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6h1.9a5.5 5.5 0 0 0 5.5-5.5C21.8 6.1 17.4 2 12 2z"/></svg>
+              {% elif cat.icon == 'shield' %}
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+              {% elif cat.icon == 'cloud' %}
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9z"/></svg>
+              {% else %}
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+              {% endif %}
+            </div>
+            <h3>{{ cat.title }}</h3>
+            <p>{{ cat.description }}</p>
+            <span class="card-link">
+              Explore Opportunities
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            </span>
+          </a>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== SECTION 4: FEATURED JOBS ========== -->
+  <section class="section section-light" id="featured-jobs">
+    <div class="container">
+      <div class="section-header-split reveal">
+        <div class="header-text">
+          <span class="section-kicker">Jobs</span>
+          <h2 class="section-title">Featured Jobs</h2>
+          <p class="section-subtitle">Explore top job opportunities from leading companies.</p>
+          <span class="demo-notice">Demo Content: Sample job listings for demonstration, not live vacancies.</span>
+        </div>
+        <a href="{% url 'accountapp:jobs' %}" class="btn btn-outline">View All Jobs</a>
+      </div>
+
+      <!-- Instant Quick-Filter Chips -->
+      <div class="filter-chips-bar reveal" data-filter-group="jobs">
+        <button type="button" class="filter-chip active" data-filter="all">All</button>
+        <button type="button" class="filter-chip" data-filter="python">Python</button>
+        <button type="button" class="filter-chip" data-filter="react">React</button>
+        <button type="button" class="filter-chip" data-filter="java">Java</button>
+        <button type="button" class="filter-chip" data-filter="remote">Remote</button>
+        <button type="button" class="filter-chip" data-filter="hybrid">Hybrid</button>
+        <span class="filter-status-note" data-filter-status></span>
+      </div>
+
+      <div class="cards-grid-2 reveal" data-filter-grid="jobs">
+        {% for job in featured_jobs %}
+          <article class="opp-card" data-keywords="{{ job.title }} {{ job.company }} {{ job.location }} {{ job.work_mode }} {{ job.skills }}">
+            <div class="opp-card-top">
+              <div class="opp-company-wrap">
+                <div class="company-logo" style="background: {{ job.logo_bg }};" aria-hidden="true">{{ job.company_initials }}</div>
+                <div>
+                  <h3 class="opp-title">{{ job.title }}</h3>
+                  <p class="opp-company">{{ job.company }}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                class="save-btn"
+                data-save-id="job-{{ job.slug }}"
+                data-save-title="{{ job.title }}"
+                data-save-company="{{ job.company }}"
+                data-save-kind="job"
+                data-save-url="{% url 'accountapp:job_detail' job.slug %}"
+                aria-label="Save {{ job.title }}"
+                aria-pressed="false"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+              </button>
+            </div>
+
+            <div class="badges-row">
+              <span class="badge badge-blue">{{ job.job_type }}</span>
+              <span class="badge badge-purple">{{ job.work_mode }}</span>
+              <span class="badge badge-slate">{{ job.experience }}</span>
+              <span class="badge badge-amber">Sample</span>
+            </div>
+
+            <div class="opp-meta">
+              <span>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                {{ job.location }}
+              </span>
+              <span>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+                {{ job.posted }}
+              </span>
+            </div>
+
+            <div class="skills-row">
+              {% for skill in job.skill_list %}
+                <span class="skill-tag">{{ skill }}</span>
+              {% endfor %}
+            </div>
+
+            <div class="opp-footer">
+              <div>
+                <span class="salary-text">{{ job.salary }}</span>
+                <span class="salary-sub">Estimated package</span>
+              </div>
+              <a href="{% url 'accountapp:job_detail' job.slug %}" class="btn btn-primary btn-sm">Apply Now</a>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+      <div class="empty-filter-msg" data-filter-empty="jobs">No featured jobs match that quick filter. Click <strong>All</strong> or visit <a href="{% url 'accountapp:jobs' %}" style="color:var(--primary);font-weight:600;">Find Jobs</a>.</div>
+
+      <div class="section-cta-center">
+        <a href="{% url 'accountapp:jobs' %}" class="btn btn-primary btn-lg">View All Jobs</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== SECTION 5: LATEST INTERNSHIPS ========== -->
+  <section class="section" id="latest-internships">
+    <div class="container">
+      <div class="section-header-split reveal">
+        <div class="header-text">
+          <span class="section-kicker purple">Internships</span>
+          <h2 class="section-title">Latest Internship Opportunities</h2>
+          <p class="section-subtitle">Kickstart your career with hands-on internship tracks tailored for students and freshers.</p>
+          <span class="demo-notice">Demo Content: Sample internship listings for demonstration, not live vacancies.</span>
+        </div>
+        <a href="{% url 'accountapp:internships' %}" class="btn btn-outline">View All Internships</a>
+      </div>
+
+      <!-- Instant Quick-Filter Chips -->
+      <div class="filter-chips-bar reveal" data-filter-group="internships">
+        <button type="button" class="filter-chip purple active" data-filter="all">All</button>
+        <button type="button" class="filter-chip purple" data-filter="remote">Remote</button>
+        <button type="button" class="filter-chip purple" data-filter="hybrid">Hybrid</button>
+        <button type="button" class="filter-chip purple" data-filter="on-site">On-site</button>
+        <button type="button" class="filter-chip purple" data-filter="python">Python</button>
+        <button type="button" class="filter-chip purple" data-filter="figma">Figma</button>
+        <span class="filter-status-note" data-filter-status></span>
+      </div>
+
+      <div class="cards-grid-2 reveal" data-filter-grid="internships">
+        {% for intern in internships %}
+          <article class="opp-card" data-keywords="{{ intern.title }} {{ intern.company }} {{ intern.location }} {{ intern.work_mode }} {{ intern.skills }}">
+            <div class="opp-card-top">
+              <div class="opp-company-wrap">
+                <div class="company-logo" style="background: {{ intern.logo_bg }};" aria-hidden="true">{{ intern.company_initials }}</div>
+                <div>
+                  <h3 class="opp-title">{{ intern.title }}</h3>
+                  <p class="opp-company">{{ intern.company }}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                class="save-btn"
+                data-save-id="intern-{{ intern.slug }}"
+                data-save-title="{{ intern.title }}"
+                data-save-company="{{ intern.company }}"
+                data-save-kind="internship"
+                data-save-url="{% url 'accountapp:internship_detail' intern.slug %}"
+                aria-label="Save {{ intern.title }}"
+                aria-pressed="false"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+              </button>
+            </div>
+
+            <div class="badges-row">
+              <span class="badge badge-green">{{ intern.work_mode }}</span>
+              <span class="badge badge-purple">{{ intern.duration }}</span>
+              <span class="badge badge-amber">Sample</span>
+            </div>
+
+            <div class="opp-meta">
+              <span>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                {{ intern.location }}
+              </span>
+              <span>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                Duration: {{ intern.duration }}
+              </span>
+            </div>
+
+            <div class="skills-row">
+              {% for skill in intern.skill_list %}
+                <span class="skill-tag">{{ skill }}</span>
+              {% endfor %}
+            </div>
+
+            <div class="opp-footer">
+              <div>
+                <span class="salary-text">{{ intern.stipend }}</span>
+                <span class="salary-sub">Monthly stipend</span>
+              </div>
+              <a href="{% url 'accountapp:internship_detail' intern.slug %}" class="btn btn-secondary btn-sm">Apply Now</a>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+      <div class="empty-filter-msg" data-filter-empty="internships">No internships match that quick filter. Click <strong>All</strong> to reset.</div>
+
+      <div class="section-cta-center">
+        <a href="{% url 'accountapp:internships' %}" class="btn btn-secondary btn-lg">View All Internships</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== SECTION 6: HOW INTELLICAREER WORKS ========== -->
+  <section class="section section-light" id="how-it-works">
+    <div class="container">
+      <div class="section-header reveal">
+        <span class="section-kicker">Simple Process</span>
+        <h2 class="section-title">How IntelliCareer Works</h2>
+        <p class="section-subtitle">Go from creating your account to landing your first interview in four clear steps.</p>
+      </div>
+
+      <div class="steps-grid reveal">
+        {% for step in steps %}
+          <div class="step-card">
+            <div class="step-icon-wrap" aria-hidden="true">
+              <span class="step-number">{{ step.number }}</span>
+              {% if step.icon == 'user-plus' %}
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+              {% elif step.icon == 'file-text' %}
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+              {% elif step.icon == 'compass' %}
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+              {% else %}
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+              {% endif %}
+            </div>
+            <h3>Step {{ forloop.counter }}: {{ step.title }}</h3>
+            <p>{{ step.description }}</p>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== SECTION 7: WHY CHOOSE INTELLICAREER ========== -->
+  <section class="section" id="why-choose">
+    <div class="container">
+      <div class="section-header reveal">
+        <span class="section-kicker purple">Features</span>
+        <h2 class="section-title">Why Choose IntelliCareer?</h2>
+        <p class="section-subtitle">Thoughtfully designed features built around how students and freshers actually search, prepare, and grow.</p>
+      </div>
+
+      <div class="cards-grid-3 reveal">
+        {% for feat in features %}
+          <div class="feature-card">
+            <div class="icon-box accent-{{ feat.accent }}" aria-hidden="true">
+              {% if feat.icon == 'sparkles' %}
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="m12 3 1.9 5.8h6.1l-4.9 3.6 1.9 5.8-5-3.6-5 3.6 1.9-5.8-4.9-3.6h6.1z"/></svg>
+              {% elif feat.icon == 'graduation' %}
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+              {% elif feat.icon == 'file-check' %}
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="m9 15 2 2 4-4"/></svg>
+              {% elif feat.icon == 'layers' %}
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+              {% elif feat.icon == 'bell' %}
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+              {% else %}
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+              {% endif %}
+            </div>
+            <h3>{{ feat.title }}</h3>
+            <p>{{ feat.description }}</p>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== SECTION 8: CAREER GUIDANCE ========== -->
+  <section class="section section-light" id="career-guidance">
+    <div class="container">
+      <div class="section-header reveal">
+        <span class="section-kicker">Guidance</span>
+        <h2 class="section-title">Build Your Career With Expert Guidance</h2>
+        <p class="section-subtitle">Explore career paths, improve your skills and prepare yourself for professional opportunities.</p>
+      </div>
+
+      <div class="cards-grid-4 reveal">
+        {% for card in guidance_cards %}
+          <article class="guidance-card">
+            <div class="icon-box accent-{% cycle 'blue' 'purple' 'emerald' 'amber' %}" aria-hidden="true">
+              {% if card.icon == 'map' %}
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+              {% elif card.icon == 'cpu' %}
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/></svg>
+              {% elif card.icon == 'mic' %}
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>
+              {% else %}
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>
+              {% endif %}
+            </div>
+            <h3>{{ card.title }}</h3>
+            <p>{{ card.description }}</p>
+            <a href="{% url 'accountapp:career_guidance' %}#{{ card.slug }}" class="card-link">
+              Explore More
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            </a>
+          </article>
+        {% endfor %}
+      </div>
+
+      <div class="guidance-cta-banner reveal">
+        <div>
+          <h3>Ready to Map Out Your Next Career Milestone?</h3>
+          <p>Access structured roadmaps, fresher interview checklists, and build a crisp resume in minutes.</p>
+        </div>
+        <a href="{% url 'accountapp:career_guidance' %}" class="btn btn-white btn-lg">Explore Career Guidance</a>
+      </div>
+    </div>
+  </section>
+{% endblock %}

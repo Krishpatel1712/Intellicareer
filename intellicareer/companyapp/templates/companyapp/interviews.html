@@ -1,0 +1,58 @@
+{% extends 'companyapp/base.html' %}
+
+{% block title %}Interview Management — IntelliCareer{% endblock %}
+
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1">Interview Management</h1>
+      <p class="text-muted mb-0">Schedule, update, or cancel interviews. Students are automatically notified.</p>
+    </div>
+    <a href="{% url 'companyapp:schedule_interview' %}" class="btn btn-ic-purple"><i class="bi bi-calendar-plus me-1"></i>Schedule Interview</a>
+  </div>
+
+  <div class="co-card p-3">
+    {% if interviews %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+          <thead class="table-light">
+            <tr><th>Candidate</th><th>Role</th><th>Date &amp; Time</th><th>Mode / Details</th><th>Status</th><th class="text-end">Actions</th></tr>
+          </thead>
+          <tbody>
+            {% for iv in interviews %}
+              <tr>
+                <td><strong>{{ iv.student.get_full_name|default:iv.student.username }}</strong><div class="text-muted">{{ iv.student.email }}</div></td>
+                <td>{{ iv.opportunity.title }}</td>
+                <td>{{ iv.interview_date|date:"d M Y" }}<div class="text-muted">{{ iv.interview_time|time:"H:i" }}</div></td>
+                <td>
+                  <span class="badge {% if iv.mode == 'Online' %}bg-primary-subtle text-primary{% else %}bg-secondary-subtle text-secondary{% endif %}">{{ iv.mode }}</span>
+                  {% if iv.meeting_link %}<div class="mt-1"><a href="{{ iv.meeting_link }}" target="_blank" class="small">Meeting Link</a></div>{% endif %}
+                </td>
+                <td>
+                  <form method="post" action="{% url 'companyapp:update_interview_status' iv.pk %}" class="d-flex gap-1 align-items-center">
+                    {% csrf_token %}
+                    <select name="status" class="form-select form-select-sm" style="width:auto;">
+                      {% for s in statuses %}<option value="{{ s }}" {% if iv.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+                    </select>
+                    <button type="submit" class="btn btn-sm btn-light border">Save</button>
+                  </form>
+                </td>
+                <td class="text-end">
+                  <div class="d-inline-flex gap-1">
+                    <a href="{% url 'companyapp:interview_feedback' iv.pk %}" class="btn btn-sm btn-outline-success">Feedback</a>
+                    <a href="{% url 'companyapp:edit_interview' iv.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                    {% if iv.status != 'Cancelled' %}
+                      <form method="post" action="{% url 'companyapp:cancel_interview' iv.pk %}" data-confirm="Cancel this interview?">{% csrf_token %}<button type="submit" class="btn btn-sm btn-outline-danger">Cancel</button></form>
+                    {% endif %}
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="text-muted text-center py-4 mb-0">No interviews scheduled yet.</p>
+    {% endif %}
+  </div>
+{% endblock %}

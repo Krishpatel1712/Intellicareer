@@ -1,0 +1,74 @@
+{% extends 'studentapp/student_base.html' %}
+
+{% block title %}Career Guidance — IntelliCareer{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h1>Career Guidance &amp; Roadmaps</h1>
+      <p>Structured developer roadmaps, interview preparation questions, practical tips, and curated learning resources.</p>
+    </div>
+  </div>
+
+  <h2 style="font-size:1.15rem;margin:0 0 0.85rem;">Career Roadmaps</h2>
+  <div class="grid-2">
+    {% for rm in roadmaps %}
+      <article class="panel" id="{{ rm.slug }}">
+        <div class="panel-head">
+          <h3>{{ rm.title }}</h3>
+          <span class="badge badge-blue">{{ rm.duration }}</span>
+        </div>
+        <p style="margin:0 0 0.65rem;color:var(--muted);font-size:0.86rem;">Level: <strong>{{ rm.level }}</strong></p>
+        <ol style="margin:0;padding-left:1.2rem;font-size:0.9rem;color:#334155;">
+          {% for step in rm.steps %}
+            <li style="margin-bottom:0.35rem;">{{ step }}</li>
+          {% endfor %}
+        </ol>
+      </article>
+    {% endfor %}
+  </div>
+
+  <div class="grid-2">
+    <div class="panel">
+      <h2 style="margin-bottom:0.8rem;">Technical Interview Questions</h2>
+      {% for topic, q, a in tech_qs %}
+        <div style="padding:0.75rem 0;border-bottom:1px solid var(--border);">
+          <span class="badge badge-purple" style="margin-bottom:0.3rem;">{{ topic }}</span>
+          <div><strong>{{ q }}</strong></div>
+          <small style="color:var(--muted);">{{ a }}</small>
+        </div>
+      {% endfor %}
+    </div>
+
+    <div class="panel">
+      <h2 style="margin-bottom:0.8rem;">HR Interview Questions</h2>
+      {% for q, a in hr_qs %}
+        <div style="padding:0.75rem 0;border-bottom:1px solid var(--border);">
+          <div><strong>{{ q }}</strong></div>
+          <small style="color:var(--muted);">{{ a }}</small>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="panel">
+      <h2 style="margin-bottom:0.75rem;">Career Tips</h2>
+      <ul style="margin:0;padding-left:1.2rem;color:#334155;">
+        {% for tip in tips %}<li style="margin-bottom:0.45rem;">{{ tip }}</li>{% endfor %}
+      </ul>
+    </div>
+    <div class="panel">
+      <h2 style="margin-bottom:0.75rem;">Learning Resources</h2>
+      {% for res in resources %}
+        <div class="list-row">
+          <div>
+            <strong>{{ res.title }}</strong><br>
+            <span class="badge badge-blue">{{ res.category }}</span>
+          </div>
+          <a href="{{ res.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-soft btn-sm">Open</a>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+{% endblock %}

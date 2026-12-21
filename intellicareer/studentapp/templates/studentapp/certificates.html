@@ -1,0 +1,47 @@
+{% extends 'studentapp/student_base.html' %}
+
+{% block title %}Certificate Verification — IntelliCareer{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h1>Certificate Verification</h1>
+      <p>Upload a certificate (PDF, DOCX, or image) to extract text and verify candidate, issuer, and course details honestly without fake blockchain claims.</p>
+    </div>
+  </div>
+
+  <div class="panel">
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      <div class="grid-3">
+        <div class="form-group"><label>Certificate File *</label><input type="file" name="file" accept=".pdf,.docx,.png,.jpg,.jpeg" class="form-control" required></div>
+        <div class="form-group"><label>Issuing Organization</label><input name="issuer" class="form-control" placeholder="e.g., Coursera, AWS, Google"></div>
+        <div class="form-group"><label>Course Name / ID</label><input name="course_name" class="form-control" placeholder="e.g., Python for Everybody"></div>
+      </div>
+      <div class="form-group" style="max-width:340px;"><label>Certificate ID (Optional)</label><input name="certificate_id" class="form-control" placeholder="e.g., CERT-12345"></div>
+      <button type="submit" class="btn btn-primary">Upload &amp; Check Certificate</button>
+    </form>
+  </div>
+
+  <div class="panel">
+    <h2 style="margin-bottom:0.8rem;">Verification History</h2>
+    {% for cert in certificates %}
+      <div class="list-row" style="align-items:flex-start;">
+        <div>
+          <strong>{{ cert.original_filename }}</strong>
+          {% if cert.verification %}
+            <span class="badge {% if cert.verification.status == 'verified' %}badge-green{% elif cert.verification.status == 'unverified' %}badge-red{% else %}badge-amber{% endif %}">
+              {{ cert.verification.get_status_display }}
+            </span>
+          {% endif %}<br>
+          <small style="color:var(--muted);">{{ cert.uploaded_at|date:"d M Y, H:i" }} &middot; {{ cert.extraction_method }}</small>
+          {% if cert.verification %}
+            <p style="margin:0.3rem 0 0;font-size:0.87rem;color:#334155;">{{ cert.verification.reason }}</p>
+          {% endif %}
+        </div>
+      </div>
+    {% empty %}
+      <p style="margin:0;color:var(--muted);">No certificates uploaded yet.</p>
+    {% endfor %}
+  </div>
+{% endblock %}

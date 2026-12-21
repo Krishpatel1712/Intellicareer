@@ -1,0 +1,65 @@
+{% extends 'studentapp/student_base.html' %}
+
+{% block title %}Saved Jobs — IntelliCareer{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h1>Saved Jobs &amp; Internships</h1>
+      <p>Quickly revisit listings you bookmarked and apply directly before deadlines pass.</p>
+    </div>
+  </div>
+
+  {% if saved_items %}
+    <div class="grid-2">
+      {% for item in saved_items %}
+        <article class="opp-card">
+          <div class="opp-card-head">
+            <div class="company-logo" style="background: {{ item.opportunity.logo_bg }};">{{ item.opportunity.company_initials }}</div>
+            <div>
+              <h3 style="margin:0;font-size:1.05rem;">{{ item.opportunity.title }}</h3>
+              <small style="color:var(--muted);">{{ item.opportunity.company }} &middot; {{ item.opportunity.location }}</small>
+            </div>
+          </div>
+          <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+            <span class="badge {% if item.opportunity.opportunity_type == 'job' %}badge-blue{% else %}badge-purple{% endif %}">{{ item.opportunity.get_opportunity_type_display }}</span>
+            <span class="badge badge-green">{{ item.opportunity.work_mode }}</span>
+            {% if item.opportunity.opportunity_type == 'job' and item.opportunity.salary %}
+              <span class="badge badge-slate">{{ item.opportunity.salary }}</span>
+            {% elif item.opportunity.stipend %}
+              <span class="badge badge-slate">{{ item.opportunity.stipend }}</span>
+            {% endif %}
+          </div>
+          <div class="opp-actions">
+            {% if item.opportunity.opportunity_type == 'job' %}
+              <a href="{% url 'studentapp:job_detail' item.opportunity.slug %}" class="btn btn-soft btn-sm">View Details</a>
+            {% else %}
+              <a href="{% url 'studentapp:internship_detail' item.opportunity.slug %}" class="btn btn-soft btn-sm">View Details</a>
+            {% endif %}
+            <div style="display:flex;gap:0.45rem;">
+              <form method="post" action="{% url 'studentapp:toggle_saved' item.opportunity.slug %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{% url 'studentapp:saved_jobs' %}">
+                <button type="submit" class="btn btn-danger btn-sm">Remove</button>
+              </form>
+              {% if item.opportunity.id in applied_ids %}
+                <span class="badge badge-green" style="padding:0.4rem 0.7rem;">Applied</span>
+              {% else %}
+                <form method="post" action="{% url 'studentapp:apply_opportunity' item.opportunity.slug %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="next" value="{% url 'studentapp:saved_jobs' %}">
+                  <button type="submit" class="btn btn-primary btn-sm">Apply Now</button>
+                </form>
+              {% endif %}
+            </div>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="panel" style="text-align:center;">
+      <p style="color:var(--muted);">No saved jobs or internships yet.</p>
+      <a href="{% url 'studentapp:find_jobs' %}" class="btn btn-primary btn-sm">Browse Jobs</a>
+    </div>
+  {% endif %}
+{% endblock %}

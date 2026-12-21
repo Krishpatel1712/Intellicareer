@@ -1,0 +1,72 @@
+{% extends 'studentapp/student_base.html' %}
+
+{% block title %}My Applications — IntelliCareer{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h1>My Applications</h1>
+      <p>Track every job and internship you&apos;ve applied for and filter by status or type.</p>
+    </div>
+  </div>
+
+  <form method="get" class="filter-bar" style="grid-template-columns:1.5fr 1fr 1fr auto;">
+    <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Search role or company">
+    <select name="type" class="form-control">
+      <option value="">All Types</option>
+      <option value="job" {% if type_filter == 'job' %}selected{% endif %}>Jobs</option>
+      <option value="internship" {% if type_filter == 'internship' %}selected{% endif %}>Internships</option>
+    </select>
+    <select name="status" class="form-control">
+      <option value="">All Statuses</option>
+      {% for st in status_options %}
+        <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-primary">Filter</button>
+  </form>
+
+  <div class="panel">
+    {% if applications %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Job / Internship Title</th>
+              <th>Company</th>
+              <th>Type</th>
+              <th>Applied Date</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for app in applications %}
+              <tr>
+                <td>
+                  {% if app.opportunity.opportunity_type == 'job' %}
+                    <a href="{% url 'studentapp:job_detail' app.opportunity.slug %}" style="color:var(--primary);font-weight:600;">{{ app.opportunity.title }}</a>
+                  {% else %}
+                    <a href="{% url 'studentapp:internship_detail' app.opportunity.slug %}" style="color:var(--secondary);font-weight:600;">{{ app.opportunity.title }}</a>
+                  {% endif %}
+                </td>
+                <td>{{ app.opportunity.company }}</td>
+                <td><span class="badge {% if app.opportunity.opportunity_type == 'job' %}badge-blue{% else %}badge-purple{% endif %}">{{ app.opportunity.get_opportunity_type_display }}</span></td>
+                <td>{{ app.created_at|date:"d M Y" }}</td>
+                <td><span class="badge {% if app.status == 'Selected' or app.status == 'Shortlisted' %}badge-green{% elif app.status == 'Rejected' %}badge-red{% elif 'Interview' in app.status %}badge-amber{% else %}badge-blue{% endif %}">{{ app.status }}</span></td>
+                <td>
+                  <form method="post" action="{% url 'studentapp:withdraw_application' app.pk %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger btn-sm">Withdraw</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p style="color:var(--muted);margin:0;">No applications found. <a href="{% url 'studentapp:find_jobs' %}" style="color:var(--primary);font-weight:600;">Browse open jobs</a>.</p>
+    {% endif %}
+  </div>
+{% endblock %}

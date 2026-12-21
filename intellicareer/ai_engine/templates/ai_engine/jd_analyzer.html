@@ -1,0 +1,108 @@
+{% extends 'companyapp/base.html' %}
+
+{% block title %}AI Job Description Analyzer — IntelliCareer{% endblock %}
+
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+      <h1 class="h4 fw-bold mb-1">AI Job Description Analyzer</h1>
+      <p class="text-muted small mb-0">Extract structured skills, education, experience, responsibilities, and keywords from your job postings and review them.</p>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+      <form method="post" class="row g-3 align-items-end">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="analyze">
+        <div class="col-md-8">
+          <label class="form-label fw-semibold small" for="jdJob">Select Your Job or Internship Posting</label>
+          <select id="jdJob" name="opportunity_id" class="form-select" required>
+            <option value="">-- Choose listing to analyze --</option>
+            {% for job in my_jobs %}
+              <option value="{{ job.id }}">{{ job.title }} ({{ job.get_opportunity_type_display }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <button type="submit" class="btn btn-primary w-100"><i class="bi bi-stars me-1"></i> Analyze Job Description</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  {% for a in analyses %}
+    <div class="card border-0 shadow-sm mb-3">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2 py-3">
+        <div>
+          <strong class="fs-6">{{ a.opportunity.title }}</strong>
+          <div class="small text-muted">{{ a.extraction_method }} &middot; Updated {{ a.updated_at|date:"d M Y, H:i" }}</div>
+        </div>
+        {% if a.reviewed_by_recruiter %}
+          <span class="badge bg-success-subtle text-success"><i class="bi bi-check-circle me-1"></i> Reviewed</span>
+        {% else %}
+          <span class="badge bg-warning-subtle text-warning-emphasis">Pending Review</span>
+        {% endif %}
+      </div>
+      <div class="card-body">
+        <div class="row g-3 mb-3">
+          <div class="col-md-6">
+            <div class="small fw-semibold text-muted mb-1">Technical Skills</div>
+            <div class="d-flex flex-wrap gap-1">
+              {% for s in a.technical_skills %}<span class="badge bg-primary-subtle text-primary">{{ s }}</span>{% empty %}<span class="small text-muted">None detected</span>{% endfor %}
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="small fw-semibold text-muted mb-1">Soft Skills</div>
+            <div class="d-flex flex-wrap gap-1">
+              {% for s in a.soft_skills %}<span class="badge bg-secondary-subtle text-secondary">{{ s }}</span>{% empty %}<span class="small text-muted">None detected</span>{% endfor %}
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="small fw-semibold text-muted mb-1">Education Requirements</div>
+            <ul class="small mb-0 ps-3">{% for e in a.education_requirements %}<li>{{ e }}</li>{% empty %}<li class="text-muted">Not specified</li>{% endfor %}</ul>
+          </div>
+          <div class="col-md-6">
+            <div class="small fw-semibold text-muted mb-1">Experience Requirement</div>
+            <div class="small fw-medium">{{ a.experience_requirements|default:"Not specified" }}</div>
+          </div>
+          <div class="col-12">
+            <div class="small fw-semibold text-muted mb-1">Top TF-IDF Keywords</div>
+            <div class="d-flex flex-wrap gap-1">
+              {% for kw in a.keywords %}<span class="badge bg-light text-dark border">{{ kw }}</span>{% endfor %}
+            </div>
+          </div>
+        </div>
+
+        <form method="post" class="border-top pt-3">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="mark_reviewed">
+          <input type="hidden" name="opportunity_id" value="{{ a.opportunity.id }}">
+          <div class="row g-2 align-items-end">
+            <div class="col-md-4">
+              <label class="form-label small mb-1">Confirm Technical Skills</label>
+              <input type="text" name="technical_skills" class="form-control form-control-sm" value="{{ a.technical_skills|join:', ' }}">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small mb-1">Confirm Soft Skills</label>
+              <input type="text" name="soft_skills" class="form-control form-control-sm" value="{{ a.soft_skills|join:', ' }}">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small mb-1">Experience</label>
+              <input type="text" name="experience_requirements" class="form-control form-control-sm" value="{{ a.experience_requirements }}">
+            </div>
+            <div class="col-md-2">
+              <button type="submit" class="btn btn-outline-success btn-sm w-100">Approve &amp; Save</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  {% empty %}
+    <div class="card border-0 shadow-sm">
+      <div class="card-body text-center text-muted py-5">
+        No job descriptions analyzed yet. Pick a posting above to extract structured requirements.
+      </div>
+    </div>
+  {% endfor %}
+{% endblock %}

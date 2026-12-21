@@ -1,0 +1,79 @@
+"""URL routing for IntelliCareer accountapp."""
+
+from django.contrib.auth import views as auth_views
+from django.urls import path, reverse_lazy
+
+from . import views
+
+app_name = "accountapp"
+
+urlpatterns = [
+    # Public Landing Page & Database-Backed Directories
+    path("", views.home_view, name="home"),
+    path("jobs/", views.jobs_view, name="jobs"),
+    path("jobs/<slug:slug>/", views.job_detail_view, name="job_detail"),
+    path("internships/", views.internships_view, name="internships"),
+    path("internships/<slug:slug>/", views.internship_detail_view, name="internship_detail"),
+    path("career-guidance/", views.career_guidance_view, name="career_guidance"),
+    path("resume-builder/", views.resume_builder_view, name="resume_builder"),
+    path("resume-builder/delete/", views.resume_delete_view, name="resume_delete"),
+    path("about/", views.about_view, name="about"),
+    path("contact/", views.contact_view, name="contact"),
+
+    # Authentication & Onboarding
+    path("login/", views.login_view, name="login"),
+    path("signup/", views.signup_view, name="signup"),
+    path("logout/", views.logout_view, name="logout"),
+    path("auth/google/", views.google_oauth_view, name="google_oauth"),
+    path("complete-profile/", views.complete_profile_view, name="complete_profile"),
+
+    # Real Django Password Reset ("Forgot Password?")
+    path(
+        "forgot-password/",
+        auth_views.PasswordResetView.as_view(
+            template_name="accountapp/forgot_password.html",
+            success_url=reverse_lazy("accountapp:password_reset_done"),
+            email_template_name="accountapp/password_reset_email.txt",
+            subject_template_name="accountapp/password_reset_subject.txt",
+            extra_context={"active_nav": "login"},
+        ),
+        name="forgot_password",
+    ),
+    path(
+        "forgot-password/done/",
+        auth_views.PasswordResetDoneView.as_view(
+            template_name="accountapp/password_reset_done.html",
+            extra_context={"active_nav": "login"},
+        ),
+        name="password_reset_done",
+    ),
+    path(
+        "reset/<uidb64>/<token>/",
+        auth_views.PasswordResetConfirmView.as_view(
+            template_name="accountapp/password_reset_confirm.html",
+            success_url=reverse_lazy("accountapp:login"),
+            extra_context={"active_nav": "login"},
+        ),
+        name="password_reset_confirm",
+    ),
+
+    # Student Application & Saved Bookmark Actions
+    path("saved/toggle/<slug:slug>/", views.saved_toggle_view, name="saved_toggle"),
+    path("applications/<int:pk>/withdraw/", views.application_withdraw_view, name="application_withdraw"),
+
+    # Recruiter / Admin Opportunity & Application CRUD
+    path("opportunities/create/", views.opportunity_create_view, name="opportunity_create"),
+    path("opportunities/<slug:slug>/edit/", views.opportunity_edit_view, name="opportunity_edit"),
+    path("opportunities/<slug:slug>/delete/", views.opportunity_delete_view, name="opportunity_delete"),
+    path("applications/<int:pk>/status/", views.application_status_update_view, name="application_status_update"),
+
+    # Admin Contact Message Management
+    path("contact-messages/<int:pk>/status/", views.contact_message_status_view, name="contact_message_status"),
+    path("contact-messages/<int:pk>/delete/", views.contact_message_delete_view, name="contact_message_delete"),
+
+    # Protected Role-Based Dashboards
+    path("dashboard/", views.dashboard_redirect_view, name="dashboard_redirect"),
+    path("dashboard/student/", views.student_dashboard_view, name="student_dashboard"),
+    path("dashboard/recruiter/", views.recruiter_dashboard_view, name="recruiter_dashboard"),
+    path("dashboard/admin/", views.admin_dashboard_view, name="admin_dashboard"),
+]

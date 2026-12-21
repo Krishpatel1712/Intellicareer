@@ -1,0 +1,62 @@
+{% extends 'companyapp/base.html' %}
+
+{% block title %}AI Resume Screening &amp; Ranking — IntelliCareer{% endblock %}
+
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1">AI Resume Screening &amp; Candidate Ranking</h1>
+      <p class="text-muted mb-0">Transparent TF-IDF + skill matching. No sensitive attributes used; recruiters make every final decision.</p>
+    </div>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="screen_all">
+      <button type="submit" class="btn btn-ic-purple"><i class="bi bi-stars me-1"></i>Screen &amp; Rank All Applicants</button>
+    </form>
+  </div>
+
+  <form method="get" class="co-card p-3 mb-4 row g-2 align-items-center">
+    <div class="col-md-9">
+      <select name="job" class="form-select">
+        <option value="">All My Job &amp; Internship Postings</option>
+        {% for j in my_jobs %}
+          <option value="{{ j.slug }}" {% if selected_job == j.slug %}selected{% endif %}>{{ j.title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3 d-grid"><button type="submit" class="btn btn-ic-primary">Filter Rankings</button></div>
+  </form>
+
+  <div class="row g-3">
+    {% for s in scores %}
+      <div class="col-12">
+        <div class="co-card p-4">
+          <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
+            <div>
+              <h2 class="h5 fw-bold mb-0">{{ s.application.full_name }}</h2>
+              <small class="text-muted">{{ s.application.email }} &middot; Applied for <strong>{{ s.opportunity.title }}</strong></small>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <span class="badge bg-primary fs-6">{{ s.overall_score }}/100</span>
+              <a href="{% url 'companyapp:application_detail' s.application.pk %}" class="btn btn-sm btn-outline-primary">Review &amp; Decide</a>
+            </div>
+          </div>
+          <div class="d-flex flex-wrap gap-2 my-2 small">
+            <span class="badge bg-light text-dark border">Skills: {{ s.skill_match_pct }}%</span>
+            <span class="badge bg-light text-dark border">TF-IDF: {{ s.tfidf_similarity_pct }}%</span>
+            <span class="badge bg-light text-dark border">Education: {{ s.education_match_score }}</span>
+            <span class="badge bg-light text-dark border">Experience: {{ s.experience_match_score }}</span>
+            <span class="badge bg-light text-dark border">Projects/Certs: {{ s.projects_certs_score }}</span>
+          </div>
+          <div class="mb-2">
+            {% for sk in s.matching_skills %}<span class="badge bg-success-subtle text-success me-1">{{ sk }}</span>{% endfor %}
+            {% for sk in s.missing_skills %}<span class="badge bg-warning-subtle text-warning me-1">Missing: {{ sk }}</span>{% endfor %}
+          </div>
+          <p class="small text-secondary mb-0">{{ s.explanation }}</p>
+        </div>
+      </div>
+    {% empty %}
+      <div class="col-12"><div class="co-card p-4 text-center text-muted">No screening scores yet. Click <strong>Screen &amp; Rank All Applicants</strong> to evaluate applicants.</div></div>
+    {% endfor %}
+  </div>
+{% endblock %}

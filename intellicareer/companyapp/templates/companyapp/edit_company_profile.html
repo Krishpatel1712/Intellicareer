@@ -1,0 +1,46 @@
+{% extends 'companyapp/base.html' %}
+
+{% block title %}Edit Company Profile — IntelliCareer{% endblock %}
+
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1">{% if company.profile_completed %}Edit Company Profile{% else %}Complete Company Profile Setup{% endif %}</h1>
+      <p class="text-muted mb-0">Add accurate company branding, contact info, and social links.</p>
+    </div>
+    <a href="{% url 'companyapp:company_profile' %}" class="btn btn-outline-secondary btn-sm">View Profile</a>
+  </div>
+
+  <div class="co-card p-4">
+    <div class="co-logo-preview-wrap">
+      <img id="coLogoPreviewImg" src="{% if company.logo %}{{ company.logo.url }}{% endif %}" alt="Company logo preview" class="co-avatar co-avatar-lg {% if not company.logo %}d-none{% endif %}">
+      <div>
+        <strong class="d-block small">Company Logo Preview</strong>
+        <span id="coLogoPreviewText" class="text-muted small">Choose a PNG, JPG, or WebP file up to 3 MB to preview before saving.</span>
+      </div>
+    </div>
+    <form method="post" enctype="multipart/form-data" class="needs-validation" novalidate>
+      {% csrf_token %}
+      <div class="row g-3">
+        {% for field in form %}
+          <div class="{% if field.name == 'description' or field.name == 'address' %}col-12{% else %}col-md-6{% endif %}">
+            <label for="{{ field.id_for_label }}" class="form-label fw-semibold small">{{ field.label }}</label>
+            {{ field }}
+            {% if field.errors %}
+              <div class="text-danger small mt-1">{{ field.errors|striptags }}</div>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+      <div class="mt-4 d-flex gap-2">
+        <button type="submit" class="btn btn-ic-primary px-4"><i class="bi bi-check2-circle me-1"></i>Save Company Profile</button>
+        <a href="{% url 'companyapp:dashboard' %}" class="btn btn-outline-secondary">Cancel</a>
+      </div>
+    </form>
+  </div>
+{% endblock %}
+
+{% block extra_js %}
+  {% load static %}
+  <script src="{% static 'companyapp/js/forms.js' %}?v=2.0" defer></script>
+{% endblock %}

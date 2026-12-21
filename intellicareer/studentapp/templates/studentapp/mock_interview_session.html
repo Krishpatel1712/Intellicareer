@@ -1,0 +1,118 @@
+{% extends 'studentapp/student_base.html' %}
+
+{% block title %}Mock Interview: {{ session.job_role }}{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <a href="{% url 'studentapp:mock_interview' %}" style="color:var(--primary);font-weight:600;font-size:0.86rem;">&larr; All Sessions</a>
+      <h1 style="margin-top:0.25rem;">{{ session.job_role }}</h1>
+      <p>Question Source: {{ session.generation_provider }}</p>
+    </div>
+    {% if session.overall_score is not None %}
+      <div style="display:flex;align-items:center;gap:0.6rem;flex-wrap:wrap;">
+        <span class="badge badge-green" style="font-size:1rem;padding:0.45rem 0.9rem;">Final Score: {{ session.overall_score }}/100</span>
+        <a href="{% url 'ai_engine:interview_report' session.id %}" class="btn btn-primary btn-sm">View Full Report</a>
+      </div>
+    {% endif %}
+  </div>
+
+  {% if next_question %}
+    <div class="panel">
+      <span class="badge badge-purple" style="margin-bottom:0.5rem;">Question {{ next_question.order }} of {{ questions|length }} &middot; {{ next_question.topic }}</span>
+      <h2 style="font-size:1.2rem;margin:0.25rem 0 1rem;">{{ next_question.question_text }}</h2>
+
+      <div style="background:#f8fafc;border:1px solid var(--border);border-radius:12px;padding:0.9rem;margin-bottom:1rem;">
+        <div style="display:flex;gap:0.55rem;flex-wrap:wrap;align-items:center;">
+          <button type="button" id="miStartRec" class="btn btn-outline btn-sm">Start Audio/Video Recording</button>
+          <button type="button" id="miStopRec" class="btn btn-danger btn-sm" disabled>Stop</button>
+          <span id="miRecStatus" style="font-size:0.84rem;color:var(--muted);">Permission requested only when you click Start.</span>
+        </div>
+        <video id="miPreview" muted playsinline style="display:none;max-width:260px;border-radius:10px;margin-top:0.75rem;"></video>
+      </div>
+
+      <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        <div class="form-group">
+          <label for="miTranscript">Your Answer (or transcript alongside uploaded audio)</label>
+          <textarea id="miTranscript" name="transcript" rows="5" class="form-control" placeholder="Type your answer here (or upload audio below when Whisper is configured)..."></textarea>
+        </div>
+        <div class="form-group">
+          <label for="miAudio">Optional Audio Recording Upload (.webm / .mp3 / .wav)</label>
+          <input id="miAudio" type="file" name="audio_file" accept="audio/*,video/*" class="form-control">
+        </div>
+        <button type="submit" class="btn btn-primary">Submit Answer &amp; Evaluate</button>
+      </form>
+    </div>
+
+    <script>
+      (function () {
+        let recorder = null, stream = null, chunks = [];
+        const startBtn = document.getElementById("miStartRec");
+        const stopBtn = document.getElementById("miStopRec");
+        const statusEl = document.getElementById("miRecStatus");
+        const preview = document.getElementById("miPreview");
+        if (!startBtn || !navigator.mediaDevices) return;
+
+        startBtn.addEventListener("click", async () => {
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+            preview.srcObject = stream;
+            preview.style.display = "block";
+            await preview.play();
+            chunks = [];
+            recorder = new MediaRecorder(stream);
+            recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+            recorder.onstop = () => {
+              const blob = new Blob(chunks, { type: "video/webm" });
+              const file = new File([blob], "answer.webm", { type: "video/webm" });
+              const dt = new DataTransfer();
+              dt.items.add(file);
+              document.getElementById("miAudio").files = dt.files;
+              statusEl.textContent = "Recording captured & attached (" + Math.round(blob.size / 1024) + " KB).";
+              stream.getTracks().forEach((t) => t.stop());
+            };
+            recorder.start();
+            startBtn.disabled = true;
+            stopBtn.disabled = false;
+            statusEl.textContent = "Recording in progress...";
+          } catch (err) {
+            statusEl.textContent = "Camera/microphone permission denied or unavailable. You can type your answer below.";
+          }
+        });
+
+        stopBtn.addEventListener("click", () => {
+          if (recorder && recorder.state !== "inactive") recorder.stop();
+          startBtn.disabled = false;
+          stopBtn.disabled = true;
+        });
+      })();
+    </script>
+  {% else %}
+    <div class="panel" style="border-left:4px solid var(--success);">
+      <h2>Session Complete!</h2>
+      <p style="margin:0.35rem 0 0;color:var(--muted);">{{ session.summary_feedback }}</p>
+    </div>
+  {% endif %}
+
+  <div class="panel">
+    <h2 style="margin-bottom:0.8rem;">Submitted Answers &amp; Feedback</h2>
+    {% for q in questions %}
+      {% if q.answer %}
+        <div style="padding:0.9rem 0;border-bottom:1px solid var(--border);">
+          <strong>Q{{ q.order }}. {{ q.question_text }}</strong>
+          <div class="skills-row">
+            <span class="badge badge-blue">Overall: {{ q.answer.overall_score }}/100</span>
+            <span class="skill-tag">Accuracy: {{ q.answer.accuracy_score }}</span>
+            <span class="skill-tag">Relevance: {{ q.answer.relevance_score }}</span>
+            <span class="skill-tag">Completeness: {{ q.answer.completeness_score }}</span>
+          </div>
+          <p style="margin:0.3rem 0;font-size:0.88rem;">{{ q.answer.feedback }}</p>
+          {% if q.answer.improvements %}<small style="color:var(--muted);">Improvements: {{ q.answer.improvements|join:" · " }}</small>{% endif %}
+        </div>
+      {% endif %}
+    {% empty %}
+      <p style="color:var(--muted);">No answers yet.</p>
+    {% endfor %}
+  </div>
+{% endblock %}

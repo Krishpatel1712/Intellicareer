@@ -1,0 +1,131 @@
+{% extends 'companyapp/base.html' %}
+
+{% block title %}Dashboard — {{ company.company_name }} | IntelliCareer{% endblock %}
+
+{% block content %}
+  <!-- Hero Greeting & Quick Actions -->
+  <div class="co-hero-banner mb-4 d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
+    <div>
+      <h1 class="h3 fw-bold mb-1">Welcome back, {{ company.company_name }}!</h1>
+      <p class="mb-0 opacity-75">Manage your jobs, internships, candidate pipelines, and interviews from one workspace.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{% url 'companyapp:post_job' %}" class="btn btn-light btn-sm fw-semibold text-primary"><i class="bi bi-plus-circle me-1"></i>Post New Job</a>
+      <a href="{% url 'companyapp:post_internship' %}" class="btn btn-outline-light btn-sm fw-semibold"><i class="bi bi-mortarboard me-1"></i>Post Internship</a>
+      <a href="{% url 'companyapp:applications' %}" class="btn btn-outline-light btn-sm fw-semibold"><i class="bi bi-file-earmark-person me-1"></i>View Applications</a>
+      <a href="{% url 'companyapp:find_candidates' %}" class="btn btn-outline-light btn-sm fw-semibold"><i class="bi bi-search me-1"></i>Find Candidates</a>
+    </div>
+  </div>
+
+  <!-- 8 Real Database KPI Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3"><div class="kpi-tile"><div class="kpi-label">Total Jobs Posted</div><div class="kpi-value">{{ total_jobs }}</div></div></div>
+    <div class="col-6 col-xl-3"><div class="kpi-tile sky"><div class="kpi-label">Active Jobs</div><div class="kpi-value">{{ active_jobs }}</div></div></div>
+    <div class="col-6 col-xl-3"><div class="kpi-tile purple"><div class="kpi-label">Total Internships</div><div class="kpi-value">{{ total_internships }}</div></div></div>
+    <div class="col-6 col-xl-3"><div class="kpi-tile"><div class="kpi-label">Applications Received</div><div class="kpi-value">{{ total_applications }}</div></div></div>
+    <div class="col-6 col-xl-3"><div class="kpi-tile amber"><div class="kpi-label">Pending Applications</div><div class="kpi-value">{{ pending_applications }}</div></div></div>
+    <div class="col-6 col-xl-3"><div class="kpi-tile purple"><div class="kpi-label">Shortlisted Candidates</div><div class="kpi-value">{{ shortlisted_candidates }}</div></div></div>
+    <div class="col-6 col-xl-3"><div class="kpi-tile green"><div class="kpi-label">Selected Candidates</div><div class="kpi-value">{{ selected_candidates }}</div></div></div>
+    <div class="col-6 col-xl-3"><div class="kpi-tile red"><div class="kpi-label">Rejected Applications</div><div class="kpi-value">{{ rejected_applications }}</div></div></div>
+  </div>
+
+  <!-- Charts -->
+  <div class="row g-3 mb-4">
+    <div class="col-lg-5">
+      <div class="co-card p-3 p-md-4 h-100">
+        <h2 class="h6 fw-bold mb-3">Application Status Breakdown</h2>
+        <div class="co-chart-box"><canvas id="statusChart"></canvas></div>
+      </div>
+    </div>
+    <div class="col-lg-7">
+      <div class="co-card p-3 p-md-4 h-100">
+        <h2 class="h6 fw-bold mb-3">Monthly Applications Trend</h2>
+        <div class="co-chart-box"><canvas id="monthlyChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent Activity -->
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <div class="co-card p-3 p-md-4 mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h2 class="h6 fw-bold mb-0">Recent Applications</h2>
+          <a href="{% url 'companyapp:applications' %}" class="btn btn-sm btn-outline-primary">View All</a>
+        </div>
+        {% if recent_applications %}
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+              <thead class="table-light"><tr><th>Student</th><th>Role</th><th>Status</th><th></th></tr></thead>
+              <tbody>
+                {% for app in recent_applications %}
+                  <tr>
+                    <td class="fw-semibold">{{ app.full_name }}</td>
+                    <td>{{ app.opportunity.title }}</td>
+                    <td><span class="badge bg-primary-subtle text-primary">{{ app.status }}</span></td>
+                    <td class="text-end"><a href="{% url 'companyapp:application_detail' app.pk %}" class="btn btn-sm btn-light border">Review</a></td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-muted small mb-0">No applications received yet.</p>
+        {% endif %}
+      </div>
+
+      <div class="co-card p-3 p-md-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h2 class="h6 fw-bold mb-0">Recent Job &amp; Internship Posts</h2>
+          <a href="{% url 'companyapp:manage_jobs' %}" class="btn btn-sm btn-outline-primary">Manage</a>
+        </div>
+        {% for opp in recent_jobs %}
+          <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+            <div>
+              <a href="{% url 'companyapp:listing_detail' opp.slug %}" class="fw-semibold text-decoration-none">{{ opp.title }}</a>
+              <div class="text-muted small">{{ opp.get_opportunity_type_display }} &middot; {{ opp.location }}</div>
+            </div>
+            <span class="badge {% if opp.listing_status == 'Active' %}bg-success-subtle text-success{% elif opp.listing_status == 'Draft' %}bg-warning-subtle text-warning{% else %}bg-secondary-subtle text-secondary{% endif %}">{{ opp.listing_status }}</span>
+          </div>
+        {% empty %}
+          <p class="text-muted small mb-0">No postings yet. Click <strong>Post New Job</strong> to get started.</p>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="col-lg-5">
+      <div class="co-card p-3 p-md-4 h-100">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h2 class="h6 fw-bold mb-0">Latest Notifications</h2>
+          <a href="{% url 'companyapp:notifications' %}" class="btn btn-sm btn-outline-primary">See All</a>
+        </div>
+        {% for n in latest_notifications %}
+          <div class="p-3 mb-2 rounded-3 border bg-light-subtle">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <strong class="small">{{ n.title }}</strong>
+              {% if not n.is_read %}<span class="badge bg-warning text-dark">New</span>{% endif %}
+            </div>
+            <p class="small text-muted mb-1">{{ n.message }}</p>
+            <small class="text-muted">{{ n.created_at|date:"d M Y, H:i" }}</small>
+          </div>
+        {% empty %}
+          <p class="text-muted small mb-0">You&apos;re all caught up — no notifications yet.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block extra_js %}
+  {% load static %}
+  <script type="application/json" id="coChartData">
+    {
+      "statusLabels": {{ status_labels_json|safe }},
+      "statusValues": {{ status_values_json|safe }},
+      "monthlyLabels": {{ monthly_labels_json|safe }},
+      "monthlyValues": {{ monthly_values_json|safe }}
+    }
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
+  <script src="{% static 'companyapp/js/dashboard.js' %}?v=2.0" defer></script>
+{% endblock %}

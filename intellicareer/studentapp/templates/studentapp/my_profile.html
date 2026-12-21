@@ -1,0 +1,143 @@
+{% extends 'studentapp/student_base.html' %}
+
+{% block title %}My Profile — IntelliCareer{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h1>My Profile</h1>
+      <p>Keep your academic, skill, and project profile complete so opportunities match you better.</p>
+    </div>
+    <div style="min-width:210px;">
+      <div style="display:flex;justify-content:space-between;font-size:0.84rem;font-weight:600;margin-bottom:0.35rem;">
+        <span>Completion</span>
+        <span>{{ profile_completion }}%</span>
+      </div>
+      <div class="progress-track progress-track-light">
+        <div class="progress-fill" style="width: {{ profile_completion }}%;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+
+      <div style="display:flex;align-items:center;gap:1.25rem;flex-wrap:wrap;padding-bottom:1.2rem;margin-bottom:1.2rem;border-bottom:1px solid var(--border);">
+        {% if student_details.profile_photo %}
+          <img src="{{ student_details.profile_photo.url }}" alt="Profile Photo" class="stu-avatar stu-avatar-lg">
+        {% else %}
+          <span class="stu-avatar stu-avatar-lg">{{ request.user.first_name|default:request.user.username|slice:":1"|upper }}</span>
+        {% endif %}
+        <div>
+          <label for="id_photo" style="font-weight:600;display:block;margin-bottom:0.35rem;">Update Profile Photo (max 3 MB)</label>
+          <input id="id_photo" type="file" name="profile_photo" accept="image/*" class="form-control" style="max-width:320px;">
+        </div>
+      </div>
+
+      <h3 style="margin-bottom:0.85rem;">Personal Information</h3>
+      <div class="grid-3">
+        <div class="form-group">
+          <label for="pFullName">Full Name *</label>
+          <input id="pFullName" name="full_name" type="text" class="form-control" required value="{{ request.user.get_full_name|default:request.user.username }}">
+        </div>
+        <div class="form-group">
+          <label for="pEmail">Email</label>
+          <input id="pEmail" type="email" class="form-control" value="{{ request.user.email }}" disabled>
+        </div>
+        <div class="form-group">
+          <label for="pPhone">Phone Number</label>
+          <input id="pPhone" name="phone" type="text" class="form-control" value="{{ user_profile.phone }}" placeholder="+91 98765 43210">
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div class="form-group">
+          <label for="pDob">Date of Birth</label>
+          <input id="pDob" name="date_of_birth" type="date" class="form-control" value="{{ student_details.date_of_birth|date:'Y-m-d' }}">
+        </div>
+        <div class="form-group">
+          <label for="pGender">Gender</label>
+          <select id="pGender" name="gender" class="form-control">
+            <option value="" {% if not student_details.gender %}selected{% endif %}>Prefer not to say</option>
+            <option value="Male" {% if student_details.gender == 'Male' %}selected{% endif %}>Male</option>
+            <option value="Female" {% if student_details.gender == 'Female' %}selected{% endif %}>Female</option>
+            <option value="Other" {% if student_details.gender == 'Other' %}selected{% endif %}>Other</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="pAddress">Address</label>
+          <input id="pAddress" name="address" type="text" class="form-control" value="{{ student_details.address }}" placeholder="Street / Area">
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label for="pCity">City</label>
+          <input id="pCity" name="city" type="text" class="form-control" value="{{ student_details.city }}" placeholder="e.g., Ahmedabad">
+        </div>
+        <div class="form-group">
+          <label for="pState">State</label>
+          <input id="pState" name="state" type="text" class="form-control" value="{{ student_details.state }}" placeholder="e.g., Gujarat">
+        </div>
+      </div>
+
+      <h3 style="margin:1.1rem 0 0.85rem;">Education</h3>
+      <div class="grid-3">
+        <div class="form-group">
+          <label for="pCollege">College / University</label>
+          <input id="pCollege" name="college" type="text" class="form-control" value="{{ user_profile.college }}" placeholder="e.g., GTU">
+        </div>
+        <div class="form-group">
+          <label for="pDegree">Degree</label>
+          <input id="pDegree" name="degree" type="text" class="form-control" value="{{ user_profile.degree }}" placeholder="e.g., B.Tech">
+        </div>
+        <div class="form-group">
+          <label for="pBranch">Branch / Department</label>
+          <input id="pBranch" name="branch" type="text" class="form-control" value="{{ student_details.branch }}" placeholder="e.g., Computer Engineering">
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label for="pYear">Passing Year</label>
+          <input id="pYear" name="passing_year" type="number" min="1990" max="2035" class="form-control" value="{{ student_details.passing_year|default:'' }}" placeholder="e.g., 2027">
+        </div>
+        <div class="form-group">
+          <label for="pCgpa">CGPA / Percentage</label>
+          <input id="pCgpa" name="cgpa" type="text" class="form-control" value="{{ student_details.cgpa }}" placeholder="e.g., 8.6 CGPA">
+        </div>
+      </div>
+
+      <h3 style="margin:1.1rem 0 0.85rem;">Skills, Projects &amp; Links</h3>
+      <div class="grid-2">
+        <div class="form-group">
+          <label for="pSkills">Technical Skills (comma-separated)</label>
+          <input id="pSkills" name="skills" type="text" class="form-control" value="{{ user_profile.skills }}" placeholder="Python, Django, SQL, React">
+        </div>
+        <div class="form-group">
+          <label for="pSoftSkills">Soft Skills (comma-separated)</label>
+          <input id="pSoftSkills" name="soft_skills" type="text" class="form-control" value="{{ student_details.soft_skills }}" placeholder="Communication, Teamwork, Problem Solving">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="pProjects">Projects</label>
+        <textarea id="pProjects" name="projects" rows="3" class="form-control" placeholder="List your top academic or personal projects...">{{ student_details.projects }}</textarea>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label for="pLinkedin">LinkedIn Profile URL</label>
+          <input id="pLinkedin" name="linkedin_url" type="url" class="form-control" value="{{ student_details.linkedin_url }}" placeholder="https://linkedin.com/in/yourname">
+        </div>
+        <div class="form-group">
+          <label for="pGithub">GitHub Profile URL</label>
+          <input id="pGithub" name="github_url" type="url" class="form-control" value="{{ student_details.github_url }}" placeholder="https://github.com/yourname">
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary">Save Profile Information</button>
+    </form>
+  </div>
+{% endblock %}

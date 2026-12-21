@@ -1,0 +1,56 @@
+{% extends 'studentapp/student_base.html' %}
+
+{% block title %}AI Mock Interview — IntelliCareer{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h1>AI Mock Interview System</h1>
+      <p>Practice unique role-specific technical questions one at a time with optional audio/video recording and transparent rubric scoring.</p>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="panel">
+      <h2 style="margin-bottom:0.8rem;">Start New Mock Interview</h2>
+      <form method="post">
+        {% csrf_token %}
+        <div class="form-group">
+          <label for="miRole">Target Job Role *</label>
+          <input id="miRole" name="job_role" class="form-control" required placeholder="e.g., Python Django Developer">
+        </div>
+        <div class="form-group">
+          <label for="miDesc">Job Description (Optional)</label>
+          <textarea id="miDesc" name="job_description" rows="3" class="form-control" placeholder="Paste key skills or job responsibilities..."></textarea>
+        </div>
+        <div class="form-group">
+          <label for="miCount">Number of Questions</label>
+          <select id="miCount" name="question_count" class="form-control">
+            <option value="3">3 Questions</option>
+            <option value="5" selected>5 Questions</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-primary">Generate Interview Session</button>
+      </form>
+      <p style="font-size:0.78rem;color:var(--muted);margin-top:0.8rem;">
+        No eye-contact, facial-expression, or personality confidence scores are fabricated. Scoring uses transparent accuracy, relevance, and completeness criteria.
+      </p>
+    </div>
+
+    <div class="panel">
+      <h2 style="margin-bottom:0.8rem;">Previous Sessions</h2>
+      {% for s in sessions %}
+        <div class="list-row">
+          <div>
+            <strong>{{ s.job_role }}</strong>
+            <span class="badge {% if s.status == 'completed' %}badge-green{% else %}badge-blue{% endif %}">{{ s.get_status_display }}</span><br>
+            <small style="color:var(--muted);">{{ s.created_at|date:"d M Y, H:i" }} {% if s.overall_score is not None %}&middot; Score: <strong>{{ s.overall_score }}/100</strong>{% endif %}</small>
+          </div>
+          <a href="{% url 'studentapp:mock_interview_session' s.id %}" class="btn btn-soft btn-sm">{% if s.status == 'completed' %}Review{% else %}Continue{% endif %}</a>
+        </div>
+      {% empty %}
+        <p style="color:var(--muted);margin:0;">No mock interview sessions yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+{% endblock %}

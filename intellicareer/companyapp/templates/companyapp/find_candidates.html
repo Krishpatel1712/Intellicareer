@@ -1,0 +1,53 @@
+{% extends 'companyapp/base.html' %}
+
+{% block title %}Find Candidates — IntelliCareer{% endblock %}
+
+{% block content %}
+  <div class="mb-4">
+    <h1 class="h3 fw-bold mb-1">Find Candidates</h1>
+    <p class="text-muted mb-0">Discover students who opted in to recruiter visibility. Respects student privacy settings.</p>
+  </div>
+
+  <form method="get" class="co-card p-3 mb-4 row g-2 align-items-center">
+    <div class="col-md-3"><input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Student name or email"></div>
+    <div class="col-md-3"><input type="text" name="skills" value="{{ skills }}" class="form-control" placeholder="Skills (Python, SQL...)"></div>
+    <div class="col-md-2"><input type="text" name="qualification" value="{{ qualification }}" class="form-control" placeholder="Degree / Branch"></div>
+    <div class="col-md-2"><input type="text" name="location" value="{{ location }}" class="form-control" placeholder="City / Location"></div>
+    <div class="col-md-2 d-grid"><button type="submit" class="btn btn-ic-primary">Search</button></div>
+  </form>
+
+  <div class="row g-3">
+    {% for s in page_obj %}
+      <div class="col-md-6 col-xl-4">
+        <div class="co-card p-4 h-100 d-flex flex-column">
+          <div class="d-flex align-items-center gap-3 mb-3">
+            {% if s.student_details and s.student_details.profile_photo %}
+              <img src="{{ s.student_details.profile_photo.url }}" alt="{{ s.get_full_name }}" class="co-avatar">
+            {% else %}
+              <span class="co-avatar">{{ s.first_name|default:s.username|slice:":1"|upper }}</span>
+            {% endif %}
+            <div>
+              <h2 class="h6 fw-bold mb-0">{{ s.get_full_name|default:s.username }}</h2>
+              <small class="text-muted">{{ s.profile.degree|default:"Student" }} &middot; {{ s.profile.location|default:"—" }}</small>
+            </div>
+          </div>
+          <div class="d-flex flex-wrap gap-1 mb-3">
+            {% for sk in s.profile.skill_list|slice:":5" %}
+              <span class="badge bg-light text-dark border">{{ sk }}</span>
+            {% empty %}
+              <span class="small text-muted">Skills not added yet</span>
+            {% endfor %}
+          </div>
+          <div class="mt-auto d-flex gap-2">
+            <a href="{% url 'companyapp:candidate_detail' s.id %}" class="btn btn-sm btn-ic-primary flex-grow-1">View Profile</a>
+            {% if s.resume %}
+              <a href="{% url 'companyapp:download_candidate_resume' s.id %}" class="btn btn-sm btn-outline-secondary" title="Download Resume PDF"><i class="bi bi-file-earmark-pdf"></i></a>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    {% empty %}
+      <div class="col-12"><div class="co-card p-4 text-center text-muted">No matching candidates found.</div></div>
+    {% endfor %}
+  </div>
+{% endblock %}

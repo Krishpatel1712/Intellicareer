@@ -1,0 +1,86 @@
+{% extends 'companyapp/base.html' %}
+
+{% block title %}{{ student.get_full_name|default:student.username }} — Candidate Profile{% endblock %}
+
+{% block content %}
+  <div class="mb-4">
+    <a href="{% url 'companyapp:find_candidates' %}" class="small text-decoration-none">&larr; Back to Find Candidates</a>
+  </div>
+
+  <div class="co-card p-4 mb-3">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 pb-3 mb-3 border-bottom">
+      <div class="d-flex align-items-center gap-3">
+        {% if student_details and student_details.profile_photo %}
+          <img src="{{ student_details.profile_photo.url }}" alt="{{ student.get_full_name }}" class="co-avatar co-avatar-lg">
+        {% else %}
+          <span class="co-avatar co-avatar-lg">{{ student.first_name|default:student.username|slice:":1"|upper }}</span>
+        {% endif %}
+        <div>
+          <h1 class="h4 fw-bold mb-1">{{ student.get_full_name|default:student.username }}</h1>
+          <div class="text-muted small">{{ student.email }} &middot; {{ student_profile.location|default:"—" }}</div>
+        </div>
+      </div>
+      <div class="d-flex gap-2">
+        {% if student_resume %}
+          <a href="{% url 'companyapp:download_candidate_resume' student.id %}" class="btn btn-ic-primary btn-sm"><i class="bi bi-download me-1"></i>Download Resume PDF</a>
+        {% endif %}
+        <a href="{% url 'companyapp:schedule_interview' %}" class="btn btn-ic-purple btn-sm"><i class="bi bi-calendar-plus me-1"></i>Schedule Interview</a>
+      </div>
+    </div>
+
+    <div class="row g-3">
+      <div class="col-md-6">
+        <h2 class="h6 fw-bold">Education</h2>
+        <p class="small text-secondary mb-1"><strong>College:</strong> {{ student_profile.college|default:"—" }}</p>
+        <p class="small text-secondary mb-1"><strong>Degree / Branch:</strong> {{ student_profile.degree|default:"—" }} {% if student_details %}/ {{ student_details.branch|default:"—" }}{% endif %}</p>
+        {% if student_details %}
+          <p class="small text-secondary mb-0"><strong>CGPA:</strong> {{ student_details.cgpa|default:"—" }} &middot; <strong>Passing Year:</strong> {{ student_details.passing_year|default:"—" }}</p>
+        {% endif %}
+      </div>
+      <div class="col-md-6">
+        <h2 class="h6 fw-bold">Skills</h2>
+        <div class="d-flex flex-wrap gap-1 mb-2">
+          {% for sk in student_profile.skill_list %}<span class="badge bg-primary-subtle text-primary">{{ sk }}</span>{% endfor %}
+        </div>
+        {% if student_details and student_details.projects %}
+          <h2 class="h6 fw-bold mt-3">Projects</h2>
+          <p class="small text-secondary mb-0">{{ student_details.projects|linebreaksbr }}</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-6">
+      <div class="co-card p-4 h-100">
+        <h2 class="h6 fw-bold mb-3">Private Recruiter Notes</h2>
+        <form method="post" action="{% url 'companyapp:add_recruiter_note' student.id %}" class="mb-3">
+          {% csrf_token %}
+          <textarea name="note" rows="2" class="form-control mb-2" placeholder="Add hiring note visible only to your company..." required></textarea>
+          <button type="submit" class="btn btn-sm btn-ic-primary">Save Note</button>
+        </form>
+        {% for n in recruiter_notes %}
+          <div class="p-2 mb-2 bg-light rounded border small">
+            {{ n.note }}
+            <div class="text-muted mt-1">{{ n.created_at|date:"d M Y, H:i" }}</div>
+          </div>
+        {% empty %}
+          <p class="small text-muted mb-0">No recruiter notes yet.</p>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="co-card p-4 h-100">
+        <h2 class="h6 fw-bold mb-3">AI Mock Interview Results <span class="badge bg-info-subtle text-info">AI-Generated</span></h2>
+        {% for ms in mock_sessions %}
+          <div class="p-2 mb-2 border rounded small">
+            <div class="d-flex justify-content-between"><strong>{{ ms.job_role }}</strong><span class="badge bg-success-subtle text-success">{{ ms.overall_score }}/100</span></div>
+            <div class="text-muted">{{ ms.summary_feedback }}</div>
+          </div>
+        {% empty %}
+          <p class="small text-muted mb-0">No shared mock interview results available.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+{% endblock %}

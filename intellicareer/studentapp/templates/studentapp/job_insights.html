@@ -1,0 +1,49 @@
+{% extends 'studentapp/student_base.html' %}
+
+{% block title %}Job Market Insights — IntelliCareer{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h1>Job Market Insights &amp; Analytics</h1>
+      <p>Calculated dynamically via Pandas &amp; NumPy from <code>{{ insights.dataset_source }}</code> ({{ insights.row_count }} records).</p>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="panel"><h2>Average Salary by Job Title (USD)</h2><div style="height:280px;"><canvas id="cTitleSalary"></canvas></div></div>
+    <div class="panel"><h2>Job Distribution by Industry</h2><div style="height:280px;"><canvas id="cIndustry"></canvas></div></div>
+    <div class="panel"><h2>Salary Distribution Histogram</h2><div style="height:260px;"><canvas id="cSalaryDist"></canvas></div></div>
+    <div class="panel"><h2>Salary vs AI Adoption Level</h2><div style="height:260px;"><canvas id="cAiSalary"></canvas></div></div>
+    <div class="panel"><h2>Remote-Friendly Jobs by Industry</h2><div style="height:260px;"><canvas id="cRemote"></canvas></div></div>
+    <div class="panel"><h2>Job Growth Projections (%)</h2><div style="height:260px;"><canvas id="cGrowth"></canvas></div></div>
+  </div>
+
+  <script type="application/json" id="insightsPayload">{{ insights_json|safe }}</script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
+  <script defer>
+    document.addEventListener("DOMContentLoaded", () => {
+      const data = JSON.parse(document.getElementById("insightsPayload").textContent || "{}");
+      if (typeof Chart === "undefined") return;
+      const mkBar = (id, block, color, horiz=false) => {
+        const el = document.getElementById(id);
+        if (!el || !block) return;
+        new Chart(el, {
+          type: "bar",
+          data: { labels: block.labels, datasets: [{ data: block.values, backgroundColor: color, borderRadius: 6 }] },
+          options: { responsive: true, maintainAspectRatio: false, indexAxis: horiz ? "y" : "x", plugins: { legend: { display: false } } }
+        });
+      };
+      mkBar("cTitleSalary", data.avg_salary_by_title, "#2563eb", true);
+      new Chart(document.getElementById("cIndustry"), {
+        type: "doughnut",
+        data: { labels: data.industry_distribution.labels, datasets: [{ data: data.industry_distribution.values, backgroundColor: ["#2563eb","#7c3aed","#0ea5e9","#10b981","#f59e0b","#ef4444","#6366f1","#ec4899","#64748b"] }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } }
+      });
+      mkBar("cSalaryDist", data.salary_distribution, "#7c3aed");
+      mkBar("cAiSalary", data.salary_vs_ai_adoption, "#059669");
+      mkBar("cRemote", data.remote_by_industry, "#0ea5e9");
+      mkBar("cGrowth", data.growth_projections, "#d97706", true);
+    });
+  </script>
+{% endblock %}

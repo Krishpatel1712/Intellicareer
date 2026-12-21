@@ -1,0 +1,147 @@
+{% extends 'studentapp/student_base.html' %}
+
+{% block title %}Dashboard — IntelliCareer Student Portal{% endblock %}
+
+{% block content %}
+  <section class="welcome-banner">
+    <div>
+      <h1>Welcome back, {{ request.user.first_name|default:request.user.username }}!</h1>
+      <p>Track your job and internship applications, grow your skills, and keep your career moving forward.</p>
+    </div>
+    <div class="completion-box">
+      <div class="completion-top">
+        <span>Profile Completion</span>
+        <span>{{ profile_completion }}%</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" style="width: {{ profile_completion }}%;"></div>
+      </div>
+      {% if profile_completion < 100 %}
+        <a href="{% url 'studentapp:my_profile' %}" style="display:inline-block;margin-top:0.5rem;font-size:0.8rem;font-weight:600;color:#fff;text-decoration:underline;">Complete Profile &rarr;</a>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- Live Database KPI Cards -->
+  <section class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">Applied Jobs</div>
+      <div class="kpi-value">{{ total_applied_jobs }}</div>
+    </div>
+    <div class="kpi-card purple">
+      <div class="kpi-label">Applied Internships</div>
+      <div class="kpi-value">{{ total_applied_internships }}</div>
+    </div>
+    <div class="kpi-card sky">
+      <div class="kpi-label">Saved Jobs</div>
+      <div class="kpi-value">{{ total_saved }}</div>
+    </div>
+    <div class="kpi-card amber">
+      <div class="kpi-label">Interviews</div>
+      <div class="kpi-value">{{ total_interviews }}</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">Shortlisted</div>
+      <div class="kpi-value">{{ total_shortlisted }}</div>
+    </div>
+  </section>
+
+  <div class="grid-split">
+    <div>
+      <!-- Recent Applications -->
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Recent Applications</h2>
+          <a href="{% url 'studentapp:my_applications' %}" class="btn btn-soft btn-sm">View All</a>
+        </div>
+        {% if recent_applications %}
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Role</th>
+                  <th>Company</th>
+                  <th>Type</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for app in recent_applications %}
+                  <tr>
+                    <td><strong>{{ app.opportunity.title }}</strong></td>
+                    <td>{{ app.opportunity.company }}</td>
+                    <td>{{ app.opportunity.get_opportunity_type_display }}</td>
+                    <td>
+                      <span class="badge {% if app.status == 'Selected' or app.status == 'Shortlisted' %}badge-green{% elif app.status == 'Rejected' %}badge-red{% elif 'Interview' in app.status %}badge-amber{% else %}badge-blue{% endif %}">{{ app.status }}</span>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p style="color:var(--muted);margin:0;">You haven&apos;t applied to any roles yet. <a href="{% url 'studentapp:find_jobs' %}" style="color:var(--primary);font-weight:600;">Explore Jobs</a> or <a href="{% url 'studentapp:find_internships' %}" style="color:var(--secondary);font-weight:600;">Internships</a>.</p>
+        {% endif %}
+      </div>
+
+      <!-- Recommended Jobs -->
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Recommended Jobs</h2>
+          <a href="{% url 'studentapp:find_jobs' %}" class="btn btn-soft btn-sm">Find Jobs</a>
+        </div>
+        {% for job in recommended_jobs %}
+          <div class="list-row">
+            <div>
+              <strong>{{ job.title }}</strong><br>
+              <small style="color:var(--muted);">{{ job.company }} &middot; {{ job.location }} &middot; {{ job.salary }}</small>
+            </div>
+            <a href="{% url 'studentapp:job_detail' job.slug %}" class="btn btn-primary btn-sm">View</a>
+          </div>
+        {% empty %}
+          <p style="color:var(--muted);margin:0;">No active jobs available right now.</p>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div>
+      <!-- Recommended Internships -->
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Recommended Internships</h2>
+          <a href="{% url 'studentapp:find_internships' %}" class="btn btn-soft btn-sm">Browse All</a>
+        </div>
+        {% for intern in recommended_internships %}
+          <div class="list-row">
+            <div>
+              <strong>{{ intern.title }}</strong><br>
+              <small style="color:var(--muted);">{{ intern.company }} &middot; {{ intern.stipend }} &middot; {{ intern.duration }}</small>
+            </div>
+            <a href="{% url 'studentapp:internship_detail' intern.slug %}" class="btn btn-secondary btn-sm">View</a>
+          </div>
+        {% empty %}
+          <p style="color:var(--muted);margin:0;">No active internships available right now.</p>
+        {% endfor %}
+      </div>
+
+      <!-- Recent Notifications -->
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Recent Notifications</h2>
+          <a href="{% url 'studentapp:notifications' %}" class="btn btn-soft btn-sm">See All</a>
+        </div>
+        {% for notif in recent_notifications %}
+          <div class="list-row" style="align-items:flex-start;">
+            <div>
+              <strong style="font-size:0.92rem;">{{ notif.title }}</strong>
+              {% if not notif.is_read %}<span class="badge badge-blue" style="margin-left:0.35rem;">New</span>{% endif %}<br>
+              <small style="color:var(--muted);">{{ notif.message|truncatewords:16 }}</small>
+            </div>
+          </div>
+        {% empty %}
+          <p style="color:var(--muted);margin:0;">No notifications yet.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+{% endblock %}

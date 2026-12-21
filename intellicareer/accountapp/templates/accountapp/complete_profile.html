@@ -1,0 +1,52 @@
+{% extends 'accountapp/base.html' %}
+
+{% block title %}Complete Your Profile — IntelliCareer{% endblock %}
+
+{% block content %}
+  <section class="page-banner">
+    <div class="container">
+      <span class="section-kicker">Student Onboarding</span>
+      <h1>Complete Your Profile</h1>
+      <p>Tell us about your education and skills to unlock your personalized Student Dashboard.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container" style="max-width:760px;">
+      <div class="panel">
+        <form method="post">
+          {% csrf_token %}
+          <div class="form-group">
+            <label for="cpHeadline">Headline (Optional)</label>
+            <input id="cpHeadline" name="headline" type="text" class="form-control" value="{{ profile.headline }}" placeholder="e.g., B.Tech CE Student | Python & Django Enthusiast">
+          </div>
+          <div class="cards-grid-2">
+            <div class="form-group">
+              <label for="cpCollege">College / University *</label>
+              <input id="cpCollege" name="college" type="text" class="form-control" required value="{{ profile.college }}" placeholder="e.g., Gujarat Technological University">
+            </div>
+            <div class="form-group">
+              <label for="cpDegree">Degree / Branch *</label>
+              <input id="cpDegree" name="degree" type="text" class="form-control" required value="{{ profile.degree }}" placeholder="e.g., B.Tech Computer Engineering">
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="cpSkills">Key Skills (comma-separated) *</label>
+            <input id="cpSkills" name="skills" type="text" class="form-control" required value="{{ profile.skills }}" placeholder="e.g., Python, Django, HTML, CSS, JavaScript, SQL">
+          </div>
+          <div class="cards-grid-2">
+            <div class="form-group">
+              <label for="cpLocation">Preferred Location</label>
+              <input id="cpLocation" name="location" type="text" class="form-control" value="{{ profile.location }}" placeholder="e.g., Ahmedabad, Remote">
+            </div>
+            <div class="form-group">
+              <label for="cpPhone">Phone Number (Optional)</label>
+              <input id="cpPhone" name="phone" type="text" class="form-control" value="{{ profile.phone }}" placeholder="+91 98765 43210">
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-lg">Save &amp; Go to Student Dashboard</button>
+        </form>
+      </div>
+    </div>
+  </section>
+{% endblock %}

@@ -1,0 +1,253 @@
+{% extends base_tpl %}
+
+{% block title %}Job Market Intelligence &amp; Analytics — IntelliCareer{% endblock %}
+
+{% block content %}
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:0.75rem;margin-bottom:1rem;">
+    <div>
+      <h1 style="font-size:1.55rem;font-weight:700;margin:0;">Job Market Intelligence &amp; Analytics</h1>
+      <p style="color:#64748b;margin:0.2rem 0 0;font-size:0.9rem;">
+        Dynamic analytics computed from MySQL Opportunity records and/or the labeled reference CSV dataset. Zero hardcoded chart values.
+      </p>
+    </div>
+    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+      <button type="button" id="miCaptureSnap" style="background:#2563EB;color:#fff;border:none;border-radius:8px;padding:0.45rem 0.9rem;font-size:0.85rem;font-weight:600;cursor:pointer;">Capture Market Snapshot</button>
+    </div>
+  </div>
+
+  <div id="miDisclaimer" style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:0.7rem 0.95rem;margin-bottom:1rem;font-size:0.84rem;color:#1e3a8a;">
+    Loading data source metadata...
+  </div>
+
+  <div id="miError" style="display:none;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:10px;padding:0.75rem 1rem;margin-bottom:1rem;font-size:0.88rem;"></div>
+
+  <!-- Interactive Filters -->
+  <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:1rem;margin-bottom:1.1rem;">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0.7rem;align-items:end;">
+      <div>
+        <label style="display:block;font-size:0.78rem;font-weight:600;color:#475569;margin-bottom:0.2rem;">Data Source</label>
+        <select id="fSource" style="width:100%;padding:0.4rem;border:1px solid #cbd5e1;border-radius:8px;font-size:0.85rem;">
+          <option value="combined">Combined (DB + Sample CSV)</option>
+          <option value="live_db">Live MySQL DB Only</option>
+          <option value="sample_csv">Sample CSV Only</option>
+        </select>
+      </div>
+      <div>
+        <label style="display:block;font-size:0.78rem;font-weight:600;color:#475569;margin-bottom:0.2rem;">Industry</label>
+        <select id="fIndustry" style="width:100%;padding:0.4rem;border:1px solid #cbd5e1;border-radius:8px;font-size:0.85rem;"><option value="">All Industries</option></select>
+      </div>
+      <div>
+        <label style="display:block;font-size:0.78rem;font-weight:600;color:#475569;margin-bottom:0.2rem;">Location</label>
+        <select id="fLocation" style="width:100%;padding:0.4rem;border:1px solid #cbd5e1;border-radius:8px;font-size:0.85rem;"><option value="">All Locations</option></select>
+      </div>
+      <div>
+        <label style="display:block;font-size:0.78rem;font-weight:600;color:#475569;margin-bottom:0.2rem;">Experience</label>
+        <select id="fExperience" style="width:100%;padding:0.4rem;border:1px solid #cbd5e1;border-radius:8px;font-size:0.85rem;"><option value="">All Levels</option></select>
+      </div>
+      <div>
+        <label style="display:block;font-size:0.78rem;font-weight:600;color:#475569;margin-bottom:0.2rem;">Work Mode</label>
+        <select id="fWorkMode" style="width:100%;padding:0.4rem;border:1px solid #cbd5e1;border-radius:8px;font-size:0.85rem;"><option value="">All Modes</option></select>
+      </div>
+      <div>
+        <label style="display:block;font-size:0.78rem;font-weight:600;color:#475569;margin-bottom:0.2rem;">Date From</label>
+        <input type="date" id="fDateFrom" style="width:100%;padding:0.36rem;border:1px solid #cbd5e1;border-radius:8px;font-size:0.85rem;">
+      </div>
+      <div>
+        <label style="display:block;font-size:0.78rem;font-weight:600;color:#475569;margin-bottom:0.2rem;">Skill Lookup</label>
+        <input type="text" id="fSkill" placeholder="e.g. Python" style="width:100%;padding:0.38rem;border:1px solid #cbd5e1;border-radius:8px;font-size:0.85rem;">
+      </div>
+      <div style="display:flex;gap:0.4rem;">
+        <button type="button" id="fApply" style="flex:1;background:#2563EB;color:#fff;border:none;border-radius:8px;padding:0.45rem;font-size:0.85rem;font-weight:600;cursor:pointer;">Apply</button>
+        <button type="button" id="fReset" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;border-radius:8px;padding:0.45rem 0.65rem;font-size:0.85rem;cursor:pointer;">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- KPI Row -->
+  <div id="miKpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0.85rem;margin-bottom:1.1rem;">
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:0.9rem;"><div style="font-size:0.78rem;color:#64748b;">Analyzed Jobs</div><div id="kJobs" style="font-size:1.5rem;font-weight:700;color:#1e293b;">—</div></div>
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:0.9rem;"><div style="font-size:0.78rem;color:#64748b;">Live Companies</div><div id="kCompanies" style="font-size:1.5rem;font-weight:700;color:#2563EB;">—</div></div>
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:0.9rem;"><div style="font-size:0.78rem;color:#64748b;">Industries</div><div id="kIndustries" style="font-size:1.5rem;font-weight:700;color:#7C3AED;">—</div></div>
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:0.9rem;"><div style="font-size:0.78rem;color:#64748b;">Remote Share</div><div id="kRemote" style="font-size:1.5rem;font-weight:700;color:#059669;">—</div></div>
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:0.9rem;"><div id="kSalLabel" style="font-size:0.78rem;color:#64748b;">Avg Salary</div><div id="kSalary" style="font-size:1.35rem;font-weight:700;color:#0ea5e9;">—</div></div>
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:0.9rem;"><div style="font-size:0.78rem;color:#64748b;">AI-Related Roles</div><div id="kAiPct" style="font-size:1.5rem;font-weight:700;color:#d97706;">—</div></div>
+  </div>
+
+  <!-- Charts Grid -->
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1rem;margin-bottom:1.1rem;">
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:1rem;"><h2 style="font-size:0.98rem;margin:0 0 0.65rem;">Average Salary by Role <small id="uSalaryRole" style="color:#64748b;font-weight:400;"></small></h2><div style="height:260px;"><canvas id="chSalaryRole"></canvas></div></div>
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:1rem;"><h2 style="font-size:0.98rem;margin:0 0 0.65rem;">Industry-Wise Job Distribution</h2><div style="height:260px;"><canvas id="chIndustry"></canvas></div></div>
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:1rem;"><h2 style="font-size:0.98rem;margin:0 0 0.65rem;">Top Demanded Technical Skills (MySQL DB)</h2><div style="height:260px;"><canvas id="chSkills"></canvas></div></div>
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:1rem;"><h2 style="font-size:0.98rem;margin:0 0 0.65rem;">Work-Mode Distribution</h2><div style="height:260px;"><canvas id="chWorkMode"></canvas></div></div>
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:1rem;"><h2 style="font-size:0.98rem;margin:0 0 0.65rem;">Salary Distribution Histogram</h2><div style="height:250px;"><canvas id="chSalaryHist"></canvas></div></div>
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:1rem;"><h2 style="font-size:0.98rem;margin:0 0 0.65rem;">Experience-Level Availability</h2><div style="height:250px;"><canvas id="chExperience"></canvas></div></div>
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:1rem;"><h2 style="font-size:0.98rem;margin:0 0 0.65rem;">Salary vs AI Adoption Level</h2><div style="height:250px;"><canvas id="chAiAdoption"></canvas></div></div>
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:1rem;"><h2 style="font-size:0.98rem;margin:0 0 0.65rem;">Top Locations by Opportunity Count</h2><div style="height:250px;"><canvas id="chLocations"></canvas></div></div>
+  </div>
+
+  <!-- Growth Projections & AI Commentary -->
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1rem;">
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:1rem;">
+      <h2 style="font-size:1rem;margin:0 0 0.5rem;">Growth &amp; Trend Projections</h2>
+      <div id="miProjectionBox" style="font-size:0.88rem;color:#475569;">Loading...</div>
+    </div>
+    <div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:1rem;">
+      <h2 style="font-size:1rem;margin:0 0 0.25rem;">Derived Career Insights</h2>
+      <small style="color:#64748b;display:block;margin-bottom:0.55rem;">Separate from raw statistical calculations</small>
+      <div id="miInsightsBox" style="font-size:0.88rem;color:#334155;">Loading...</div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
+  <script defer>
+    document.addEventListener("DOMContentLoaded", () => {
+      const charts = {};
+      const palette = ["#2563EB", "#7C3AED", "#0EA5E9", "#10B981", "#F59E0B", "#EF4444", "#6366F1", "#EC4899", "#64748B"];
+
+      const getCsrf = () => {
+        const m = document.cookie.match(/csrftoken=([^;]+)/);
+        return m ? decodeURIComponent(m[1]) : "";
+      };
+
+      const renderChart = (id, type, labels, values, color, horizontal = false) => {
+        const el = document.getElementById(id);
+        if (!el || typeof Chart === "undefined") return;
+        if (charts[id]) charts[id].destroy();
+        charts[id] = new Chart(el, {
+          type,
+          data: {
+            labels: labels && labels.length ? labels : ["No data"],
+            datasets: [{
+              data: values && values.length ? values : [0],
+              backgroundColor: type === "doughnut" || type === "pie" ? palette : color,
+              borderRadius: type === "bar" ? 6 : 0,
+            }],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            indexAxis: horizontal ? "y" : "x",
+            plugins: { legend: { display: type === "doughnut" || type === "pie", position: "bottom" } },
+          },
+        });
+      };
+
+      const fillSelect = (id, opts, placeholder) => {
+        const sel = document.getElementById(id);
+        const cur = sel.value;
+        sel.innerHTML = `<option value="">${placeholder}</option>`;
+        (opts || []).forEach((v) => {
+          const o = document.createElement("option");
+          o.value = v; o.textContent = v;
+          if (v === cur) o.selected = true;
+          sel.appendChild(o);
+        });
+      };
+
+      async function loadAnalytics() {
+        const errBox = document.getElementById("miError");
+        errBox.style.display = "none";
+        const params = new URLSearchParams({
+          source: document.getElementById("fSource").value,
+          industry: document.getElementById("fIndustry").value,
+          location: document.getElementById("fLocation").value,
+          experience: document.getElementById("fExperience").value,
+          work_mode: document.getElementById("fWorkMode").value,
+          date_from: document.getElementById("fDateFrom").value,
+          skill: document.getElementById("fSkill").value,
+        });
+        try {
+          const resp = await fetch(`/ai/api/analytics/bundle/?${params.toString()}`, { credentials: "same-origin" });
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          const data = await resp.json();
+
+          // Populate filter options cleanly
+          fillSelect("fIndustry", data.filter_options.industries, "All Industries");
+          fillSelect("fLocation", data.filter_options.locations, "All Locations");
+          fillSelect("fExperience", data.filter_options.experience_levels, "All Levels");
+          fillSelect("fWorkMode", data.filter_options.work_modes, "All Modes");
+
+          const ov = data.overview;
+          document.getElementById("miDisclaimer").innerHTML =
+            `<strong>Data Source:</strong> DB records: ${ov.meta.db_records} &middot; Sample CSV records: ${ov.meta.csv_records}. ${ov.meta.disclaimer}`;
+
+          if (ov.empty) {
+            document.getElementById("kJobs").textContent = "0";
+            document.getElementById("kCompanies").textContent = "0";
+            document.getElementById("kIndustries").textContent = "0";
+            document.getElementById("kRemote").textContent = "0%";
+            document.getElementById("kSalary").textContent = "N/A";
+            document.getElementById("kAiPct").textContent = "0%";
+          } else {
+            document.getElementById("kJobs").textContent = ov.total_jobs;
+            document.getElementById("kCompanies").textContent = ov.total_companies;
+            document.getElementById("kIndustries").textContent = ov.total_industries;
+            document.getElementById("kRemote").textContent = `${ov.work_mode_percentages.Remote}%`;
+            if (ov.salary_summary) {
+              document.getElementById("kSalLabel").textContent = `Avg Salary (${ov.salary_summary.unit})`;
+              document.getElementById("kSalary").textContent = `${ov.salary_summary.avg.toLocaleString()}`;
+            } else {
+              document.getElementById("kSalary").textContent = "N/A";
+            }
+            document.getElementById("kAiPct").textContent = data.ai_adoption.empty ? "0%" : `${data.ai_adoption.ai_share_pct}%`;
+          }
+
+          // Charts
+          document.getElementById("uSalaryRole").textContent = data.salary.unit ? `(${data.salary.unit})` : "";
+          renderChart("chSalaryRole", "bar", data.salary.avg_by_role?.labels, data.salary.avg_by_role?.values, "#2563EB", true);
+          renderChart("chIndustry", "doughnut", data.industries.distribution?.labels, data.industries.distribution?.values, "#7C3AED");
+          renderChart("chSkills", "bar", data.skills.top_technical_chart?.labels, data.skills.top_technical_chart?.values, "#059669");
+          renderChart("chWorkMode", "pie", data.work_modes.overall?.labels, data.work_modes.overall?.values, "#0EA5E9");
+          renderChart("chSalaryHist", "bar", data.salary.distribution?.labels, data.salary.distribution?.values, "#7C3AED");
+          renderChart("chExperience", "bar", data.experience.distribution?.labels, data.experience.distribution?.values, "#D97706");
+          renderChart("chAiAdoption", "bar", data.ai_adoption.salary_vs_ai_adoption?.labels, data.ai_adoption.salary_vs_ai_adoption?.values, "#0EA5E9");
+          renderChart("chLocations", "bar", data.locations.distribution?.labels, data.locations.distribution?.values, "#4F46E5", true);
+
+          // Projections box
+          const pj = data.projections;
+          const pjBox = document.getElementById("miProjectionBox");
+          if (pj.available) {
+            pjBox.innerHTML =
+              `<p style="margin:0 0 0.4rem;"><strong>Method:</strong> ${pj.method} (R² = ${pj.r2_fit_score})</p>` +
+              `<p style="margin:0 0 0.4rem;"><strong>Projected next 2 intervals:</strong> ${pj.projected_values.join(" → ")} jobs</p>` +
+              `<small style="color:#64748b;">${pj.limitations}</small>`;
+          } else {
+            pjBox.innerHTML =
+              `<p style="margin:0 0 0.4rem;"><strong>Projections Unavailable</strong> (${pj.snapshot_count}/3 snapshots)</p>` +
+              `<p style="margin:0;color:#64748b;">${pj.reason}</p>`;
+          }
+
+          // AI Career Insights box
+          const ci = data.career_insights;
+          const ciBox = document.getElementById("miInsightsBox");
+          let html = (ci.insights || []).map((it) => `<div style="margin-bottom:0.5rem;"><strong>${it.title}:</strong> ${it.detail}</div>`).join("");
+          if (ci.selected_skill) {
+            html += `<div style="margin-top:0.5rem;padding-top:0.5rem;border-top:1px solid #e2e8f0;"><strong>Roles mentioning "${ci.selected_skill}":</strong> ${ci.selected_skill_roles.length ? ci.selected_skill_roles.join(", ") : "None in current filtered DB rows."}</div>`;
+          }
+          ciBox.innerHTML = html || "<em>No insights available for current filters.</em>";
+        } catch (err) {
+          errBox.textContent = `Could not load analytics data (${err.message}).`;
+          errBox.style.display = "block";
+        }
+      }
+
+      document.getElementById("fApply").addEventListener("click", loadAnalytics);
+      document.getElementById("fReset").addEventListener("click", () => {
+        ["fIndustry", "fLocation", "fExperience", "fWorkMode", "fDateFrom", "fSkill"].forEach((id) => { document.getElementById(id).value = ""; });
+        document.getElementById("fSource").value = "combined";
+        loadAnalytics();
+      });
+      document.getElementById("miCaptureSnap").addEventListener("click", async () => {
+        const resp = await fetch("/ai/api/analytics/snapshots/", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json", "X-CSRFToken": getCsrf() },
+          body: JSON.stringify({ source: document.getElementById("fSource").value }),
+        });
+        if (resp.ok) loadAnalytics();
+      });
+
+      loadAnalytics();
+    });
+  </script>
+{% endblock %}

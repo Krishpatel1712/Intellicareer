@@ -1,0 +1,44 @@
+{% extends 'accountapp/base.html' %}
+
+{% block title %}About Us — IntelliCareer{% endblock %}
+
+{% block content %}
+  <section class="page-banner">
+    <div class="container">
+      <span class="section-kicker">About IntelliCareer</span>
+      <h1>Empowering Students &amp; Freshers to Build Confident Careers</h1>
+      <p>IntelliCareer brings job discovery, student internships, resume building, and structured career guidance together in one clean, intuitive workspace.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="cards-grid-3" style="margin-bottom:2.8rem;">
+        {% for feat in features %}
+          <div class="feature-card">
+            <h3>{{ feat.title }}</h3>
+            <p>{{ feat.description }}</p>
+          </div>
+        {% endfor %}
+      </div>
+
+      <div class="cards-grid-2">
+        <div class="panel" id="privacy">
+          <h3>Privacy Policy</h3>
+          <p style="color:var(--text-muted);margin:0;">
+            IntelliCareer respects student privacy. Passwords registered through our Django authentication flow are
+            hashed securely. Saved opportunity bookmarks remain stored locally in your own browser unless you choose
+            to connect a remote backend.
+          </p>
+        </div>
+        <div class="panel" id="terms">
+          <h3>Terms &amp; Conditions</h3>
+          <p style="color:var(--text-muted);margin:0;">
+            All sample job and internship entries currently displayed on IntelliCareer are demonstration content created
+            to illustrate platform features and do not represent active third-party hiring offers.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+{% endblock %}

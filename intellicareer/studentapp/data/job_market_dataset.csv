@@ -1,0 +1,31 @@
+job_title,industry,location,salary_usd,ai_adoption_level,remote_friendly,growth_projection_pct,experience_level
+Python Developer,Technology,Remote,95000,High,Yes,18.5,Entry
+Python Developer,FinTech,Bengaluru,62000,High,No,16.2,Mid
+Django Developer,SaaS,Remote,98000,Medium,Yes,14.8,Mid
+Django Developer,EdTech,Ahmedabad,45000,Medium,Yes,13.4,Entry
+Full Stack Developer,Technology,Pune,72000,High,Yes,15.6,Mid
+Full Stack Developer,E-Commerce,Mumbai,68000,Medium,No,11.2,Mid
+Data Analyst,Finance,New York,84000,High,Yes,14.1,Entry
+Data Analyst,Healthcare,Remote,78000,Medium,Yes,12.9,Entry
+Data Analyst,Retail,Surat,38000,Low,No,8.5,Entry
+AI/ML Engineer,Technology,San Francisco,168000,High,Yes,26.4,Senior
+AI/ML Engineer,Healthcare,Remote,142000,High,Yes,22.8,Mid
+AI/ML Engineer,FinTech,Bengaluru,86000,High,No,21.5,Mid
+Frontend Developer,SaaS,Remote,89000,Medium,Yes,12.3,Entry
+Frontend Developer,E-Commerce,Bengaluru,58000,Medium,No,10.7,Entry
+Backend Developer,Cloud,Hyderabad,76000,High,Yes,16.9,Mid
+Backend Developer,FinTech,Mumbai,82000,High,No,15.4,Mid
+Java Developer,Enterprise,Pune,69000,Low,No,7.8,Mid
+Java Developer,Banking,Mumbai,74000,Medium,No,8.9,Mid
+Cyber Security Analyst,Cybersecurity,Remote,112000,High,Yes,24.2,Mid
+Cyber Security Analyst,Banking,Hyderabad,79000,Medium,No,19.6,Mid
+Cloud Engineer,Cloud,Remote,128000,High,Yes,21.0,Mid
+Cloud Engineer,Technology,Bengaluru,84000,High,No,18.7,Mid
+UI/UX Designer,Design,Remote,82000,Medium,Yes,11.8,Entry
+UI/UX Designer,EdTech,Ahmedabad,42000,Low,No,9.2,Entry
+Digital Marketing Analyst,Marketing,Mumbai,51000,Medium,Yes,10.4,Entry
+Blockchain Developer,FinTech,Remote,132000,High,Yes,19.3,Mid
+MLOps Engineer,Cloud,San Francisco,158000,High,Yes,25.1,Senior
+Data Scientist,Finance,London,118000,High,Yes,19.8,Mid
+Data Scientist,Retail,Bengaluru,72000,Medium,No,14.3,Mid
+Product Engineer,SaaS,Remote,115000,High,Yes,17.2,Mid

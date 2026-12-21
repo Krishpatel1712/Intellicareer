@@ -1,0 +1,66 @@
+{% extends 'studentapp/student_base.html' %}
+
+{% block title %}Skill Assessment — IntelliCareer{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h1>Skill Assessment</h1>
+      <p>Pick a skill category, answer MCQ questions, and track your real assessment history.</p>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    {% for item in assessments %}
+      <article class="opp-card">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.75rem;">
+          <div>
+            <h3 style="margin:0 0 0.25rem;">{{ item.title }}</h3>
+            <p style="margin:0;color:var(--muted);font-size:0.9rem;">{{ item.description }}</p>
+          </div>
+          <span class="badge badge-blue">{{ item.difficulty }}</span>
+        </div>
+        <div style="font-size:0.84rem;color:var(--muted);">
+          {{ item.questions.count }} Questions &middot; {{ item.duration_minutes }} min
+        </div>
+        <div class="opp-actions">
+          <a href="{% url 'studentapp:take_assessment' item.slug %}" class="btn btn-primary btn-sm">Start Assessment</a>
+        </div>
+      </article>
+    {% empty %}
+      <div class="panel">
+        <p style="margin:0;color:var(--muted);">No assessments seeded yet. Run <code>python manage.py seed_studentapp</code>.</p>
+      </div>
+    {% endfor %}
+  </div>
+
+  <div class="panel" style="margin-top:1.3rem;">
+    <h2 style="margin-bottom:0.85rem;">Previous Assessment Scores</h2>
+    {% if results %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Assessment</th>
+              <th>Score</th>
+              <th>Percentage</th>
+              <th>Date Taken</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in results %}
+              <tr>
+                <td><strong>{{ r.assessment.title }}</strong></td>
+                <td>{{ r.score }} / {{ r.total_questions }}</td>
+                <td><span class="badge {% if r.percentage >= 70 %}badge-green{% elif r.percentage >= 40 %}badge-amber{% else %}badge-red{% endif %}">{{ r.percentage }}%</span></td>
+                <td>{{ r.taken_at|date:"d M Y, H:i" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p style="margin:0;color:var(--muted);">You haven&apos;t completed any skill assessments yet.</p>
+    {% endif %}
+  </div>
+{% endblock %}

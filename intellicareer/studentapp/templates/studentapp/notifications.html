@@ -1,0 +1,47 @@
+{% extends 'studentapp/student_base.html' %}
+
+{% block title %}Notifications — IntelliCareer{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h1>Notifications</h1>
+      <p>You have <strong>{{ unread_notifications_count }}</strong> unread notification{{ unread_notifications_count|pluralize }}.</p>
+    </div>
+    {% if unread_notifications_count %}
+      <form method="post" action="{% url 'studentapp:notifications_mark_all_read' %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-outline btn-sm">Mark All as Read</button>
+      </form>
+    {% endif %}
+  </div>
+
+  {% for notif in notifications %}
+    <div class="notif-item {% if notif.is_read %}read{% endif %}">
+      <div>
+        <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.25rem;">
+          <strong>{{ notif.title }}</strong>
+          <span class="badge badge-blue">{{ notif.get_category_display }}</span>
+          {% if not notif.is_read %}<span class="badge badge-amber">Unread</span>{% endif %}
+        </div>
+        <p style="margin:0 0 0.35rem;font-size:0.9rem;color:#334155;">{{ notif.message }}</p>
+        <small style="color:var(--muted);">{{ notif.created_at|date:"d M Y, H:i" }}</small>
+      </div>
+      <div style="display:flex;gap:0.45rem;flex-shrink:0;">
+        {% if notif.link_url %}
+          <a href="{{ notif.link_url }}" class="btn btn-soft btn-sm">Open</a>
+        {% endif %}
+        {% if not notif.is_read %}
+          <form method="post" action="{% url 'studentapp:notification_mark_read' notif.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-ghost btn-sm">Mark Read</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+  {% empty %}
+    <div class="panel">
+      <p style="margin:0;color:var(--muted);">You&apos;re all caught up — no notifications right now.</p>
+    </div>
+  {% endfor %}
+{% endblock %}

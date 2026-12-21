@@ -1,0 +1,71 @@
+{% extends 'companyapp/base.html' %}
+
+{% block title %}Application — {{ application.full_name }} | IntelliCareer{% endblock %}
+
+{% block content %}
+  <div class="mb-4">
+    <a href="{% url 'companyapp:applications' %}" class="small text-decoration-none">&larr; Back to Applications</a>
+    <h1 class="h3 fw-bold mb-1 mt-1">{{ application.full_name }}</h1>
+    <p class="text-muted mb-0">Applied for <strong>{{ application.opportunity.title }}</strong> on {{ application.created_at|date:"d M Y, H:i" }}</p>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-8">
+      <div class="co-card p-4 mb-3">
+        <h2 class="h6 fw-bold mb-3">Applicant Information</h2>
+        <p class="mb-1"><strong>Email:</strong> {{ application.email }}</p>
+        {% if student_profile %}
+          <p class="mb-1"><strong>Phone:</strong> {{ student_profile.phone|default:"—" }}</p>
+          <p class="mb-1"><strong>College &amp; Degree:</strong> {{ student_profile.college|default:"—" }} / {{ student_profile.degree|default:"—" }}</p>
+          <p class="mb-2"><strong>Technical Skills:</strong> {{ student_profile.skills|default:"—" }}</p>
+        {% endif %}
+        {% if student_details %}
+          <p class="mb-1"><strong>Location:</strong> {{ student_details.city }} {{ student_details.state }}</p>
+          <p class="mb-1"><strong>CGPA:</strong> {{ student_details.cgpa|default:"—" }} &middot; <strong>Passing Year:</strong> {{ student_details.passing_year|default:"—" }}</p>
+        {% endif %}
+        {% if application.note %}
+          <hr>
+          <h3 class="h6 fw-bold">Cover Note / Portfolio</h3>
+          <p class="text-secondary mb-0">{{ application.note|linebreaksbr }}</p>
+        {% endif %}
+      </div>
+
+      {% if student_resume %}
+        <div class="co-card p-4">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h6 fw-bold mb-0">Saved Resume</h2>
+            <a href="{% url 'companyapp:download_candidate_resume' application.applicant.id %}" class="btn btn-sm btn-ic-primary"><i class="bi bi-download me-1"></i>Download PDF</a>
+          </div>
+          <p class="small mb-1"><strong>{{ student_resume.headline }}</strong></p>
+          <p class="small text-secondary">{{ student_resume.summary|linebreaksbr }}</p>
+        </div>
+      {% endif %}
+    </div>
+
+    <div class="col-lg-4">
+      <div class="co-card p-4 mb-3">
+        <h2 class="h6 fw-bold mb-3">Update Application Status</h2>
+        <p class="small text-muted">Current Status: <span class="badge bg-primary-subtle text-primary">{{ application.status }}</span></p>
+        <form method="post" action="{% url 'companyapp:update_application_status' application.pk %}">
+          {% csrf_token %}
+          <div class="mb-3">
+            <select name="status" class="form-select">
+              {% for s in statuses %}
+                <option value="{{ s }}" {% if application.status == s %}selected{% endif %}>{{ s }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <button type="submit" class="btn btn-ic-primary w-100">Update Status &amp; Notify Student</button>
+        </form>
+      </div>
+
+      {% if application.applicant %}
+        <div class="co-card p-4">
+          <h2 class="h6 fw-bold mb-2">Next Steps</h2>
+          <a href="{% url 'companyapp:schedule_interview' %}?application={{ application.pk }}" class="btn btn-ic-purple w-100 mb-2"><i class="bi bi-calendar-plus me-1"></i>Schedule Interview</a>
+          <a href="{% url 'companyapp:candidate_detail' application.applicant.id %}" class="btn btn-outline-secondary w-100">Full Student Profile</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

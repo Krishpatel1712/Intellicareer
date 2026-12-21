@@ -1,0 +1,40 @@
+{% extends 'companyapp/base.html' %}
+
+{% block title %}Notifications — IntelliCareer{% endblock %}
+
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1">Notifications</h1>
+      <p class="text-muted mb-0">You have <strong>{{ unread_notifications_count }}</strong> unread notification{{ unread_notifications_count|pluralize }}.</p>
+    </div>
+    {% if unread_notifications_count %}
+      <form method="post" action="{% url 'companyapp:notifications_mark_all_read' %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-outline-primary btn-sm">Mark All as Read</button>
+      </form>
+    {% endif %}
+  </div>
+
+  {% for n in notifications %}
+    <div class="co-card p-3 mb-2 d-flex justify-content-between align-items-start gap-3 {% if n.is_read %}opacity-75{% endif %}">
+      <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <strong>{{ n.title }}</strong>
+          <span class="badge bg-primary-subtle text-primary">{{ n.get_category_display }}</span>
+          {% if not n.is_read %}<span class="badge bg-warning text-dark">Unread</span>{% endif %}
+        </div>
+        <p class="small text-secondary mb-1">{{ n.message }}</p>
+        <small class="text-muted">{{ n.created_at|date:"d M Y, H:i" }}</small>
+      </div>
+      <div class="d-flex gap-1">
+        {% if n.link_url %}<a href="{{ n.link_url }}" class="btn btn-sm btn-light border">Open</a>{% endif %}
+        {% if not n.is_read %}
+          <form method="post" action="{% url 'companyapp:notification_mark_read' n.pk %}">{% csrf_token %}<button type="submit" class="btn btn-sm btn-outline-primary">Mark Read</button></form>
+        {% endif %}
+      </div>
+    </div>
+  {% empty %}
+    <div class="co-card p-4 text-center text-muted">No notifications yet.</div>
+  {% endfor %}
+{% endblock %}
