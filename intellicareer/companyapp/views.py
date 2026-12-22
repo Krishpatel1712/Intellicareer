@@ -524,8 +524,13 @@ def candidate_detail_view(request, user_id: int):
     else:
         student = get_object_or_404(allowed_qs, pk=user_id)
 
-    from studentapp.models import MockInterviewSession
+    from studentapp.models import Certificate, MockInterviewSession
     can_view_mock = not StudentSettings.objects.filter(user=student, profile_visible_to_recruiters=False).exists()
+    shared_certs = (
+        Certificate.objects.filter(user=student).select_related("verification", "admin_review")[:6]
+        if can_view_mock
+        else []
+    )
     ctx.update(
         {
             "student": student,
@@ -534,6 +539,7 @@ def candidate_detail_view(request, user_id: int):
             "student_resume": Resume.objects.filter(user=student).first(),
             "recruiter_notes": student.notes_from_recruiters.filter(company=request.user),
             "mock_sessions": MockInterviewSession.objects.filter(user=student, status="completed")[:3] if can_view_mock else [],
+            "shared_certificates": shared_certs,
         }
     )
     return render(request, "companyapp/candidate_detail.html", ctx)

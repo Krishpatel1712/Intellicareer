@@ -1,0 +1,62 @@
+{% extends 'adminapp/base.html' %}
+
+{% block title %}Certificate Review — Admin Console{% endblock %}
+
+{% block content %}
+  <div class="mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+      <h1 class="h3 fw-bold mb-1">Certificate Verification Management</h1>
+      <p class="text-muted small mb-0">Manually review uploaded student certificates. <strong>OCR / text matching alone never approves a certificate</strong> — reviewer evidence notes are required.</p>
+    </div>
+    <form method="get" class="d-flex gap-1">
+      <select name="status" class="form-select form-select-sm">
+        <option value="">All Statuses</option>
+        <option value="Pending" {% if selected_status == 'Pending' %}selected{% endif %}>Pending</option>
+        <option value="Approved" {% if selected_status == 'Approved' %}selected{% endif %}>Approved / Verified</option>
+        <option value="Rejected" {% if selected_status == 'Rejected' %}selected{% endif %}>Rejected</option>
+        <option value="unverified" {% if selected_status == 'unverified' %}selected{% endif %}>OCR Unverified</option>
+        <option value="unable_to_verify" {% if selected_status == 'unable_to_verify' %}selected{% endif %}>Unable to Verify</option>
+      </select>
+      <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+    </form>
+  </div>
+
+  <div class="co-card p-3">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead><tr><th>Student / File</th><th>Claimed Issuer &amp; Course</th><th>Automated OCR Signal</th><th>Admin Review</th><th>Decision</th></tr></thead>
+        <tbody>
+          {% for c in certificates %}
+            <tr>
+              <td><strong>{{ c.user.get_full_name|default:c.user.username }}</strong><div class="small text-muted">{{ c.original_filename }}</div><a href="{{ c.file.url }}" target="_blank" rel="noopener" class="small"><i class="bi bi-file-earmark-arrow-down"></i> Secure View</a></td>
+              <td class="small">{{ c.issuer_input|default:"—" }}<div class="text-muted">{{ c.course_name_input|default:"—" }}</div></td>
+              <td class="small">
+                <span class="badge bg-info-subtle text-info-emphasis">{{ c.verification.status|default:"none" }}</span>
+                <div class="text-muted" style="max-width:210px;">{{ c.verification.reason|default:"No automated scan"|truncatechars:90 }}</div>
+              </td>
+              <td>
+                <span class="badge {% if c.admin_review.status == 'Approved' %}bg-success-subtle text-success{% elif c.admin_review.status == 'Rejected' %}bg-danger-subtle text-danger{% else %}bg-warning-subtle text-warning-emphasis{% endif %}">
+                  {{ c.admin_review.status|default:"Pending" }}
+                </span>
+                {% if c.admin_review.reviewed_by %}<div class="small text-muted">by {{ c.admin_review.reviewed_by.username }}</div>{% endif %}
+              </td>
+              <td>
+                <form method="post" class="d-flex flex-column gap-1" style="min-width:210px;">
+                  {% csrf_token %}
+                  <input type="hidden" name="cert_id" value="{{ c.id }}">
+                  <select name="status" class="form-select form-select-sm">
+                    {% for s in statuses %}<option value="{{ s }}" {% if c.admin_review.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+                  </select>
+                  <input type="text" name="evidence_notes" value="{{ c.admin_review.evidence_notes|default:'' }}" class="form-control form-control-sm" placeholder="Evidence notes (required to approve)">
+                  <button type="submit" class="btn btn-sm btn-primary">Save Review</button>
+                </form>
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-4">No certificates uploaded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}

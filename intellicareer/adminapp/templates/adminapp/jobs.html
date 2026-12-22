@@ -1,0 +1,74 @@
+{% extends 'adminapp/base.html' %}
+
+{% block title %}Job Moderation — Admin Console{% endblock %}
+
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+      <h1 class="h3 fw-bold mb-1">Job Posting Moderation</h1>
+      <p class="text-muted small mb-0">Add, edit, delete, filter, and moderate all job and internship postings.</p>
+    </div>
+    <a href="{% url 'adminapp:opportunity_add' 'job' %}" class="btn btn-sm btn-primary"><i class="bi bi-plus-circle me-1"></i> Add Job</a>
+  </div>
+
+  <div class="co-card p-3 mb-3">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-4"><input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Job title or company"></div>
+      <div class="col-md-3">
+        <select name="category" class="form-select form-select-sm">
+          <option value="">All Categories</option>
+          {% for c in categories %}<option value="{{ c.slug }}" {% if selected_category == c.slug %}selected{% endif %}>{{ c.title }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <select name="status" class="form-select form-select-sm">
+          <option value="">All Listing Statuses</option>
+          <option value="Active" {% if selected_status == 'Active' %}selected{% endif %}>Active</option>
+          <option value="Draft" {% if selected_status == 'Draft' %}selected{% endif %}>Draft</option>
+          <option value="Closed" {% if selected_status == 'Closed' %}selected{% endif %}>Closed</option>
+        </select>
+      </div>
+      <div class="col-md-2"><button type="submit" class="btn btn-primary btn-sm w-100">Filter</button></div>
+    </form>
+  </div>
+
+  <div class="co-card p-3">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead><tr><th>Listing</th><th>Type / Category</th><th>Status</th><th>Active?</th><th>Moderation</th></tr></thead>
+        <tbody>
+          {% for j in jobs %}
+            <tr>
+              <td><strong>{{ j.title }}</strong><div class="small text-muted">{{ j.company }} &middot; {{ j.created_at|date:"d M Y" }}</div></td>
+              <td class="small">{{ j.get_opportunity_type_display }}<div class="text-muted">{{ j.category.title|default:"—" }}</div></td>
+              <td><span class="badge bg-light text-dark border">{{ j.listing_status }}</span></td>
+              <td>{% if j.is_active %}<span class="badge bg-success-subtle text-success">Yes</span>{% else %}<span class="badge bg-secondary-subtle text-secondary">No</span>{% endif %}</td>
+              <td>
+                <div class="d-flex flex-wrap gap-1 align-items-center">
+                  <a href="{% url 'adminapp:opportunity_edit' j.id %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                  <form method="post" class="d-flex flex-wrap gap-1 align-items-center">
+                    {% csrf_token %}
+                    <input type="hidden" name="job_id" value="{{ j.id }}">
+                    <select name="status" class="form-select form-select-sm" style="width:130px;">
+                      {% for ms in mod_statuses %}
+                        <option value="{{ ms }}" {% if j.moderation_record.status == ms %}selected{% endif %}>{{ ms }}</option>
+                      {% endfor %}
+                    </select>
+                    <input type="text" name="notes" value="{{ j.moderation_record.notes|default:'' }}" class="form-control form-control-sm" style="width:120px;" placeholder="Notes">
+                    <button type="submit" class="btn btn-sm btn-outline-success">Save</button>
+                  </form>
+                  <form method="post" action="{% url 'adminapp:opportunity_delete' j.id %}" onsubmit="return confirm('Delete posting {{ j.title }}?');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-4">No job postings matched.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}

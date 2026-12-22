@@ -1,0 +1,46 @@
+{% extends 'adminapp/base.html' %}
+
+{% block title %}Student Profile — {{ student.username }}{% endblock %}
+
+{% block content %}
+  <div class="mb-3"><a href="{% url 'adminapp:students' %}" class="small">&larr; Back to Students</a></div>
+  <div class="co-card p-4 mb-3">
+    <div class="d-flex justify-content-between flex-wrap gap-2">
+      <div>
+        <h1 class="h4 fw-bold mb-1">{{ student.get_full_name|default:student.username }} <small class="text-muted">#{{ student.id }}</small></h1>
+        <div class="small text-muted">{{ student.email }} &middot; Joined {{ student.date_joined|date:"d M Y" }}</div>
+      </div>
+      {% if student.is_active %}<span class="badge bg-success-subtle text-success align-self-start">Active</span>{% else %}<span class="badge bg-danger-subtle text-danger align-self-start">Inactive</span>{% endif %}
+    </div>
+    <hr>
+    <div class="row g-3 small">
+      <div class="col-md-6"><strong>College:</strong> {{ student.profile.college|default:"—" }}<br><strong>Degree:</strong> {{ student.profile.degree|default:"—" }}<br><strong>Location:</strong> {{ student.profile.location|default:"—" }}</div>
+      <div class="col-md-6"><strong>Skills:</strong> {{ student.profile.skills|default:"—" }}<br><strong>Branch / CGPA:</strong> {{ details.branch|default:"—" }} / {{ details.cgpa|default:"—" }}</div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-6">
+      <div class="co-card p-3 mb-3">
+        <h2 class="h6 fw-bold mb-2">Uploaded Resumes</h2>
+        {% for r in resumes %}<div class="d-flex justify-content-between small py-1 border-bottom"><span>{{ r.original_filename }} ({{ r.extraction_method }})</span><a href="{{ r.file.url }}" target="_blank" rel="noopener">Open</a></div>{% empty %}<small class="text-muted">None uploaded.</small>{% endfor %}
+      </div>
+      <div class="co-card p-3">
+        <h2 class="h6 fw-bold mb-2">Education &amp; Experience</h2>
+        {% for e in educations %}<div class="small py-1 border-bottom"><strong>{{ e.degree }}</strong> — {{ e.institution }} ({{ e.graduation_year|default:"—" }})</div>{% endfor %}
+        {% for x in experiences %}<div class="small py-1 border-bottom"><strong>{{ x.role_title }}</strong> @ {{ x.company }}</div>{% endfor %}
+        {% if not educations and not experiences %}<small class="text-muted">No structured entries yet.</small>{% endif %}
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="co-card p-3 mb-3">
+        <h2 class="h6 fw-bold mb-2">Applications ({{ applications|length }})</h2>
+        {% for a in applications %}<div class="d-flex justify-content-between small py-1 border-bottom"><span>{{ a.opportunity.title }} — {{ a.opportunity.company }}</span><span class="badge bg-primary-subtle text-primary">{{ a.status }}</span></div>{% empty %}<small class="text-muted">No applications.</small>{% endfor %}
+      </div>
+      <div class="co-card p-3">
+        <h2 class="h6 fw-bold mb-2">Certificates</h2>
+        {% for c in certificates %}<div class="d-flex justify-content-between small py-1 border-bottom"><span>{{ c.original_filename }}</span><span class="badge bg-info-subtle text-info-emphasis">{{ c.admin_review.status|default:"Pending" }}</span></div>{% empty %}<small class="text-muted">No certificates.</small>{% endfor %}
+      </div>
+    </div>
+  </div>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends 'adminapp/base.html' %}
+
+{% block title %}Admin Profile &amp; Settings — Admin Console{% endblock %}
+
+{% block content %}
+  <div class="mb-4">
+    <h1 class="h3 fw-bold mb-1">Admin Profile &amp; Security</h1>
+    <p class="text-muted small mb-0">Update permitted account details and change your password securely.</p>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-6">
+      <div class="co-card p-4 h-100">
+        <h2 class="h6 fw-bold mb-3">Account Details</h2>
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="profile">
+          <div class="mb-3"><label class="form-label small">Username</label><input type="text" class="form-control" value="{{ request.user.username }}" disabled></div>
+          <div class="row g-2 mb-3">
+            <div class="col-md-6"><label class="form-label small">First Name</label><input type="text" name="first_name" class="form-control" value="{{ request.user.first_name }}"></div>
+            <div class="col-md-6"><label class="form-label small">Last Name</label><input type="text" name="last_name" class="form-control" value="{{ request.user.last_name }}"></div>
+          </div>
+          <div class="mb-3"><label class="form-label small">Email</label><input type="email" name="email" class="form-control" value="{{ request.user.email }}" required></div>
+          <button type="submit" class="btn btn-primary btn-sm">Save Profile</button>
+        </form>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="co-card p-4 h-100">
+        <h2 class="h6 fw-bold mb-3">Change Password</h2>
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="password">
+          {{ pw_form.as_p }}
+          <button type="submit" class="btn btn-outline-primary btn-sm">Update Password</button>
+        </form>
+      </div>
+    </div>
+  </div>
+{% endblock %}

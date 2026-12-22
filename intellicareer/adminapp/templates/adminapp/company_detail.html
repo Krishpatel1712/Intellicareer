@@ -1,0 +1,64 @@
+{% extends 'adminapp/base.html' %}
+
+{% block title %}Company Details — {{ company.company_name }}{% endblock %}
+
+{% block content %}
+  <div class="mb-3"><a href="{% url 'adminapp:companies' %}" class="small">&larr; Back to Companies</a></div>
+  <div class="co-card p-4 mb-3">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+      <div>
+        <h1 class="h4 fw-bold mb-1">{{ company.company_name }}</h1>
+        <div class="small text-muted">{{ company.industry|default:"—" }} &middot; {{ company.location|default:"—" }} &middot; Owner: @{{ company.user.username }}</div>
+      </div>
+      <div class="d-flex gap-2">
+        <span class="badge {% if ver_status == 'Approved' %}bg-success-subtle text-success{% elif ver_status == 'Rejected' %}bg-danger-subtle text-danger{% else %}bg-warning-subtle text-warning-emphasis{% endif %} align-self-center">{{ ver_status }}</span>
+        <form method="post" action="{% url 'adminapp:company_delete' company.id %}" onsubmit="return confirm('Permanently delete company {{ company.company_name }}?');">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-sm btn-outline-danger">Delete Company</button>
+        </form>
+      </div>
+    </div>
+    {% if company.description %}<p class="small text-secondary mt-3 mb-0">{{ company.description }}</p>{% endif %}
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-5">
+      <div class="co-card p-3">
+        <h2 class="h6 fw-bold mb-3">Edit Company Details</h2>
+        <form method="post">
+          {% csrf_token %}
+          {% for field in form %}
+            <div class="mb-2">
+              <label class="form-label small mb-1">{{ field.label }}</label>
+              {{ field }}
+              {% if field.errors %}<div class="text-danger small">{{ field.errors|join:", " }}</div>{% endif %}
+            </div>
+          {% endfor %}
+          <button type="submit" class="btn btn-sm btn-primary mt-2">Save Changes</button>
+        </form>
+      </div>
+    </div>
+    <div class="col-lg-7">
+      <div class="co-card p-3">
+        <h2 class="h6 fw-bold mb-3">Posted Jobs &amp; Internships ({{ postings|length }})</h2>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead><tr><th>Title</th><th>Type</th><th>Status</th><th>Posted</th></tr></thead>
+            <tbody>
+              {% for p in postings %}
+                <tr>
+                  <td><strong>{{ p.title }}</strong></td>
+                  <td class="small">{{ p.get_opportunity_type_display }}</td>
+                  <td><span class="badge bg-light text-dark border">{{ p.listing_status }}</span></td>
+                  <td class="small text-muted">{{ p.created_at|date:"d M Y" }}</td>
+                </tr>
+              {% empty %}
+                <tr><td colspan="4" class="text-center text-muted py-3">No postings yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

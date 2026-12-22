@@ -1,0 +1,229 @@
+{% extends 'adminapp/base.html' %}
+
+{% block title %}Admin Dashboard — IntelliCareer{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+  <div>
+    <h1 class="h3 fw-bold mb-1">Admin Dashboard</h1>
+    <p class="text-muted small mb-0">Live platform metrics computed directly from MySQL records.</p>
+  </div>
+  <form method="get" class="d-flex gap-1 flex-wrap">
+    <button name="preset" value=""
+      class="btn btn-sm {% if not preset %}btn-primary{% else %}btn-outline-secondary{% endif %}">All Time</button>
+    <button name="preset" value="today"
+      class="btn btn-sm {% if preset == 'today' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Today</button>
+    <button name="preset" value="7d"
+      class="btn btn-sm {% if preset == '7d' %}btn-primary{% else %}btn-outline-secondary{% endif %}">7d</button>
+    <button name="preset" value="30d"
+      class="btn btn-sm {% if preset == '30d' %}btn-primary{% else %}btn-outline-secondary{% endif %}">30d</button>
+    <button name="preset" value="90d"
+      class="btn btn-sm {% if preset == '90d' %}btn-primary{% else %}btn-outline-secondary{% endif %}">3m</button>
+    <button name="preset" value="180d"
+      class="btn btn-sm {% if preset == '180d' %}btn-primary{% else %}btn-outline-secondary{% endif %}">6m</button>
+  </form>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="kpi-tile">
+      <div class="kpi-label">Students</div>
+      <div class="kpi-value">{{ metrics.total_students }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="kpi-tile purple">
+      <div class="kpi-label">Recruiters</div>
+      <div class="kpi-value">{{ metrics.total_recruiters }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="kpi-tile sky">
+      <div class="kpi-label">Companies</div>
+      <div class="kpi-value">{{ metrics.total_companies }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="kpi-tile green">
+      <div class="kpi-label">Approved Co.</div>
+      <div class="kpi-value">{{ metrics.approved_companies }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="kpi-tile amber">
+      <div class="kpi-label">Jobs</div>
+      <div class="kpi-value">{{ metrics.total_jobs_only }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="kpi-tile purple">
+      <div class="kpi-label">Internships</div>
+      <div class="kpi-value">{{ metrics.total_internships }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="kpi-tile green">
+      <div class="kpi-label">Active Jobs</div>
+      <div class="kpi-value">{{ metrics.active_jobs }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="kpi-tile amber">
+      <div class="kpi-label">Applications</div>
+      <div class="kpi-value">{{ metrics.total_applications }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="kpi-tile sky">
+      <div class="kpi-label">Pending Apps</div>
+      <div class="kpi-value">{{ metrics.pending_applications }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="kpi-tile green">
+      <div class="kpi-label">Shortlisted</div>
+      <div class="kpi-value">{{ metrics.shortlisted_candidates }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="kpi-tile purple">
+      <div class="kpi-label">Verified Certs</div>
+      <div class="kpi-value">{{ metrics.verified_certificates }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="kpi-tile red">
+      <div class="kpi-label">Pending Certs</div>
+      <div class="kpi-value">{{ metrics.pending_certificates }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <div class="co-card p-3">
+      <h2 class="h6 fw-bold mb-2">Student Registration Trends</h2>
+      <div style="height:220px;"><canvas id="cStu"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="co-card p-3">
+      <h2 class="h6 fw-bold mb-2">Recruiter Registration Trends</h2>
+      <div style="height:220px;"><canvas id="cRec"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="co-card p-3">
+      <h2 class="h6 fw-bold mb-2">Monthly Job Posting Trends</h2>
+      <div style="height:220px;"><canvas id="cJob"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="co-card p-3">
+      <h2 class="h6 fw-bold mb-2">Application Status Breakdown</h2>
+      <div style="height:220px;"><canvas id="cApp"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="co-card p-3">
+      <h2 class="h6 fw-bold mb-2">Job Category Distribution</h2>
+      <div style="height:220px;"><canvas id="cCat"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="co-card p-3">
+      <h2 class="h6 fw-bold mb-2">Certificate Verification Status</h2>
+      <div style="height:220px;"><canvas id="cCert"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <div class="co-card p-3 h-100">
+      <div class="d-flex justify-content-between mb-2">
+        <h2 class="h6 fw-bold mb-0">Recent Students</h2><a href="{% url 'adminapp:students' %}" class="small">View
+          all</a>
+      </div>
+      {% for p in recent_students %}<div class="d-flex justify-content-between small py-1 border-bottom"><span>{{
+          p.user.get_full_name|default:p.user.username }}</span><span class="text-muted">{{ p.user.date_joined|date:"d M
+          Y" }}</span></div>{% empty %}<small class="text-muted">None yet.</small>{% endfor %}
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="co-card p-3 h-100">
+      <div class="d-flex justify-content-between mb-2">
+        <h2 class="h6 fw-bold mb-0">Recent Recruiters</h2><a href="{% url 'adminapp:recruiters' %}" class="small">View
+          all</a>
+      </div>
+      {% for p in recent_recruiters %}<div class="d-flex justify-content-between small py-1 border-bottom"><span>{{
+          p.user.username }} ({{ p.company_name|default:"—" }})</span><span class="text-muted">{{
+          p.user.date_joined|date:"d M Y" }}</span></div>{% empty %}<small class="text-muted">None yet.</small>{% endfor
+      %}
+    </div>
+  </div>
+</div>
+
+<div class="co-card p-3">
+  <div class="d-flex justify-content-between align-items-center mb-2">
+    <h2 class="h6 fw-bold mb-0">Recent Administrative Actions</h2>
+    <a href="{% url 'adminapp:activity_logs' %}" class="btn btn-sm btn-outline-primary">All Logs</a>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0">
+      <thead>
+        <tr>
+          <th>Action</th>
+          <th>Target</th>
+          <th>Admin</th>
+          <th>Time</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in recent_logs %}
+        <tr>
+          <td><span class="badge bg-primary-subtle text-primary">{{ log.action_type }}</span></td>
+          <td class="small">{{ log.target_label }}</td>
+          <td class="small">{{ log.admin_user.username|default:"system" }}</td>
+          <td class="small text-muted">{{ log.created_at|date:"d M Y, H:i" }}</td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="4" class="text-center text-muted py-3">No activity logged yet.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script type="application/json" id="adChartPayload">{{ charts_json|safe }}</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
+<script defer>
+  document.addEventListener("DOMContentLoaded", () => {
+    const d = JSON.parse(document.getElementById("adChartPayload").textContent || "{}");
+    if (typeof Chart === "undefined") return;
+    const palette = ["#2563EB", "#7C3AED", "#059669", "#D97706", "#DC2626", "#0EA5E9", "#64748B"];
+    const mk = (id, type, blk, color) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      new Chart(el, {
+        type,
+        data: {
+          labels: blk?.labels?.length ? blk.labels : ["No data"],
+          datasets: [{ data: blk?.values?.length ? blk.values : [0], backgroundColor: type === "doughnut" ? palette : color, borderColor: color, borderRadius: type === "bar" ? 6 : 0 }],
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: type === "doughnut", position: "bottom" } } },
+      });
+    };
+    mk("cStu", "line", d.student_trends, "#2563EB");
+    mk("cRec", "line", d.recruiter_trends, "#7C3AED");
+    mk("cJob", "bar", d.jobs_monthly, "#059669");
+    mk("cApp", "doughnut", d.applications_by_status, "#D97706");
+    mk("cCat", "doughnut", d.job_categories, "#0EA5E9");
+    mk("cCert", "doughnut", d.certificates_by_review, "#DC2626");
+  });
+</script>
+{% endblock %}

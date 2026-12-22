@@ -1,0 +1,46 @@
+{% extends 'adminapp/base.html' %}
+
+{% block title %}Applications — Admin Console{% endblock %}
+
+{% block content %}
+  <div class="mb-4">
+    <h1 class="h3 fw-bold mb-1">Application Management</h1>
+    <p class="text-muted small mb-0">Monitor student applications across all postings. Administrative status updates are logged and notify both parties.</p>
+  </div>
+
+  <div class="co-card p-3 mb-3">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-6"><input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Student, job title, or company"></div>
+      <div class="col-md-4"><select name="status" class="form-select form-select-sm"><option value="">All Statuses</option>{% for s in statuses %}<option value="{{ s }}" {% if selected_status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></div>
+      <div class="col-md-2"><button type="submit" class="btn btn-primary btn-sm w-100">Filter</button></div>
+    </form>
+  </div>
+
+  <div class="co-card p-3">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead><tr><th>Student</th><th>Job / Company</th><th>Submitted</th><th>Status</th><th>Update</th></tr></thead>
+        <tbody>
+          {% for a in page_obj %}
+            <tr>
+              <td><strong>{{ a.full_name }}</strong><div class="small text-muted">{{ a.email }}</div></td>
+              <td class="small">{{ a.opportunity.title }}<div class="text-muted">{{ a.opportunity.company }}</div></td>
+              <td class="small text-muted">{{ a.created_at|date:"d M Y" }}</td>
+              <td><span class="badge bg-primary-subtle text-primary">{{ a.status }}</span></td>
+              <td>
+                <form method="post" class="d-flex gap-1">
+                  {% csrf_token %}
+                  <input type="hidden" name="app_id" value="{{ a.id }}">
+                  <select name="status" class="form-select form-select-sm" style="width:155px;">{% for s in statuses %}<option value="{{ s }}" {% if a.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+                  <button type="submit" class="btn btn-sm btn-primary">Save</button>
+                </form>
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-4">No applications found.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}

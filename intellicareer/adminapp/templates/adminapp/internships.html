@@ -1,0 +1,71 @@
+{% extends 'adminapp/base.html' %}
+
+{% block title %}Internships — Admin Console{% endblock %}
+
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+      <h1 class="h3 fw-bold mb-1">Internship Management</h1>
+      <p class="text-muted small mb-0">Create, edit, approve, reject, or delete internship listings stored in MySQL.</p>
+    </div>
+    <a href="{% url 'adminapp:opportunity_add' 'internship' %}" class="btn btn-sm btn-primary"><i class="bi bi-plus-circle me-1"></i> Add Internship</a>
+  </div>
+
+  <div class="co-card p-3 mb-3">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-5"><input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Internship title or company"></div>
+      <div class="col-md-3">
+        <select name="category" class="form-select form-select-sm">
+          <option value="">All Categories</option>
+          {% for c in categories %}<option value="{{ c.slug }}" {% if selected_category == c.slug %}selected{% endif %}>{{ c.title }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <select name="status" class="form-select form-select-sm">
+          <option value="">All Statuses</option>
+          <option value="Active" {% if selected_status == 'Active' %}selected{% endif %}>Active</option>
+          <option value="Draft" {% if selected_status == 'Draft' %}selected{% endif %}>Draft</option>
+          <option value="Closed" {% if selected_status == 'Closed' %}selected{% endif %}>Closed</option>
+        </select>
+      </div>
+      <div class="col-md-2"><button type="submit" class="btn btn-primary btn-sm w-100">Filter</button></div>
+    </form>
+  </div>
+
+  <div class="co-card p-3">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead><tr><th>Internship</th><th>Duration / Stipend</th><th>Apps</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody>
+          {% for i in page_obj %}
+            <tr>
+              <td><strong>{{ i.title }}</strong><div class="small text-muted">{{ i.company }} &middot; {{ i.location }}</div></td>
+              <td class="small">{{ i.duration|default:"—" }}<div class="text-muted">{{ i.stipend|default:"—" }}</div></td>
+              <td><span class="badge bg-info-subtle text-info-emphasis">{{ i.app_cnt }}</span></td>
+              <td>{% if i.is_active %}<span class="badge bg-success-subtle text-success">{{ i.listing_status }}</span>{% else %}<span class="badge bg-secondary-subtle text-secondary">Inactive</span>{% endif %}</td>
+              <td>
+                <div class="d-flex flex-wrap gap-1 align-items-center">
+                  <a href="{% url 'adminapp:opportunity_edit' i.id %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                  <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="opp_id" value="{{ i.id }}">
+                    <select name="status" class="form-select form-select-sm d-inline-block" style="width:120px;">
+                      {% for ms in mod_statuses %}<option value="{{ ms }}" {% if i.moderation_record.status == ms %}selected{% endif %}>{{ ms }}</option>{% endfor %}
+                    </select>
+                    <button type="submit" class="btn btn-sm btn-outline-success">Save</button>
+                  </form>
+                  <form method="post" action="{% url 'adminapp:opportunity_delete' i.id %}" onsubmit="return confirm('Delete internship {{ i.title }}?');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-4">No internships found.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}

@@ -19,11 +19,17 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 
+from .media_views import protected_media_view
+
 urlpatterns = [
-    path('admin/', admin.site.urls),
+    path('adminapp/', include('adminapp.urls')),
     path('student/', include('studentapp.urls')),
     path('company/', include('companyapp.urls')),
     path('ai/', include('ai_engine.urls')),
+    # RBAC-protected private media (checked before static() in dev)
+    path('media/resumes/<path:rel_path>', protected_media_view, {'category': 'resumes'}, name='protected_resume_media'),
+    path('media/certificates/<path:rel_path>', protected_media_view, {'category': 'certificates'}, name='protected_certificate_media'),
+    path('media/mock_interviews/<path:rel_path>', protected_media_view, {'category': 'mock_interviews'}, name='protected_mock_media'),
     path('', include('accountapp.urls')),
 ]
 

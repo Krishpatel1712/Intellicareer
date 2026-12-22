@@ -1,0 +1,65 @@
+{% extends 'adminapp/base.html' %}
+
+{% block title %}Reports &amp; Exports — Admin Console{% endblock %}
+
+{% block content %}
+  <div class="mb-4">
+    <h1 class="h3 fw-bold mb-1">Platform Reports &amp; Exports</h1>
+    <p class="text-muted small mb-0">Filter by date range, download live MySQL reports as CSV or PDF, and resolve content reports.</p>
+  </div>
+
+  <div class="co-card p-3 mb-4">
+    <h2 class="h6 fw-bold mb-3">Export Reports (CSV / PDF)</h2>
+    <form method="get" action="{% url 'adminapp:export_report' %}" class="row g-2 align-items-end">
+      <div class="col-md-3">
+        <label class="form-label small mb-1">Report Type</label>
+        <select name="type" class="form-select form-select-sm">
+          <option value="students">Student Registrations</option>
+          <option value="recruiters">Recruiters &amp; Companies</option>
+          <option value="jobs">Job Posting Activity</option>
+          <option value="applications">Application Activity</option>
+          <option value="certificates">Certificate Verification Activity</option>
+          <option value="logs">Admin Activity Logs</option>
+        </select>
+      </div>
+      <div class="col-md-3"><label class="form-label small mb-1">Date From</label><input type="date" name="date_from" value="{{ date_from }}" class="form-control form-control-sm"></div>
+      <div class="col-md-3"><label class="form-label small mb-1">Date To</label><input type="date" name="date_to" value="{{ date_to }}" class="form-control form-control-sm"></div>
+      <div class="col-md-3 d-flex gap-2">
+        <button type="submit" name="format" value="csv" class="btn btn-primary btn-sm flex-fill"><i class="bi bi-filetype-csv me-1"></i> CSV</button>
+        <button type="submit" name="format" value="pdf" class="btn btn-outline-danger btn-sm flex-fill"><i class="bi bi-filetype-pdf me-1"></i> PDF</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="co-card p-3">
+    <h2 class="h6 fw-bold mb-3">Reported / Suspicious Accounts &amp; Jobs</h2>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead><tr><th>Type</th><th>Target</th><th>Reason</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody>
+          {% for r in content_reports %}
+            <tr>
+              <td><span class="badge bg-secondary-subtle text-secondary">{{ r.get_target_type_display }}</span></td>
+              <td class="small">{{ r.target_user.username|default:r.target_opportunity.title }}</td>
+              <td class="small">{{ r.reason }}</td>
+              <td><span class="badge bg-warning-subtle text-warning-emphasis">{{ r.status }}</span></td>
+              <td>
+                <form method="post" class="d-flex gap-1">
+                  {% csrf_token %}
+                  <input type="hidden" name="report_id" value="{{ r.id }}">
+                  <select name="status" class="form-select form-select-sm" style="width:130px;">
+                    {% for s in report_statuses %}<option value="{{ s }}" {% if r.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+                  </select>
+                  <input type="text" name="admin_notes" value="{{ r.admin_notes }}" class="form-control form-control-sm" style="width:140px;" placeholder="Notes">
+                  <button type="submit" class="btn btn-sm btn-primary">Save</button>
+                </form>
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-4">No reported accounts or job postings.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}

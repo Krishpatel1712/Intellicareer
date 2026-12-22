@@ -237,10 +237,15 @@ def mock_interview_session_view(request, session_id: int):
 @student_required
 def certificate_verification_view(request):
     ctx = _base_context(request, "certificates")
+    allowed_exts = {".pdf", ".docx", ".png", ".jpg", ".jpeg", ".webp"}
     if request.method == "POST":
         f = request.FILES.get("file")
         if not f:
             messages.error(request, "Please upload a certificate document (PDF, DOCX, or image).")
+        elif Path(f.name).suffix.lower() not in allowed_exts:
+            messages.error(request, "Only PDF, DOCX, PNG, JPG, JPEG, and WEBP certificate files are allowed.")
+        elif f.size > 5 * 1024 * 1024:
+            messages.error(request, "Certificate file size must be 5 MB or less.")
         else:
             raw = f.read()
             f.seek(0)
@@ -263,8 +268,8 @@ def certificate_verification_view(request):
                 cert.certificate_id_input,
             )
             CertificateVerification.objects.create(certificate=cert, **verdict)
-            messages.success(request, f"Certificate check complete: {verdict['status'].replace('_', ' ').title()}.")
+            messages.success(request, f"Certificate uploaded and scanned ({verdict['status'].replace('_', ' ').title()}). Pending manual admin review.")
             return redirect("studentapp:certificates")
 
-    ctx["certificates"] = Certificate.objects.filter(user=request.user).select_related("verification")
+    ctx["certificates"] = Certificate.objects.filter(user=request.user).select_related("verification", "admin_review")
     return render(request, "studentapp/certificates.html", ctx)

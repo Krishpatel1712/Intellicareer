@@ -31,12 +31,22 @@
           <strong>{{ cert.original_filename }}</strong>
           {% if cert.verification %}
             <span class="badge {% if cert.verification.status == 'verified' %}badge-green{% elif cert.verification.status == 'unverified' %}badge-red{% else %}badge-amber{% endif %}">
-              {{ cert.verification.get_status_display }}
+              OCR: {{ cert.verification.get_status_display }}
             </span>
+          {% endif %}
+          {% if cert.admin_review %}
+            <span class="badge {% if cert.admin_review.status == 'Approved' %}badge-green{% elif cert.admin_review.status == 'Rejected' %}badge-red{% else %}badge-blue{% endif %}">
+              Admin: {{ cert.admin_review.get_status_display }}
+            </span>
+          {% else %}
+            <span class="badge badge-blue">Admin: Pending Review</span>
           {% endif %}<br>
           <small style="color:var(--muted);">{{ cert.uploaded_at|date:"d M Y, H:i" }} &middot; {{ cert.extraction_method }}</small>
           {% if cert.verification %}
             <p style="margin:0.3rem 0 0;font-size:0.87rem;color:#334155;">{{ cert.verification.reason }}</p>
+          {% endif %}
+          {% if cert.admin_review and cert.admin_review.evidence_notes %}
+            <p style="margin:0.25rem 0 0;font-size:0.84rem;color:#1d4ed8;"><strong>Reviewer Note:</strong> {{ cert.admin_review.evidence_notes }}</p>
           {% endif %}
         </div>
       </div>

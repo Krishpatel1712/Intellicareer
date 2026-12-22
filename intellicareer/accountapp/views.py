@@ -67,7 +67,7 @@ def _get_or_create_profile(user: User) -> UserProfile:
 def _redirect_for_role(user: User):
     profile = _get_or_create_profile(user)
     if profile.role == UserProfile.ROLE_ADMIN:
-        return redirect("accountapp:admin_dashboard")
+        return redirect("adminapp:dashboard")
     if profile.role == UserProfile.ROLE_RECRUITER:
         from companyapp.models import CompanyProfile
         cp = CompanyProfile.objects.filter(user=user).first()

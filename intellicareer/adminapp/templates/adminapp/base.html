@@ -1,0 +1,106 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Admin Console — IntelliCareer{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'companyapp/css/company.css' %}?v=2.0">
+  <link rel="stylesheet" href="{% static 'companyapp/css/dashboard.css' %}?v=2.0">
+  <link rel="stylesheet" href="{% static 'companyapp/css/responsive.css' %}?v=2.0">
+</head>
+<body class="co-body">
+  <aside class="co-sidebar" id="coSidebar" aria-label="Admin Console Sidebar">
+    <a href="{% url 'accountapp:home' %}" class="co-brand" title="Back to IntelliCareer Home">
+      <img src="{% static 'companyapp/images/logo.png' %}" alt="IntelliCareer Logo" class="co-brand-logo">
+      <span class="co-brand-text">Intelli<span class="co-brand-accent">Admin</span></span>
+    </a>
+
+    <nav class="co-nav">
+      <a href="{% url 'adminapp:dashboard' %}" class="co-nav-link {% if active_menu == 'dashboard' %}active{% endif %}">
+        <i class="bi bi-speedometer2"></i> Dashboard
+      </a>
+      <a href="{% url 'adminapp:students' %}" class="co-nav-link {% if active_menu == 'students' %}active{% endif %}">
+        <i class="bi bi-mortarboard"></i> Students
+      </a>
+      <a href="{% url 'adminapp:recruiters' %}" class="co-nav-link {% if active_menu == 'recruiters' %}active{% endif %}">
+        <i class="bi bi-person-badge"></i> Recruiters
+      </a>
+      <a href="{% url 'adminapp:companies' %}" class="co-nav-link {% if active_menu == 'companies' %}active{% endif %}">
+        <i class="bi bi-building-check"></i> Companies
+      </a>
+      <a href="{% url 'adminapp:jobs' %}" class="co-nav-link {% if active_menu == 'jobs' %}active{% endif %}">
+        <i class="bi bi-briefcase"></i> Jobs
+      </a>
+      <a href="{% url 'adminapp:internships' %}" class="co-nav-link {% if active_menu == 'internships' %}active{% endif %}">
+        <i class="bi bi-journal-code"></i> Internships
+      </a>
+      <a href="{% url 'adminapp:applications' %}" class="co-nav-link {% if active_menu == 'applications' %}active{% endif %}">
+        <i class="bi bi-file-earmark-person"></i> Applications
+      </a>
+      <a href="{% url 'adminapp:certificates' %}" class="co-nav-link {% if active_menu == 'certificates' %}active{% endif %}">
+        <i class="bi bi-shield-check"></i> Certificate Verification
+        {% if pending_certs_count %}<span class="badge rounded-pill bg-warning text-dark ms-auto">{{ pending_certs_count }}</span>{% endif %}
+      </a>
+      <a href="{% url 'adminapp:reports' %}" class="co-nav-link {% if active_menu == 'reports' %}active{% endif %}">
+        <i class="bi bi-file-earmark-bar-graph"></i> Analytics &amp; Reports
+        {% if open_reports_count %}<span class="badge rounded-pill bg-danger ms-auto">{{ open_reports_count }}</span>{% endif %}
+      </a>
+      <a href="{% url 'adminapp:notifications' %}" class="co-nav-link {% if active_menu == 'notifications' %}active{% endif %}">
+        <i class="bi bi-bell"></i> Notifications
+        {% if unread_admin_notifs %}<span class="badge rounded-pill bg-primary ms-auto">{{ unread_admin_notifs }}</span>{% endif %}
+      </a>
+      <a href="{% url 'adminapp:activity_logs' %}" class="co-nav-link {% if active_menu == 'logs' %}active{% endif %}">
+        <i class="bi bi-journal-text"></i> Activity Logs
+      </a>
+      <a href="{% url 'adminapp:profile' %}" class="co-nav-link {% if active_menu == 'profile' %}active{% endif %}">
+        <i class="bi bi-person-gear"></i> Admin Profile
+      </a>
+    </nav>
+
+    <div class="co-sidebar-footer">
+      <form method="post" action="{% url 'adminapp:logout' %}">
+        {% csrf_token %}
+        <button type="submit" class="co-nav-link co-logout-btn">
+          <i class="bi bi-box-arrow-right"></i> Logout
+        </button>
+      </form>
+    </div>
+  </aside>
+  <div class="co-backdrop" id="coBackdrop"></div>
+
+  <div class="co-main">
+    <header class="co-topbar">
+      <div class="d-flex align-items-center gap-3">
+        <button type="button" class="btn btn-outline-secondary btn-sm d-lg-none" id="coMenuToggle"><i class="bi bi-list fs-5"></i></button>
+        <span class="fw-semibold text-dark small">IntelliTalent AI — Platform Administration</span>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <a href="{% url 'ai_engine:market_intelligence' %}" class="btn btn-sm btn-outline-primary d-none d-sm-inline-flex align-items-center gap-1"><i class="bi bi-globe2"></i> Market Intel</a>
+        <span class="badge bg-primary-subtle text-primary">{{ admin_display_name }}</span>
+      </div>
+    </header>
+
+    <main class="co-content">
+      {% if messages %}
+        {% for msg in messages %}
+          <div class="alert alert-{% if msg.tags == 'error' %}danger{% else %}{{ msg.tags|default:'info' }}{% endif %} alert-dismissible fade show">
+            {{ msg }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+          </div>
+        {% endfor %}
+      {% endif %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+  <script src="{% static 'companyapp/js/company.js' %}?v=2.0" defer></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,53 @@
+{% extends 'adminapp/base.html' %}
+
+{% block title %}Companies &amp; Recruiters — Admin Console{% endblock %}
+
+{% block content %}
+  <div class="mb-4">
+    <h1 class="h3 fw-bold mb-1">Recruiter &amp; Company Management</h1>
+    <p class="text-muted small mb-0">Review company profiles, inspect posted jobs count, and approve, reject, or request verification changes.</p>
+  </div>
+
+  <div class="co-card p-3 mb-3">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-9"><input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Search company name or industry..."></div>
+      <div class="col-md-3"><button type="submit" class="btn btn-primary btn-sm w-100">Search</button></div>
+    </form>
+  </div>
+
+  <div class="co-card p-3">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead><tr><th>Company</th><th>Industry / Location</th><th>Jobs</th><th>Verification</th><th>Review Action</th></tr></thead>
+        <tbody>
+          {% for row in companies %}
+            <tr>
+              <td>
+                <strong><a href="{% url 'adminapp:company_detail' row.obj.id %}" class="text-decoration-none">{{ row.obj.company_name }}</a></strong>
+                <div class="small text-muted">@{{ row.obj.user.username }} &middot; {{ row.obj.company_email|default:row.obj.user.email }}</div>
+              </td>
+              <td class="small">{{ row.obj.industry|default:"—" }}<div class="text-muted">{{ row.obj.location|default:"—" }}</div></td>
+              <td><span class="badge bg-info-subtle text-info-emphasis">{{ row.jobs_count }}</span></td>
+              <td>
+                <span class="badge {% if row.ver_status == 'Approved' %}bg-success-subtle text-success{% elif row.ver_status == 'Rejected' %}bg-danger-subtle text-danger{% else %}bg-warning-subtle text-warning-emphasis{% endif %}">{{ row.ver_status }}</span>
+              </td>
+              <td>
+                <form method="post" class="d-flex flex-wrap gap-1 align-items-center">
+                  {% csrf_token %}
+                  <input type="hidden" name="company_id" value="{{ row.obj.id }}">
+                  <select name="status" class="form-select form-select-sm" style="width:150px;">
+                    {% for s in statuses %}<option value="{{ s }}" {% if row.ver_status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+                  </select>
+                  <input type="text" name="notes" value="{{ row.ver_notes }}" class="form-control form-control-sm" style="width:160px;" placeholder="Admin notes">
+                  <button type="submit" class="btn btn-sm btn-primary">Save</button>
+                </form>
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-4">No registered companies found.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}
