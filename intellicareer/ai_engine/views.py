@@ -149,11 +149,17 @@ def interview_report_view(request, session_id: int):
 
 
 def market_intelligence_view(request):
-    """Interactive Job Market Intelligence & Analytics dashboard for Students & Recruiters."""
+    """Interactive Job Market Intelligence & Analytics dashboard for Students, Recruiters & Admins."""
     if not request.user.is_authenticated:
         return redirect("accountapp:login")
     profile = UserProfile.objects.filter(user=request.user).first()
-    if profile and profile.role == UserProfile.ROLE_RECRUITER:
+    if request.user.is_superuser or request.user.is_staff or (profile and profile.role == UserProfile.ROLE_ADMIN):
+        ctx = {
+            "active_menu": "dashboard",
+            "admin_display_name": request.user.get_full_name() or request.user.username,
+        }
+        base_tpl = "adminapp/base.html"
+    elif profile and profile.role == UserProfile.ROLE_RECRUITER:
         ctx = _company_ctx(request, "market_intel")
         base_tpl = "companyapp/base.html"
     else:

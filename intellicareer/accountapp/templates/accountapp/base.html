@@ -28,27 +28,54 @@
           <span>Intelli<span class="brand-accent">Career</span></span>
         </a>
 
-        <!-- Center Navigation (no separate Home item — logo serves as Home link) -->
+        <!-- Center Navigation (Role-based, preserving existing UI classes) -->
         <nav aria-label="Primary Navigation">
           <ul class="nav-links">
-            <li><a href="{% url 'accountapp:jobs' %}" class="nav-link {% if active_nav == 'jobs' %}active{% endif %}">Find Jobs</a></li>
-            <li><a href="{% url 'accountapp:internships' %}" class="nav-link {% if active_nav == 'internships' %}active{% endif %}">Internships</a></li>
-            <li><a href="{% url 'accountapp:career_guidance' %}" class="nav-link {% if active_nav == 'guidance' %}active{% endif %}">Career Guidance</a></li>
-            <li><a href="{% url 'accountapp:resume_builder' %}" class="nav-link {% if active_nav == 'resume' %}active{% endif %}">Resume Builder</a></li>
-            <li><a href="{% url 'accountapp:about' %}" class="nav-link {% if active_nav == 'about' %}active{% endif %}">About Us</a></li>
-            <li><a href="{% url 'accountapp:contact' %}" class="nav-link {% if active_nav == 'contact' %}active{% endif %}">Contact Us</a></li>
+            {% if nav_role == 'student' %}
+              <li><a href="{% url 'accountapp:home' %}" class="nav-link {% if active_nav == 'home' %}active{% endif %}">Home</a></li>
+              <li><a href="{% url 'studentapp:dashboard' %}" class="nav-link">Dashboard</a></li>
+              <li><a href="{% url 'studentapp:find_jobs' %}" class="nav-link {% if active_nav == 'jobs' %}active{% endif %}">Find Jobs</a></li>
+              <li><a href="{% url 'studentapp:find_internships' %}" class="nav-link {% if active_nav == 'internships' %}active{% endif %}">Find Internships</a></li>
+              <li><a href="{% url 'studentapp:my_applications' %}" class="nav-link">My Applications</a></li>
+              <li><a href="{% url 'studentapp:my_profile' %}" class="nav-link">My Profile</a></li>
+              <li><a href="{% url 'studentapp:notifications' %}" class="nav-link">Notifications</a></li>
+            {% elif nav_role == 'recruiter' %}
+              <li><a href="{% url 'companyapp:dashboard' %}" class="nav-link">Company Dashboard</a></li>
+              <li><a href="{% url 'companyapp:manage_jobs' %}" class="nav-link">Manage Jobs</a></li>
+              <li><a href="{% url 'companyapp:manage_internships' %}" class="nav-link">Manage Internships</a></li>
+              <li><a href="{% url 'companyapp:applications' %}" class="nav-link">Applications</a></li>
+              <li><a href="{% url 'companyapp:company_profile' %}" class="nav-link">Company Profile</a></li>
+              <li><a href="{% url 'companyapp:notifications' %}" class="nav-link">Notifications</a></li>
+            {% elif nav_role == 'admin' %}
+              <li><a href="{% url 'adminapp:dashboard' %}" class="nav-link">Admin Dashboard</a></li>
+              <li><a href="{% url 'adminapp:students' %}" class="nav-link">Students</a></li>
+              <li><a href="{% url 'adminapp:companies' %}" class="nav-link">Companies</a></li>
+              <li><a href="{% url 'adminapp:jobs' %}" class="nav-link">Jobs</a></li>
+              <li><a href="{% url 'adminapp:internships' %}" class="nav-link">Internships</a></li>
+              <li><a href="{% url 'adminapp:applications' %}" class="nav-link">Applications</a></li>
+              <li><a href="{% url 'adminapp:contact_messages' %}" class="nav-link">Contact Messages</a></li>
+              <li><a href="{% url 'adminapp:reports' %}" class="nav-link">Reports</a></li>
+            {% else %}
+              <li><a href="{% url 'accountapp:home' %}" class="nav-link {% if active_nav == 'home' %}active{% endif %}">Home</a></li>
+              <li><a href="{% url 'accountapp:about' %}" class="nav-link {% if active_nav == 'about' %}active{% endif %}">About Us</a></li>
+              <li><a href="{% url 'accountapp:home' %}#featured-companies" class="nav-link">Companies</a></li>
+              <li><a href="{% url 'accountapp:jobs' %}" class="nav-link {% if active_nav == 'jobs' %}active{% endif %}">Jobs</a></li>
+              <li><a href="{% url 'accountapp:internships' %}" class="nav-link {% if active_nav == 'internships' %}active{% endif %}">Internships</a></li>
+              <li><a href="{% url 'accountapp:contact' %}" class="nav-link {% if active_nav == 'contact' %}active{% endif %}">Contact Us</a></li>
+            {% endif %}
           </ul>
         </nav>
 
         <!-- Right Actions -->
         <div class="nav-actions">
-          <button type="button" class="nav-saved-btn" data-open-saved aria-label="Open saved opportunities">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
-            <span>Saved</span>
-            <span class="saved-count-badge" data-saved-count>0</span>
-          </button>
+          {% if nav_role == 'anonymous' %}
+            <button type="button" class="nav-saved-btn" data-open-saved aria-label="Open saved opportunities">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+              <span>Saved</span>
+              <span class="saved-count-badge" data-saved-count>0</span>
+            </button>
+          {% endif %}
           {% if user.is_authenticated %}
-            <a href="{% url 'accountapp:dashboard_redirect' %}" class="user-pill" title="Open your dashboard">Dashboard &middot; {{ user.first_name|default:user.username }}</a>
             <a href="{% url 'accountapp:logout' %}" class="btn btn-ghost btn-sm">Logout</a>
           {% else %}
             <a href="{% url 'accountapp:login' %}" class="btn btn-outline btn-sm">Login</a>
@@ -66,22 +93,43 @@
       </div>
     </div>
 
-    <!-- Mobile Navigation Drawer (no separate Home item — logo serves as Home link) -->
+    <!-- Mobile Navigation Drawer (Role-based) -->
     <div class="mobile-menu" id="mobileMenu">
       <div class="container">
         <ul class="mobile-nav-list">
-          <li><a href="{% url 'accountapp:jobs' %}" class="{% if active_nav == 'jobs' %}active{% endif %}">Find Jobs</a></li>
-          <li><a href="{% url 'accountapp:internships' %}" class="{% if active_nav == 'internships' %}active{% endif %}">Internships</a></li>
-          <li><a href="{% url 'accountapp:career_guidance' %}" class="{% if active_nav == 'guidance' %}active{% endif %}">Career Guidance</a></li>
-          <li><a href="{% url 'accountapp:resume_builder' %}" class="{% if active_nav == 'resume' %}active{% endif %}">Resume Builder</a></li>
-          <li><a href="{% url 'accountapp:about' %}" class="{% if active_nav == 'about' %}active{% endif %}">About Us</a></li>
-          <li><a href="{% url 'accountapp:contact' %}" class="{% if active_nav == 'contact' %}active{% endif %}">Contact Us</a></li>
+          {% if nav_role == 'student' %}
+            <li><a href="{% url 'accountapp:home' %}">Home</a></li>
+            <li><a href="{% url 'studentapp:dashboard' %}">Dashboard</a></li>
+            <li><a href="{% url 'studentapp:find_jobs' %}">Find Jobs</a></li>
+            <li><a href="{% url 'studentapp:find_internships' %}">Find Internships</a></li>
+            <li><a href="{% url 'studentapp:my_applications' %}">My Applications</a></li>
+            <li><a href="{% url 'studentapp:my_profile' %}">My Profile</a></li>
+            <li><a href="{% url 'studentapp:notifications' %}">Notifications</a></li>
+          {% elif nav_role == 'recruiter' %}
+            <li><a href="{% url 'companyapp:dashboard' %}">Company Dashboard</a></li>
+            <li><a href="{% url 'companyapp:manage_jobs' %}">Manage Jobs</a></li>
+            <li><a href="{% url 'companyapp:manage_internships' %}">Manage Internships</a></li>
+            <li><a href="{% url 'companyapp:applications' %}">Applications</a></li>
+            <li><a href="{% url 'companyapp:company_profile' %}">Company Profile</a></li>
+            <li><a href="{% url 'companyapp:notifications' %}">Notifications</a></li>
+          {% elif nav_role == 'admin' %}
+            <li><a href="{% url 'adminapp:dashboard' %}">Admin Dashboard</a></li>
+            <li><a href="{% url 'adminapp:students' %}">Students</a></li>
+            <li><a href="{% url 'adminapp:companies' %}">Companies</a></li>
+            <li><a href="{% url 'adminapp:jobs' %}">Jobs</a></li>
+            <li><a href="{% url 'adminapp:internships' %}">Internships</a></li>
+            <li><a href="{% url 'adminapp:applications' %}">Applications</a></li>
+            <li><a href="{% url 'adminapp:contact_messages' %}">Contact Messages</a></li>
+            <li><a href="{% url 'adminapp:reports' %}">Reports</a></li>
+          {% else %}
+            <li><a href="{% url 'accountapp:home' %}">Home</a></li>
+            <li><a href="{% url 'accountapp:about' %}">About Us</a></li>
+            <li><a href="{% url 'accountapp:home' %}#featured-companies">Companies</a></li>
+            <li><a href="{% url 'accountapp:jobs' %}">Jobs</a></li>
+            <li><a href="{% url 'accountapp:internships' %}">Internships</a></li>
+            <li><a href="{% url 'accountapp:contact' %}">Contact Us</a></li>
+          {% endif %}
         </ul>
-        <button type="button" class="nav-saved-btn" data-open-saved style="width:100%;justify-content:center;margin-bottom:0.75rem;">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
-          <span>Saved Opportunities</span>
-          <span class="saved-count-badge" data-saved-count>0</span>
-        </button>
         <div class="mobile-nav-actions">
           {% if user.is_authenticated %}
             <a href="{% url 'accountapp:dashboard_redirect' %}" class="btn btn-soft btn-sm">Dashboard</a>

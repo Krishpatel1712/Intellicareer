@@ -391,6 +391,103 @@
     </div>
   </section>
 
+  <!-- ========== FEATURED COMPANIES (DYNAMIC FROM DATABASE) ========== -->
+  <section class="section section-light" id="featured-companies">
+    <div class="container">
+      <div class="section-header-split reveal">
+        <div class="header-text">
+          <span class="section-kicker">Verified Employers</span>
+          <h2 class="section-title">Featured Companies</h2>
+          <p class="section-subtitle">Approved and active companies hiring talent through IntelliCareer.</p>
+        </div>
+        <div style="display:flex;gap:0.65rem;flex-wrap:wrap;">
+          <a href="{% url 'accountapp:ahmedabad_directory' %}" class="btn btn-outline btn-sm">Ahmedabad IT Directory{% if directory_count %} ({{ directory_count }}){% endif %}</a>
+          <a href="{% url 'accountapp:signup' %}" class="btn btn-primary btn-sm">Register Your Company</a>
+        </div>
+      </div>
+
+      <div class="company-filter-bar reveal">
+        <form method="get" action="{% url 'accountapp:home' %}#featured-companies" class="company-filter-form">
+          <input type="text" name="company_q" value="{{ company_q }}" class="form-control" placeholder="Search company name...">
+          <select name="company_city" class="form-control">
+            <option value="">All Cities</option>
+            {% for city in company_cities %}
+              <option value="{{ city }}" {% if company_city == city %}selected{% endif %}>{{ city }}</option>
+            {% endfor %}
+          </select>
+          <select name="company_industry" class="form-control">
+            <option value="">All Industries</option>
+            {% for ind in company_industries %}
+              <option value="{{ ind }}" {% if company_industry == ind %}selected{% endif %}>{{ ind }}</option>
+            {% endfor %}
+          </select>
+          <label class="company-filter-check">
+            <input type="checkbox" name="has_jobs" value="1" {% if has_jobs == '1' %}checked{% endif %}>
+            Has Jobs
+          </label>
+          <label class="company-filter-check">
+            <input type="checkbox" name="has_internships" value="1" {% if has_internships == '1' %}checked{% endif %}>
+            Has Internships
+          </label>
+          <div style="display:flex;gap:0.45rem;">
+            <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+            {% if company_q or company_city or company_industry or has_jobs or has_internships %}
+              <a href="{% url 'accountapp:home' %}#featured-companies" class="btn btn-ghost btn-sm">Reset</a>
+            {% endif %}
+          </div>
+        </form>
+      </div>
+
+      <div class="cards-grid-3 reveal">
+        {% for comp in featured_companies %}
+          <article class="opp-card">
+            <div class="opp-card-top">
+              <div class="opp-company-wrap">
+                {% if comp.logo %}
+                  <img src="{{ comp.logo.url }}" alt="{{ comp.company_name }} logo" class="company-logo-img">
+                {% else %}
+                  <div class="company-logo" style="background: {{ comp.logo_bg }};" aria-hidden="true">{{ comp.initials }}</div>
+                {% endif %}
+                <div>
+                  <h3 class="opp-title">{{ comp.company_name }}</h3>
+                  <p class="opp-company">{{ comp.industry|default:"Technology" }}</p>
+                </div>
+              </div>
+              <span class="badge badge-green">Approved</span>
+            </div>
+
+            <div class="opp-meta">
+              <span>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                {{ comp.display_location }}
+              </span>
+            </div>
+
+            <p class="company-card-desc">{{ comp.description|default:"Registered employer on IntelliCareer. View profile for company details and open roles." }}</p>
+
+            <div class="company-counts-row">
+              <span class="badge badge-blue">{{ comp.active_jobs_count }} Job{{ comp.active_jobs_count|pluralize }}</span>
+              <span class="badge badge-purple">{{ comp.active_internships_count }} Internship{{ comp.active_internships_count|pluralize }}</span>
+            </div>
+
+            <div class="opp-footer">
+              <a href="{% url 'accountapp:company_detail' comp.id %}" class="btn btn-primary btn-sm" style="width:100%;">View Details</a>
+            </div>
+          </article>
+        {% empty %}
+          <div class="company-empty-card">
+            <h3 style="margin-bottom:0.4rem;color:#0f172a;">No Approved Companies Match Right Now</h3>
+            <p style="margin-bottom:1rem;">Newly registered companies appear here automatically once approved by an administrator.</p>
+            <div style="display:flex;gap:0.65rem;justify-content:center;flex-wrap:wrap;">
+              <a href="{% url 'accountapp:ahmedabad_directory' %}" class="btn btn-outline btn-sm">Explore Ahmedabad IT Directory</a>
+              <a href="{% url 'accountapp:signup' %}" class="btn btn-primary btn-sm">Register a Company</a>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
   <!-- ========== SECTION 6: HOW INTELLICAREER WORKS ========== -->
   <section class="section section-light" id="how-it-works">
     <div class="container">

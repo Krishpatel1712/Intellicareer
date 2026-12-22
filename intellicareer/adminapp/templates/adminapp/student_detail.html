@@ -3,19 +3,89 @@
 {% block title %}Student Profile — {{ student.username }}{% endblock %}
 
 {% block content %}
-  <div class="mb-3"><a href="{% url 'adminapp:students' %}" class="small">&larr; Back to Students</a></div>
+  <div class="mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <a href="{% url 'adminapp:students' %}" class="small">&larr; Back to Students</a>
+    <div class="d-flex gap-2">
+      <a href="{% url 'adminapp:student_edit' student.id %}" class="btn btn-sm btn-outline-primary">Edit Student</a>
+      <form method="post" action="{% url 'adminapp:student_delete' student.id %}" data-confirm="Permanently delete student {{ student.username }}? Related company and job records will remain safe.">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-sm btn-outline-danger">Delete Student</button>
+      </form>
+    </div>
+  </div>
+
   <div class="co-card p-4 mb-3">
     <div class="d-flex justify-content-between flex-wrap gap-2">
       <div>
         <h1 class="h4 fw-bold mb-1">{{ student.get_full_name|default:student.username }} <small class="text-muted">#{{ student.id }}</small></h1>
-        <div class="small text-muted">{{ student.email }} &middot; Joined {{ student.date_joined|date:"d M Y" }}</div>
+        <div class="small text-muted">{{ student.email }} &middot; Contact: {{ student.profile.phone|default:"—" }} &middot; Registered {{ student.date_joined|date:"d M Y" }}</div>
       </div>
       {% if student.is_active %}<span class="badge bg-success-subtle text-success align-self-start">Active</span>{% else %}<span class="badge bg-danger-subtle text-danger align-self-start">Inactive</span>{% endif %}
     </div>
     <hr>
     <div class="row g-3 small">
-      <div class="col-md-6"><strong>College:</strong> {{ student.profile.college|default:"—" }}<br><strong>Degree:</strong> {{ student.profile.degree|default:"—" }}<br><strong>Location:</strong> {{ student.profile.location|default:"—" }}</div>
-      <div class="col-md-6"><strong>Skills:</strong> {{ student.profile.skills|default:"—" }}<br><strong>Branch / CGPA:</strong> {{ details.branch|default:"—" }} / {{ details.cgpa|default:"—" }}</div>
+      <div class="col-md-6">
+        <strong>College:</strong> {{ student.profile.college|default:"—" }}<br>
+        <strong>Course / Qualification:</strong> {{ student.profile.degree|default:"—" }}<br>
+        <strong>Location:</strong> {{ student.profile.location|default:"—" }}
+      </div>
+      <div class="col-md-6">
+        <strong>Skills:</strong> {{ student.profile.skills|default:"—" }}<br>
+        <strong>Branch / CGPA:</strong> {{ details.branch|default:"—" }} / {{ details.cgpa|default:"—" }}<br>
+        <strong>Passing Year:</strong> {{ details.passing_year|default:"—" }}
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-3">
+    <div class="col-lg-6">
+      <div class="co-card p-3 h-100">
+        <h2 class="h6 fw-bold mb-2">Applied Jobs ({{ applied_jobs|length }})</h2>
+        {% for a in applied_jobs %}
+          <div class="d-flex justify-content-between small py-1 border-bottom">
+            <span><strong>{{ a.opportunity.title }}</strong> — {{ a.opportunity.company }}</span>
+            <span class="badge bg-primary-subtle text-primary">{{ a.status }}</span>
+          </div>
+        {% empty %}
+          <small class="text-muted">No job applications yet.</small>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="co-card p-3 h-100">
+        <h2 class="h6 fw-bold mb-2">Applied Internships ({{ applied_internships|length }})</h2>
+        {% for a in applied_internships %}
+          <div class="d-flex justify-content-between small py-1 border-bottom">
+            <span><strong>{{ a.opportunity.title }}</strong> — {{ a.opportunity.company }}</span>
+            <span class="badge bg-info-subtle text-info-emphasis">{{ a.status }}</span>
+          </div>
+        {% empty %}
+          <small class="text-muted">No internship applications yet.</small>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="co-card p-3 mb-3">
+    <h2 class="h6 fw-bold mb-2">Complete Application History ({{ applications|length }})</h2>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead><tr><th>ID</th><th>Title</th><th>Type</th><th>Company</th><th>Applied Date</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for a in applications %}
+            <tr>
+              <td class="small text-muted">#{{ a.id }}</td>
+              <td class="small"><strong>{{ a.opportunity.title }}</strong></td>
+              <td class="small">{{ a.opportunity.get_opportunity_type_display }}</td>
+              <td class="small">{{ a.opportunity.company }}</td>
+              <td class="small text-muted">{{ a.created_at|date:"d M Y" }}</td>
+              <td><span class="badge bg-primary-subtle text-primary">{{ a.status }}</span></td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="6" class="text-center text-muted py-3">No applications recorded.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
     </div>
   </div>
 
@@ -33,10 +103,6 @@
       </div>
     </div>
     <div class="col-lg-6">
-      <div class="co-card p-3 mb-3">
-        <h2 class="h6 fw-bold mb-2">Applications ({{ applications|length }})</h2>
-        {% for a in applications %}<div class="d-flex justify-content-between small py-1 border-bottom"><span>{{ a.opportunity.title }} — {{ a.opportunity.company }}</span><span class="badge bg-primary-subtle text-primary">{{ a.status }}</span></div>{% empty %}<small class="text-muted">No applications.</small>{% endfor %}
-      </div>
       <div class="co-card p-3">
         <h2 class="h6 fw-bold mb-2">Certificates</h2>
         {% for c in certificates %}<div class="d-flex justify-content-between small py-1 border-bottom"><span>{{ c.original_filename }}</span><span class="badge bg-info-subtle text-info-emphasis">{{ c.admin_review.status|default:"Pending" }}</span></div>{% empty %}<small class="text-muted">No certificates.</small>{% endfor %}

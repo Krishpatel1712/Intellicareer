@@ -1,0 +1,8 @@
+{% extends 'emails/base_email.html' %}
+{% block content %}
+  <h2 style="margin:0 0 12px;font-size:19px;color:#0f172a;">Application Status Update</h2>
+  <p>Hi <strong>{{ user_name }}</strong>,</p>
+  <p>Thank you for applying for <strong>{{ job_title }}</strong> at <strong>{{ company_name }}</strong>.</p>
+  <p>After careful review, your application was not selected to move forward at this time. Please continue exploring other matching jobs and internships on IntelliCareer.</p>
+{% endblock %}
+{% block cta_label %}Explore More Opportunities{% endblock %}

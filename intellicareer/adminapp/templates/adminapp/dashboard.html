@@ -6,93 +6,148 @@
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
   <div>
     <h1 class="h3 fw-bold mb-1">Admin Dashboard</h1>
-    <p class="text-muted small mb-0">Live platform metrics computed directly from MySQL records.</p>
+    <p class="text-muted small mb-0">Live platform metrics fetched directly from the database.</p>
   </div>
   <form method="get" class="d-flex gap-1 flex-wrap">
-    <button name="preset" value=""
-      class="btn btn-sm {% if not preset %}btn-primary{% else %}btn-outline-secondary{% endif %}">All Time</button>
-    <button name="preset" value="today"
-      class="btn btn-sm {% if preset == 'today' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Today</button>
-    <button name="preset" value="7d"
-      class="btn btn-sm {% if preset == '7d' %}btn-primary{% else %}btn-outline-secondary{% endif %}">7d</button>
-    <button name="preset" value="30d"
-      class="btn btn-sm {% if preset == '30d' %}btn-primary{% else %}btn-outline-secondary{% endif %}">30d</button>
-    <button name="preset" value="90d"
-      class="btn btn-sm {% if preset == '90d' %}btn-primary{% else %}btn-outline-secondary{% endif %}">3m</button>
-    <button name="preset" value="180d"
-      class="btn btn-sm {% if preset == '180d' %}btn-primary{% else %}btn-outline-secondary{% endif %}">6m</button>
+    <button name="preset" value="" class="btn btn-sm {% if not preset %}btn-primary{% else %}btn-outline-secondary{% endif %}">All Time</button>
+    <button name="preset" value="today" class="btn btn-sm {% if preset == 'today' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Today</button>
+    <button name="preset" value="7d" class="btn btn-sm {% if preset == '7d' %}btn-primary{% else %}btn-outline-secondary{% endif %}">7d</button>
+    <button name="preset" value="30d" class="btn btn-sm {% if preset == '30d' %}btn-primary{% else %}btn-outline-secondary{% endif %}">30d</button>
+    <button name="preset" value="90d" class="btn btn-sm {% if preset == '90d' %}btn-primary{% else %}btn-outline-secondary{% endif %}">3m</button>
+    <button name="preset" value="180d" class="btn btn-sm {% if preset == '180d' %}btn-primary{% else %}btn-outline-secondary{% endif %}">6m</button>
   </form>
 </div>
 
+<!-- 8 Primary Overview Cards -->
 <div class="row g-3 mb-4">
-  <div class="col-6 col-md-4 col-xl-2">
-    <div class="kpi-tile">
-      <div class="kpi-label">Students</div>
-      <div class="kpi-value">{{ metrics.total_students }}</div>
-    </div>
+  <div class="col-6 col-md-4 col-xl-3">
+    <a href="{% url 'adminapp:students' %}" class="text-decoration-none">
+      <div class="ad-kpi-primary">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="kpi-label">Total Students</div>
+            <div class="kpi-value">{{ metrics.total_students }}</div>
+          </div>
+          <span class="ad-kpi-icon"><i class="bi bi-mortarboard"></i></span>
+        </div>
+      </div>
+    </a>
   </div>
-  <div class="col-6 col-md-4 col-xl-2">
-    <div class="kpi-tile purple">
+  <div class="col-6 col-md-4 col-xl-3">
+    <a href="{% url 'adminapp:companies' %}" class="text-decoration-none">
+      <div class="ad-kpi-primary accent-sky">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="kpi-label">Total Companies</div>
+            <div class="kpi-value">{{ metrics.total_companies }}</div>
+          </div>
+          <span class="ad-kpi-icon" style="background:#e0f2fe;color:#0284c7;"><i class="bi bi-buildings"></i></span>
+        </div>
+      </div>
+    </a>
+  </div>
+  <div class="col-6 col-md-4 col-xl-3">
+    <a href="{% url 'adminapp:jobs' %}" class="text-decoration-none">
+      <div class="ad-kpi-primary accent-indigo">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="kpi-label">Total Jobs</div>
+            <div class="kpi-value">{{ metrics.total_jobs_only }}</div>
+          </div>
+          <span class="ad-kpi-icon" style="background:#eef2ff;color:#4f46e5;"><i class="bi bi-briefcase"></i></span>
+        </div>
+      </div>
+    </a>
+  </div>
+  <div class="col-6 col-md-4 col-xl-3">
+    <a href="{% url 'adminapp:internships' %}" class="text-decoration-none">
+      <div class="ad-kpi-primary accent-purple">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="kpi-label">Total Internships</div>
+            <div class="kpi-value">{{ metrics.total_internships }}</div>
+          </div>
+          <span class="ad-kpi-icon" style="background:#f5f3ff;color:#7c3aed;"><i class="bi bi-journal-code"></i></span>
+        </div>
+      </div>
+    </a>
+  </div>
+  <div class="col-6 col-md-4 col-xl-3">
+    <a href="{% url 'adminapp:applications' %}" class="text-decoration-none">
+      <div class="ad-kpi-primary accent-teal">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="kpi-label">Total Applications</div>
+            <div class="kpi-value">{{ metrics.total_applications }}</div>
+          </div>
+          <span class="ad-kpi-icon" style="background:#ccfbf1;color:#0d9488;"><i class="bi bi-file-earmark-person"></i></span>
+        </div>
+      </div>
+    </a>
+  </div>
+  <div class="col-6 col-md-4 col-xl-3">
+    <a href="{% url 'adminapp:applications' %}?status=Pending" class="text-decoration-none">
+      <div class="ad-kpi-primary accent-amber">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="kpi-label">Pending Applications</div>
+            <div class="kpi-value">{{ metrics.pending_applications }}</div>
+          </div>
+          <span class="ad-kpi-icon" style="background:#fef3c7;color:#d97706;"><i class="bi bi-hourglass-split"></i></span>
+        </div>
+      </div>
+    </a>
+  </div>
+  <div class="col-6 col-md-4 col-xl-3">
+    <a href="{% url 'adminapp:companies' %}?status=Approved" class="text-decoration-none">
+      <div class="ad-kpi-primary accent-green">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="kpi-label">Approved Companies</div>
+            <div class="kpi-value">{{ metrics.approved_companies }}</div>
+          </div>
+          <span class="ad-kpi-icon" style="background:#d1fae5;color:#059669;"><i class="bi bi-building-check"></i></span>
+        </div>
+      </div>
+    </a>
+  </div>
+  <div class="col-6 col-md-4 col-xl-3">
+    <a href="{% url 'adminapp:companies' %}?status=Pending" class="text-decoration-none">
+      <div class="ad-kpi-primary accent-red">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="kpi-label">Pending Approvals</div>
+            <div class="kpi-value">{{ metrics.pending_companies }}</div>
+          </div>
+          <span class="ad-kpi-icon" style="background:#fee2e2;color:#dc2626;"><i class="bi bi-shield-exclamation"></i></span>
+        </div>
+      </div>
+    </a>
+  </div>
+</div>
+
+<!-- Secondary Platform Stats -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="kpi-tile">
       <div class="kpi-label">Recruiters</div>
       <div class="kpi-value">{{ metrics.total_recruiters }}</div>
     </div>
   </div>
-  <div class="col-6 col-md-4 col-xl-2">
-    <div class="kpi-tile sky">
-      <div class="kpi-label">Companies</div>
-      <div class="kpi-value">{{ metrics.total_companies }}</div>
-    </div>
-  </div>
-  <div class="col-6 col-md-4 col-xl-2">
+  <div class="col-6 col-md-3">
     <div class="kpi-tile green">
-      <div class="kpi-label">Approved Co.</div>
-      <div class="kpi-value">{{ metrics.approved_companies }}</div>
-    </div>
-  </div>
-  <div class="col-6 col-md-4 col-xl-2">
-    <div class="kpi-tile amber">
-      <div class="kpi-label">Jobs</div>
-      <div class="kpi-value">{{ metrics.total_jobs_only }}</div>
-    </div>
-  </div>
-  <div class="col-6 col-md-4 col-xl-2">
-    <div class="kpi-tile purple">
-      <div class="kpi-label">Internships</div>
-      <div class="kpi-value">{{ metrics.total_internships }}</div>
-    </div>
-  </div>
-  <div class="col-6 col-md-4 col-xl-2">
-    <div class="kpi-tile green">
-      <div class="kpi-label">Active Jobs</div>
+      <div class="kpi-label">Active Listings</div>
       <div class="kpi-value">{{ metrics.active_jobs }}</div>
     </div>
   </div>
-  <div class="col-6 col-md-4 col-xl-2">
-    <div class="kpi-tile amber">
-      <div class="kpi-label">Applications</div>
-      <div class="kpi-value">{{ metrics.total_applications }}</div>
-    </div>
-  </div>
-  <div class="col-6 col-md-4 col-xl-2">
-    <div class="kpi-tile sky">
-      <div class="kpi-label">Pending Apps</div>
-      <div class="kpi-value">{{ metrics.pending_applications }}</div>
-    </div>
-  </div>
-  <div class="col-6 col-md-4 col-xl-2">
-    <div class="kpi-tile green">
+  <div class="col-6 col-md-3">
+    <div class="kpi-tile purple">
       <div class="kpi-label">Shortlisted</div>
       <div class="kpi-value">{{ metrics.shortlisted_candidates }}</div>
     </div>
   </div>
-  <div class="col-6 col-md-4 col-xl-2">
-    <div class="kpi-tile purple">
-      <div class="kpi-label">Verified Certs</div>
-      <div class="kpi-value">{{ metrics.verified_certificates }}</div>
-    </div>
-  </div>
-  <div class="col-6 col-md-4 col-xl-2">
-    <div class="kpi-tile red">
+  <div class="col-6 col-md-3">
+    <div class="kpi-tile amber">
       <div class="kpi-label">Pending Certs</div>
       <div class="kpi-value">{{ metrics.pending_certificates }}</div>
     </div>
@@ -142,24 +197,33 @@
   <div class="col-lg-6">
     <div class="co-card p-3 h-100">
       <div class="d-flex justify-content-between mb-2">
-        <h2 class="h6 fw-bold mb-0">Recent Students</h2><a href="{% url 'adminapp:students' %}" class="small">View
-          all</a>
+        <h2 class="h6 fw-bold mb-0">Recent Students</h2>
+        <a href="{% url 'adminapp:students' %}" class="small">View all</a>
       </div>
-      {% for p in recent_students %}<div class="d-flex justify-content-between small py-1 border-bottom"><span>{{
-          p.user.get_full_name|default:p.user.username }}</span><span class="text-muted">{{ p.user.date_joined|date:"d M
-          Y" }}</span></div>{% empty %}<small class="text-muted">None yet.</small>{% endfor %}
+      {% for p in recent_students %}
+        <div class="d-flex justify-content-between small py-1 border-bottom">
+          <span>{{ p.user.get_full_name|default:p.user.username }}</span>
+          <span class="text-muted">{{ p.user.date_joined|date:"d M Y" }}</span>
+        </div>
+      {% empty %}
+        <small class="text-muted">None yet.</small>
+      {% endfor %}
     </div>
   </div>
   <div class="col-lg-6">
     <div class="co-card p-3 h-100">
       <div class="d-flex justify-content-between mb-2">
-        <h2 class="h6 fw-bold mb-0">Recent Recruiters</h2><a href="{% url 'adminapp:recruiters' %}" class="small">View
-          all</a>
+        <h2 class="h6 fw-bold mb-0">Recent Recruiters &amp; Companies</h2>
+        <a href="{% url 'adminapp:companies' %}" class="small">View all</a>
       </div>
-      {% for p in recent_recruiters %}<div class="d-flex justify-content-between small py-1 border-bottom"><span>{{
-          p.user.username }} ({{ p.company_name|default:"—" }})</span><span class="text-muted">{{
-          p.user.date_joined|date:"d M Y" }}</span></div>{% empty %}<small class="text-muted">None yet.</small>{% endfor
-      %}
+      {% for p in recent_recruiters %}
+        <div class="d-flex justify-content-between small py-1 border-bottom">
+          <span>{{ p.user.username }} ({{ p.company_name|default:"—" }})</span>
+          <span class="text-muted">{{ p.user.date_joined|date:"d M Y" }}</span>
+        </div>
+      {% empty %}
+        <small class="text-muted">None yet.</small>
+      {% endfor %}
     </div>
   </div>
 </div>
@@ -181,16 +245,16 @@
       </thead>
       <tbody>
         {% for log in recent_logs %}
-        <tr>
-          <td><span class="badge bg-primary-subtle text-primary">{{ log.action_type }}</span></td>
-          <td class="small">{{ log.target_label }}</td>
-          <td class="small">{{ log.admin_user.username|default:"system" }}</td>
-          <td class="small text-muted">{{ log.created_at|date:"d M Y, H:i" }}</td>
-        </tr>
+          <tr>
+            <td><span class="badge bg-primary-subtle text-primary">{{ log.action_type }}</span></td>
+            <td class="small">{{ log.target_label }}</td>
+            <td class="small">{{ log.admin_user.username|default:"system" }}</td>
+            <td class="small text-muted">{{ log.created_at|date:"d M Y, H:i" }}</td>
+          </tr>
         {% empty %}
-        <tr>
-          <td colspan="4" class="text-center text-muted py-3">No activity logged yet.</td>
-        </tr>
+          <tr>
+            <td colspan="4" class="text-center text-muted py-3">No activity logged yet.</td>
+          </tr>
         {% endfor %}
       </tbody>
     </table>

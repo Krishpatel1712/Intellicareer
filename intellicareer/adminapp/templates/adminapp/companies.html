@@ -1,50 +1,116 @@
 {% extends 'adminapp/base.html' %}
 
-{% block title %}Companies &amp; Recruiters — Admin Console{% endblock %}
+{% block title %}Company Management — Admin Console{% endblock %}
 
 {% block content %}
-  <div class="mb-4">
-    <h1 class="h3 fw-bold mb-1">Recruiter &amp; Company Management</h1>
-    <p class="text-muted small mb-0">Review company profiles, inspect posted jobs count, and approve, reject, or request verification changes.</p>
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+      <h1 class="h3 fw-bold mb-1">Company Management</h1>
+      <p class="text-muted small mb-0">Review CompanyApp registrations. Approved &amp; active companies appear automatically on the public Home Page.</p>
+    </div>
+    <a href="{% url 'adminapp:ahmedabad_companies' %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-buildings me-1"></i> Ahmedabad IT Directory</a>
   </div>
 
   <div class="co-card p-3 mb-3">
     <form method="get" class="row g-2 align-items-end">
-      <div class="col-md-9"><input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Search company name or industry..."></div>
-      <div class="col-md-3"><button type="submit" class="btn btn-primary btn-sm w-100">Search</button></div>
+      <div class="col-md-3"><label class="form-label small mb-1">Search</label><input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Name, email, city, industry"></div>
+      <div class="col-md-2"><label class="form-label small mb-1">Approval Status</label><select name="status" class="form-select form-select-sm"><option value="">All</option>{% for s in statuses %}<option value="{{ s }}" {% if selected_status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></div>
+      <div class="col-md-2"><label class="form-label small mb-1">Account State</label><select name="active" class="form-select form-select-sm"><option value="">All</option><option value="1" {% if selected_active == '1' %}selected{% endif %}>Active</option><option value="0" {% if selected_active == '0' %}selected{% endif %}>Inactive</option></select></div>
+      <div class="col-md-2"><label class="form-label small mb-1">City</label><input type="text" name="city" value="{{ selected_city }}" class="form-control form-control-sm" placeholder="Ahmedabad"></div>
+      <div class="col-md-3 d-flex gap-1">
+        <button type="submit" class="btn btn-primary btn-sm flex-fill">Filter</button>
+        {% if q or selected_status or selected_active or selected_city or selected_industry %}<a href="{% url 'adminapp:companies' %}" class="btn btn-outline-secondary btn-sm">Reset</a>{% endif %}
+      </div>
     </form>
   </div>
 
   <div class="co-card p-3">
     <div class="table-responsive">
       <table class="table table-hover align-middle mb-0">
-        <thead><tr><th>Company</th><th>Industry / Location</th><th>Jobs</th><th>Verification</th><th>Review Action</th></tr></thead>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Company</th>
+            <th>Contact / Website</th>
+            <th>Industry / City</th>
+            <th>Postings</th>
+            <th>Approval</th>
+            <th>Active</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
         <tbody>
           {% for row in companies %}
             <tr>
+              <td class="small text-muted">#{{ row.obj.id }}</td>
               <td>
-                <strong><a href="{% url 'adminapp:company_detail' row.obj.id %}" class="text-decoration-none">{{ row.obj.company_name }}</a></strong>
-                <div class="small text-muted">@{{ row.obj.user.username }} &middot; {{ row.obj.company_email|default:row.obj.user.email }}</div>
+                <div class="d-flex align-items-center gap-2">
+                  {% if row.obj.logo %}
+                    <img src="{{ row.obj.logo.url }}" alt="{{ row.obj.company_name }}" class="ad-table-logo">
+                  {% else %}
+                    <span class="ad-table-initials" style="background: {{ row.obj.logo_bg }};">{{ row.obj.initials }}</span>
+                  {% endif %}
+                  <div>
+                    <strong><a href="{% url 'adminapp:company_detail' row.obj.id %}" class="text-decoration-none">{{ row.obj.company_name }}</a></strong>
+                    <div class="small text-muted">{{ row.obj.created_at|date:"d M Y" }} &middot; @{{ row.obj.user.username }}</div>
+                  </div>
+                </div>
               </td>
-              <td class="small">{{ row.obj.industry|default:"—" }}<div class="text-muted">{{ row.obj.location|default:"—" }}</div></td>
-              <td><span class="badge bg-info-subtle text-info-emphasis">{{ row.jobs_count }}</span></td>
+              <td class="small">
+                <div>{{ row.obj.company_email|default:row.obj.user.email }}</div>
+                <div class="text-muted">{{ row.obj.contact_number|default:"—" }}</div>
+                {% if row.obj.website_url %}<a href="{{ row.obj.website_url }}" target="_blank" rel="noopener" class="small">Website &rarr;</a>{% endif %}
+              </td>
+              <td class="small">
+                <div>{{ row.obj.industry|default:"—" }}</div>
+                <div class="text-muted">{{ row.obj.display_location }}</div>
+              </td>
+              <td class="small">
+                <span class="badge bg-primary-subtle text-primary">{{ row.jobs_count }} Jobs</span>
+                <span class="badge bg-info-subtle text-info-emphasis">{{ row.internships_count }} Int.</span>
+              </td>
               <td>
                 <span class="badge {% if row.ver_status == 'Approved' %}bg-success-subtle text-success{% elif row.ver_status == 'Rejected' %}bg-danger-subtle text-danger{% else %}bg-warning-subtle text-warning-emphasis{% endif %}">{{ row.ver_status }}</span>
               </td>
               <td>
-                <form method="post" class="d-flex flex-wrap gap-1 align-items-center">
-                  {% csrf_token %}
-                  <input type="hidden" name="company_id" value="{{ row.obj.id }}">
-                  <select name="status" class="form-select form-select-sm" style="width:150px;">
-                    {% for s in statuses %}<option value="{{ s }}" {% if row.ver_status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
-                  </select>
-                  <input type="text" name="notes" value="{{ row.ver_notes }}" class="form-control form-control-sm" style="width:160px;" placeholder="Admin notes">
-                  <button type="submit" class="btn btn-sm btn-primary">Save</button>
-                </form>
+                {% if row.obj.is_active %}
+                  <span class="badge bg-success-subtle text-success">Active</span>
+                {% else %}
+                  <span class="badge bg-secondary-subtle text-secondary">Inactive</span>
+                {% endif %}
+              </td>
+              <td>
+                <div class="ad-compact-actions mb-1">
+                  <a href="{% url 'adminapp:company_detail' row.obj.id %}" class="btn btn-sm btn-outline-primary">View / Edit</a>
+                  {% if row.ver_status != 'Approved' %}
+                    <form method="post">
+                      {% csrf_token %}
+                      <input type="hidden" name="company_id" value="{{ row.obj.id }}">
+                      <input type="hidden" name="status" value="Approved">
+                      <button type="submit" class="btn btn-sm btn-success">Approve</button>
+                    </form>
+                  {% endif %}
+                  {% if row.ver_status != 'Rejected' %}
+                    <form method="post" data-confirm="Reject company {{ row.obj.company_name }}?">
+                      {% csrf_token %}
+                      <input type="hidden" name="company_id" value="{{ row.obj.id }}">
+                      <input type="hidden" name="status" value="Rejected">
+                      <button type="submit" class="btn btn-sm btn-outline-warning">Reject</button>
+                    </form>
+                  {% endif %}
+                  <form method="post" action="{% url 'adminapp:company_toggle_active' row.obj.id %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-outline-secondary">{% if row.obj.is_active %}Deactivate{% else %}Activate{% endif %}</button>
+                  </form>
+                  <form method="post" action="{% url 'adminapp:company_delete' row.obj.id %}" data-confirm="Permanently delete company profile {{ row.obj.company_name }}?">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                  </form>
+                </div>
               </td>
             </tr>
           {% empty %}
-            <tr><td colspan="5" class="text-center text-muted py-4">No registered companies found.</td></tr>
+            <tr><td colspan="8" class="text-center text-muted py-4">No registered companies found.</td></tr>
           {% endfor %}
         </tbody>
       </table>

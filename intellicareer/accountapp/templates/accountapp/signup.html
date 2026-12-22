@@ -65,7 +65,13 @@
           <h1>Create Your Account</h1>
           <p class="subtitle">Join IntelliCareer and discover new opportunities for your future.</p>
 
-          <form method="post" novalidate>
+          {% if request.user.is_authenticated %}
+            <div class="alert alert-info" style="margin-bottom: 1rem;" role="status">
+              <span>Currently signed in as <strong>{{ request.user.first_name|default:request.user.username }}</strong>. <a href="{% url 'accountapp:dashboard_redirect' %}" class="auth-link">Open Dashboard</a> or continue below to create a new account.</span>
+            </div>
+          {% endif %}
+
+          <form method="post" enctype="multipart/form-data" novalidate id="signupForm">
             {% csrf_token %}
 
             <div class="form-group">
@@ -119,11 +125,77 @@
                       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
                     </span>
                     <span>
-                      <strong>Recruiter</strong>
+                      <strong>Company / Recruiter</strong>
                       <small>Post roles &amp; hire talent</small>
                     </span>
                   </span>
                 </label>
+              </div>
+            </div>
+
+            <!-- Dynamic Company Registration Fields (Shown when Company / Recruiter is selected) -->
+            <div class="company-fields-panel" id="companyFieldsPanel" {% if form_data.role != 'recruiter' %}hidden{% endif %}>
+              <div class="company-fields-header">
+                <h3>Company Details</h3>
+                <span>Pending Admin Approval</span>
+              </div>
+
+              <div class="form-group">
+                <label for="suCompanyName">Company Name <span style="color:#dc2626;">*</span></label>
+                <input id="suCompanyName" name="company_name" type="text" class="form-control" value="{{ form_data.company_name|default:'' }}" placeholder="e.g., NovaTech Systems Pvt. Ltd." {% if form_data.role == 'recruiter' %}required{% endif %}>
+              </div>
+
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label for="suCompanyEmail">Company Email</label>
+                  <input id="suCompanyEmail" name="company_email" type="email" class="form-control" value="{{ form_data.company_email|default:'' }}" placeholder="hr@company.com">
+                </div>
+                <div class="form-group">
+                  <label for="suContactNumber">Contact Number</label>
+                  <input id="suContactNumber" name="contact_number" type="tel" class="form-control" value="{{ form_data.contact_number|default:'' }}" placeholder="+91 98765 43210">
+                </div>
+              </div>
+
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label for="suCompanyWebsite">Company Website</label>
+                  <input id="suCompanyWebsite" name="website_url" type="url" class="form-control" value="{{ form_data.website_url|default:'' }}" placeholder="https://yourcompany.com">
+                </div>
+                <div class="form-group">
+                  <label for="suIndustry">Industry Type</label>
+                  <select id="suIndustry" name="industry" class="form-control">
+                    <option value="">Select Industry Type</option>
+                    {% for ind in industry_choices %}
+                      <option value="{{ ind }}" {% if form_data.industry == ind %}selected{% endif %}>{{ ind }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="suCompanyLocation">Company Location / Address</label>
+                <input id="suCompanyLocation" name="company_location" type="text" class="form-control" value="{{ form_data.company_location|default:'' }}" placeholder="e.g., SG Highway, Prahlad Nagar">
+              </div>
+
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label for="suCity">City</label>
+                  <input id="suCity" name="city" type="text" class="form-control" value="{{ form_data.city|default:'' }}" placeholder="e.g., Ahmedabad">
+                </div>
+                <div class="form-group">
+                  <label for="suState">State</label>
+                  <input id="suState" name="state" type="text" class="form-control" value="{{ form_data.state|default:'' }}" placeholder="e.g., Gujarat">
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="suCompanyDesc">Company Description</label>
+                <textarea id="suCompanyDesc" name="description" rows="3" class="form-control" placeholder="Briefly describe your company, products, services, and culture...">{{ form_data.description|default:'' }}</textarea>
+              </div>
+
+              <div class="form-group">
+                <label for="suCompanyLogo">Company Logo (PNG/JPG/WEBP, max 3 MB)</label>
+                <input id="suCompanyLogo" name="company_logo" type="file" class="form-control" accept=".png,.jpg,.jpeg,.webp,.gif">
               </div>
             </div>
 
@@ -206,4 +278,22 @@
       </div>
     </div>
   </section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const roleInputs = document.querySelectorAll('input[name="role"]');
+    const panel = document.getElementById("companyFieldsPanel");
+    const companyName = document.getElementById("suCompanyName");
+    const syncRolePanel = () => {
+      const selected = document.querySelector('input[name="role"]:checked');
+      const isCompany = selected && selected.value === "recruiter";
+      if (panel) panel.hidden = !isCompany;
+      if (companyName) companyName.required = Boolean(isCompany);
+    };
+    roleInputs.forEach((inp) => inp.addEventListener("change", syncRolePanel));
+    syncRolePanel();
+  });
+</script>
 {% endblock %}

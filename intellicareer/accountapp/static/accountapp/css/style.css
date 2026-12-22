@@ -2658,6 +2658,164 @@ textarea:focus-visible {
   background: transparent;
 }
 
+/* ---------- Company Signup Fields Panel ---------- */
+.company-fields-panel {
+  margin: 0.75rem 0 1.25rem;
+  padding: 1.15rem 1.2rem 0.65rem;
+  border: 1.5px solid #bfdbfe;
+  border-radius: var(--radius-md);
+  background: #f8fbff;
+}
+
+.company-fields-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.85rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid #dbeafe;
+}
+
+.company-fields-header h3 {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #1e3a8a;
+  margin: 0;
+}
+
+.company-fields-header span {
+  font-size: 0.74rem;
+  color: #2563eb;
+  font-weight: 600;
+  background: #eff6ff;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+}
+
+.form-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.company-fields-panel .form-group {
+  margin-bottom: 0.8rem;
+}
+
+/* ---------- Featured Companies Section ---------- */
+.company-filter-bar {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 1rem 1.15rem;
+  margin-bottom: 1.5rem;
+  box-shadow: var(--shadow-xs);
+}
+
+.company-filter-form {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1.15fr auto auto auto;
+  gap: 0.65rem;
+  align-items: center;
+}
+
+.company-filter-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--text);
+  white-space: nowrap;
+  cursor: pointer;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-light);
+}
+
+.company-filter-check input {
+  accent-color: var(--primary);
+}
+
+.company-logo-img {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  flex-shrink: 0;
+}
+
+.company-card-desc {
+  font-size: 0.89rem;
+  color: var(--text-muted);
+  line-height: 1.55;
+  margin: 0.1rem 0 0.35rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.company-counts-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+}
+
+.company-empty-card {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 2.25rem 1.5rem;
+  background: #ffffff;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  color: var(--text-muted);
+}
+
+.company-detail-hero {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.85rem;
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 1.5rem;
+}
+
+.company-detail-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+}
+
+.company-detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem 1.4rem;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  margin-top: 0.8rem;
+}
+
+@media (max-width: 1024px) {
+  .company-filter-form {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .form-grid-2,
+  .company-filter-form {
+    grid-template-columns: 1fr;
+  }
+}
+
 .auth-alerts-container {
   position: fixed;
   top: 18px;

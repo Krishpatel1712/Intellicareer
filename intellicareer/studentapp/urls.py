@@ -1,6 +1,7 @@
 """URL routing for IntelliCareer Student Dashboard & IntelliTalent AI REST API."""
 
 from django.urls import include, path
+from django.views.generic import RedirectView
 
 from . import ai_views, views
 
@@ -8,6 +9,7 @@ app_name = "studentapp"
 
 urlpatterns = [
     # Core Student Dashboard Pages
+    path("", RedirectView.as_view(pattern_name="studentapp:dashboard", permanent=False), name="root"),
     path("dashboard/", views.dashboard_view, name="dashboard"),
     path("profile/", views.my_profile_view, name="my_profile"),
     path("jobs/", views.find_jobs_view, name="find_jobs"),

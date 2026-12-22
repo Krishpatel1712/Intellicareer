@@ -17,6 +17,7 @@ from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.views.decorators.cache import add_never_cache_headers
 from django.views.decorators.http import require_POST
 
 from accountapp.models import (
@@ -58,21 +59,43 @@ def _ensure_student_records(user: User):
     return profile, details, prefs
 
 
+def _no_cache_response(response):
+    add_never_cache_headers(response)
+    response["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response["Pragma"] = "no-cache"
+    response["Expires"] = "0"
+    return response
+
+
 def student_required(view_func):
-    """Allow access only to authenticated users with verified Student role."""
+    """Allow access only to authenticated users with verified Student role.
+
+    Checks role BEFORE creating any StudentDetails / StudentSettings rows so
+    Admin or Company users opening a /student/ URL never create phantom records.
+    """
 
     @wraps(view_func)
     def wrapper(request, *args, **kwargs):
         if not request.user.is_authenticated:
-            return redirect(f"{reverse('accountapp:login')}?next={request.path}")
-        profile, _, _ = _ensure_student_records(request.user)
-        if request.user.is_superuser or request.user.is_staff or profile.role == UserProfile.ROLE_ADMIN:
-            messages.info(request, "Admin accounts are routed to the Admin Dashboard.")
-            return redirect("accountapp:admin_dashboard")
+            messages.info(request, "Your session has ended or you are not signed in. Please log in to continue.")
+            return _no_cache_response(redirect(f"{reverse('accountapp:login')}?next={request.path}"))
+
+        profile = UserProfile.objects.filter(user=request.user).first()
+        if not profile:
+            profile = UserProfile.objects.create(
+                user=request.user,
+                role=UserProfile.ROLE_ADMIN if (request.user.is_superuser or request.user.is_staff) else UserProfile.ROLE_STUDENT,
+            )
+        is_admin = request.user.is_superuser or request.user.is_staff or profile.role == UserProfile.ROLE_ADMIN
+        if is_admin:
+            messages.info(request, "You are currently signed in as Admin. Showing the Admin Dashboard.")
+            return _no_cache_response(redirect("adminapp:dashboard"))
         if profile.role != UserProfile.ROLE_STUDENT:
             messages.error(request, "Only Student accounts can access the Student Dashboard.")
-            return redirect("accountapp:recruiter_dashboard")
-        return view_func(request, *args, **kwargs)
+            return _no_cache_response(redirect("companyapp:dashboard"))
+
+        _ensure_student_records(request.user)
+        return _no_cache_response(view_func(request, *args, **kwargs))
 
     return wrapper
 
@@ -326,7 +349,7 @@ def apply_opportunity_view(request, slug: str):
         messages.info(request, f"You have already applied for {opp.title}.")
     else:
         note = request.POST.get("note", "").strip()
-        Application.objects.create(
+        app_obj = Application.objects.create(
             opportunity=opp,
             applicant=request.user,
             full_name=request.user.get_full_name() or request.user.username,
@@ -334,6 +357,12 @@ def apply_opportunity_view(request, slug: str):
             note=note,
             status="Applied",
         )
+        from accountapp.email_service import (
+            send_application_confirmation_email,
+            send_new_application_company_email,
+        )
+        send_application_confirmation_email(app_obj)
+        send_new_application_company_email(app_obj)
         Notification.objects.create(
             user=request.user,
             title=f"Application Submitted: {opp.title}",

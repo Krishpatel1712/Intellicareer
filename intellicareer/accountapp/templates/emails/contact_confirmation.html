@@ -1,0 +1,12 @@
+{% extends 'emails/base_email.html' %}
+{% block content %}
+  <h2 style="margin:0 0 12px;font-size:19px;color:#0f172a;">Thank You for Contacting IntelliCareer</h2>
+  <p>Hi <strong>{{ user_name }}</strong>,</p>
+  <p>We have received your message and our team will review it shortly.</p>
+  <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;margin:14px 0;">
+    <div><strong>Subject:</strong> {{ contact_subject }}</div>
+    <div style="margin-top:6px;"><strong>Message:</strong> {{ contact_message }}</div>
+  </div>
+  <p style="font-size:13px;color:#64748b;">No account is required to receive our response to this inquiry.</p>
+{% endblock %}
+{% block cta_label %}Visit IntelliCareer{% endblock %}

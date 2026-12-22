@@ -14,10 +14,15 @@ from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
-from django.db.models import Q
+from django.core.exceptions import ValidationError
+from django.core.validators import URLValidator, validate_email
+from django.db import transaction
+from django.db.models import Count, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.cache import never_cache
+from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.cache import add_never_cache_headers, never_cache
 from django.views.decorators.http import require_POST
 
 from .data import (
@@ -117,8 +122,86 @@ def _saved_ids_for_user(user) -> set[int]:
 # ---------------------------------------------------------------------------
 # Public Pages (Database-Backed)
 # ---------------------------------------------------------------------------
+def _featured_companies_queryset(request):
+    """Return approved, active registered companies with live job/internship counts and filters."""
+    from companyapp.models import CompanyProfile
+    from adminapp.models import CompanyVerificationRecord
+
+    qs = (
+        CompanyProfile.objects.filter(
+            is_active=True,
+            user__is_active=True,
+            verification_record__status=CompanyVerificationRecord.STATUS_APPROVED,
+        )
+        .select_related("user", "verification_record")
+        .annotate(
+            active_jobs_count=Count(
+                "user__posted_opportunities",
+                filter=Q(
+                    user__posted_opportunities__opportunity_type=Opportunity.TYPE_JOB,
+                    user__posted_opportunities__is_active=True,
+                    user__posted_opportunities__listing_status=Opportunity.STATUS_ACTIVE,
+                ),
+                distinct=True,
+            ),
+            active_internships_count=Count(
+                "user__posted_opportunities",
+                filter=Q(
+                    user__posted_opportunities__opportunity_type=Opportunity.TYPE_INTERNSHIP,
+                    user__posted_opportunities__is_active=True,
+                    user__posted_opportunities__listing_status=Opportunity.STATUS_ACTIVE,
+                ),
+                distinct=True,
+            ),
+        )
+        .distinct()
+        .order_by("company_name")
+    )
+
+    company_q = request.GET.get("company_q", "").strip()
+    company_city = request.GET.get("company_city", "").strip()
+    company_industry = request.GET.get("company_industry", "").strip()
+    has_jobs = request.GET.get("has_jobs", "").strip()
+    has_internships = request.GET.get("has_internships", "").strip()
+
+    if company_q:
+        qs = qs.filter(
+            Q(company_name__icontains=company_q)
+            | Q(description__icontains=company_q)
+            | Q(industry__icontains=company_q)
+        )
+    if company_city:
+        qs = qs.filter(Q(city__icontains=company_city) | Q(location__icontains=company_city))
+    if company_industry:
+        qs = qs.filter(industry__iexact=company_industry)
+    if has_jobs == "1":
+        qs = qs.filter(active_jobs_count__gt=0)
+    if has_internships == "1":
+        qs = qs.filter(active_internships_count__gt=0)
+
+    base_approved = CompanyProfile.objects.filter(
+        is_active=True,
+        user__is_active=True,
+        verification_record__status=CompanyVerificationRecord.STATUS_APPROVED,
+    )
+    cities = sorted({c.strip() for c in base_approved.exclude(city="").values_list("city", flat=True) if c.strip()})
+    industries = sorted({i.strip() for i in base_approved.exclude(industry="").values_list("industry", flat=True) if i.strip()})
+
+    return qs, {
+        "company_q": company_q,
+        "company_city": company_city,
+        "company_industry": company_industry,
+        "has_jobs": has_jobs,
+        "has_internships": has_internships,
+        "company_cities": cities,
+        "company_industries": industries,
+    }
+
+
 def home_view(request):
-    """Render the 9-section IntelliCareer Home Page (index.html) using live DB records."""
+    """Render the IntelliCareer Home Page (index.html) using live DB records."""
+    from adminapp.models import DirectoryCompany
+
     categories = JobCategory.objects.all()
     featured_jobs = Opportunity.objects.filter(
         is_active=True, opportunity_type=Opportunity.TYPE_JOB, is_featured=True
@@ -130,6 +213,8 @@ def home_view(request):
     internships = Opportunity.objects.filter(
         is_active=True, opportunity_type=Opportunity.TYPE_INTERNSHIP
     )[:4]
+    featured_companies, company_filters = _featured_companies_queryset(request)
+    directory_count = DirectoryCompany.objects.filter(is_approved=True, is_active=True).count()
 
     return render(
         request,
@@ -139,10 +224,83 @@ def home_view(request):
             "categories": categories,
             "featured_jobs": featured_jobs,
             "internships": internships,
+            "featured_companies": featured_companies,
+            "directory_count": directory_count,
             "steps": HOW_IT_WORKS_STEPS,
             "features": WHY_CHOOSE_FEATURES,
             "guidance_cards": CAREER_GUIDANCE_CARDS,
             "saved_ids": _saved_ids_for_user(request.user),
+            **company_filters,
+        },
+    )
+
+
+def company_public_detail_view(request, company_id: int):
+    """Public profile page for an approved and active registered company."""
+    from companyapp.models import CompanyProfile
+    from adminapp.models import CompanyVerificationRecord
+
+    company = get_object_or_404(
+        CompanyProfile.objects.select_related("user", "verification_record"),
+        pk=company_id,
+        is_active=True,
+        user__is_active=True,
+        verification_record__status=CompanyVerificationRecord.STATUS_APPROVED,
+    )
+    jobs = Opportunity.objects.filter(
+        posted_by=company.user,
+        opportunity_type=Opportunity.TYPE_JOB,
+        is_active=True,
+        listing_status=Opportunity.STATUS_ACTIVE,
+    ).order_by("-created_at")
+    internships = Opportunity.objects.filter(
+        posted_by=company.user,
+        opportunity_type=Opportunity.TYPE_INTERNSHIP,
+        is_active=True,
+        listing_status=Opportunity.STATUS_ACTIVE,
+    ).order_by("-created_at")
+    return render(
+        request,
+        "accountapp/company_detail.html",
+        {
+            "active_nav": "jobs",
+            "company": company,
+            "jobs": jobs,
+            "internships": internships,
+        },
+    )
+
+
+def ahmedabad_directory_public_view(request):
+    """Public curated directory of verified Ahmedabad IT companies."""
+    from adminapp.models import DirectoryCompany
+
+    qs = DirectoryCompany.objects.filter(is_approved=True, is_active=True)
+    q = request.GET.get("q", "").strip()
+    industry = request.GET.get("industry", "").strip()
+    has_jobs = request.GET.get("has_jobs", "").strip()
+    has_internships = request.GET.get("has_internships", "").strip()
+
+    if q:
+        qs = qs.filter(Q(company_name__icontains=q) | Q(location__icontains=q) | Q(description__icontains=q))
+    if industry:
+        qs = qs.filter(industry__iexact=industry)
+    if has_jobs == "1":
+        qs = qs.filter(has_jobs=True)
+    if has_internships == "1":
+        qs = qs.filter(has_internships=True)
+
+    return render(
+        request,
+        "accountapp/ahmedabad_directory.html",
+        {
+            "active_nav": "jobs",
+            "companies": qs,
+            "industries": [c[0] for c in DirectoryCompany.INDUSTRY_CHOICES if c[0] != "Other"],
+            "q": q,
+            "selected_industry": industry,
+            "has_jobs": has_jobs,
+            "has_internships": has_internships,
         },
     )
 
@@ -202,13 +360,31 @@ def _handle_opportunity_detail(request, slug: str, opp_type: str):
         opportunity_type=opp_type,
         is_active=True,
     )
+    user_role = "anonymous"
+    if request.user.is_authenticated:
+        profile = _get_or_create_profile(request.user)
+        user_role = profile.role
+
+    is_student = user_role == UserProfile.ROLE_STUDENT
     already_applied = (
-        request.user.is_authenticated
+        is_student
         and Application.objects.filter(opportunity=opportunity, applicant=request.user).exists()
     )
     applied = already_applied
 
     if request.method == "POST":
+        if not request.user.is_authenticated:
+            msg = (
+                "Please login as a student to apply for this job."
+                if opp_type == Opportunity.TYPE_JOB
+                else "Please login as a student to apply for this internship."
+            )
+            messages.info(request, msg)
+            return redirect(f"{reverse('accountapp:login')}?next={request.path}")
+        if not is_student:
+            messages.error(request, "Only Student accounts can apply for jobs and internships.")
+            return redirect(request.path)
+
         full_name = request.POST.get("full_name", "").strip()
         email = request.POST.get("email", "").strip().lower()
         note = request.POST.get("note", "").strip()
@@ -217,22 +393,31 @@ def _handle_opportunity_detail(request, slug: str, opp_type: str):
             messages.info(request, f"You have already applied for {opportunity.title}.")
         elif not full_name or len(full_name) < 2:
             messages.error(request, "Please enter your full name.")
-        elif not email or "@" not in email or "." not in email.split("@")[-1]:
-            messages.error(request, "Please enter a valid email address.")
         else:
-            Application.objects.create(
-                opportunity=opportunity,
-                applicant=request.user if request.user.is_authenticated else None,
-                full_name=full_name,
-                email=email,
-                note=note,
-            )
-            applied = True
-            already_applied = True
-            messages.success(
-                request,
-                f"Application submitted for {opportunity.title} and saved to the database!",
-            )
+            try:
+                validate_email(email)
+            except ValidationError:
+                messages.error(request, "Please enter a valid email address.")
+            else:
+                app_obj = Application.objects.create(
+                    opportunity=opportunity,
+                    applicant=request.user,
+                    full_name=full_name,
+                    email=email,
+                    note=note,
+                )
+                from .email_service import (
+                    send_application_confirmation_email,
+                    send_new_application_company_email,
+                )
+                send_application_confirmation_email(app_obj)
+                send_new_application_company_email(app_obj)
+                applied = True
+                already_applied = True
+                messages.success(
+                    request,
+                    f"Application submitted for {opportunity.title} and saved to the database!",
+                )
 
     related = Opportunity.objects.filter(
         is_active=True, opportunity_type=opp_type
@@ -251,10 +436,34 @@ def _handle_opportunity_detail(request, slug: str, opp_type: str):
             "kind": opp_type,
             "applied": applied,
             "already_applied": already_applied,
+            "can_apply": is_student,
+            "user_role": user_role,
             "is_saved": is_saved,
             "related": related,
         },
     )
+
+
+def apply_login_prompt_view(request, kind: str, slug: str):
+    """Redirect anonymous visitors clicking Apply Now to Student Login with the exact prompt."""
+    opp_type = Opportunity.TYPE_INTERNSHIP if kind == "internship" else Opportunity.TYPE_JOB
+    opportunity = get_object_or_404(Opportunity, slug=slug, opportunity_type=opp_type, is_active=True)
+    detail_url = reverse(
+        "accountapp:internship_detail" if opp_type == Opportunity.TYPE_INTERNSHIP else "accountapp:job_detail",
+        args=[opportunity.slug],
+    )
+    if not request.user.is_authenticated:
+        msg = (
+            "Please login as a student to apply for this job."
+            if opp_type == Opportunity.TYPE_JOB
+            else "Please login as a student to apply for this internship."
+        )
+        messages.info(request, msg)
+        return redirect(f"{reverse('accountapp:login')}?next={detail_url}")
+    profile = _get_or_create_profile(request.user)
+    if profile.role != UserProfile.ROLE_STUDENT:
+        messages.error(request, "Only Student accounts can apply for jobs and internships.")
+    return redirect(detail_url)
 
 
 def job_detail_view(request, slug: str):
@@ -347,35 +556,68 @@ def about_view(request):
 
 
 def contact_view(request):
-    """Persist Contact Us submissions into ContactMessage table."""
+    """Persist Contact Us submissions into ContactMessage table (no login required, spam-protected)."""
+    from django.core.cache import cache
+
     sent = False
-    form_data = {"name": "", "email": "", "subject": "General Inquiry", "message": ""}
+    form_data = {"name": "", "email": "", "phone": "", "subject": "General Inquiry", "message": ""}
     if request.user.is_authenticated:
         form_data["name"] = request.user.get_full_name() or request.user.username
         form_data["email"] = request.user.email
 
     if request.method == "POST":
+        # Honeypot spam check (hidden field should remain empty for human visitors)
+        if request.POST.get("website_hp", "").strip():
+            messages.success(request, "Thank you for reaching out! Your message has been received.")
+            return redirect("accountapp:contact")
+
+        # Basic IP rate limiting (5 submissions per 10 minutes)
+        client_ip = (request.META.get("REMOTE_ADDR") or "unknown").strip()
+        rate_key = f"ic_contact_rl_{client_ip}"
+        count = int(cache.get(rate_key) or 0)
+
         name = request.POST.get("name", "").strip()
         email = request.POST.get("email", "").strip().lower()
+        phone = request.POST.get("phone", "").strip()[:24]
         subject = request.POST.get("subject", "General Inquiry").strip() or "General Inquiry"
         message_text = request.POST.get("message", "").strip()
-        form_data = {"name": name, "email": email, "subject": subject, "message": message_text}
+        form_data = {"name": name, "email": email, "phone": phone, "subject": subject, "message": message_text}
 
-        if not name or "@" not in email or "." not in email.split("@")[-1]:
-            messages.error(request, "Please provide your name and a valid email address.")
+        email_valid = True
+        try:
+            validate_email(email)
+        except ValidationError:
+            email_valid = False
+
+        if count >= 5:
+            messages.error(request, "Too many messages submitted recently. Please try again in a few minutes.")
+        elif not name or len(name) < 2:
+            messages.error(request, "Please enter your full name.")
+        elif not email_valid:
+            messages.error(request, "Please enter a valid email address.")
         elif len(message_text) < 10:
             messages.error(request, "Please enter a message of at least 10 characters.")
         else:
-            ContactMessage.objects.create(
+            cache.set(rate_key, count + 1, timeout=600)
+            msg_obj = ContactMessage.objects.create(
                 user=request.user if request.user.is_authenticated else None,
                 name=name,
                 email=email,
+                phone=phone,
                 subject=subject,
                 message=message_text,
             )
+            from .email_service import send_admin_alert_email, send_contact_confirmation_email
+            send_contact_confirmation_email(msg_obj)
+            send_admin_alert_email(
+                f"New Contact Message: {subject}",
+                f"From {name} ({email}{', ' + phone if phone else ''}): {message_text[:200]}",
+                "/adminapp/contact-messages/",
+            )
             sent = True
             form_data["message"] = ""
-            messages.success(request, "Thank you for reaching out! Your message has been saved and received.")
+            form_data["phone"] = ""
+            messages.success(request, "Thank you for reaching out! Your message has been saved and a confirmation email was sent.")
 
     return render(
         request,
@@ -476,6 +718,8 @@ def opportunity_create_view(request):
                 is_sample=False,
                 is_featured=(profile.role == UserProfile.ROLE_ADMIN and request.POST.get("is_featured") == "on"),
             )
+            from .email_service import send_job_posted_email
+            send_job_posted_email(opp)
             messages.success(request, f"Published '{opp.title}' successfully!")
             return redirect("accountapp:recruiter_dashboard" if profile.role == UserProfile.ROLE_RECRUITER else "accountapp:admin_dashboard")
 
@@ -570,6 +814,8 @@ def application_status_update_view(request, pk: int):
     if new_status in valid_statuses:
         app_obj.status = new_status
         app_obj.save(update_fields=["status", "updated_at"])
+        from .email_service import send_application_status_email
+        send_application_status_email(app_obj)
         messages.success(request, f"Updated {app_obj.full_name}'s status to '{new_status}'.")
     else:
         messages.error(request, "Invalid application status.")
@@ -615,11 +861,35 @@ def contact_message_delete_view(request, pk: int):
 # ---------------------------------------------------------------------------
 # Authentication, Onboarding & Protected Role-Based Dashboards
 # ---------------------------------------------------------------------------
+def _safe_next_url_for_role(request, user: User, next_url: str | None) -> str | None:
+    """Validate ?next= is same-host and matches the user's authorized role prefix."""
+    if not next_url or not url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
+        return None
+    profile = _get_or_create_profile(user)
+    if next_url.startswith("/adminapp/"):
+        return next_url if (user.is_superuser or user.is_staff or profile.role == UserProfile.ROLE_ADMIN) else None
+    if next_url.startswith("/company/"):
+        return next_url if profile.role == UserProfile.ROLE_RECRUITER else None
+    if next_url.startswith("/student/"):
+        return next_url if profile.role == UserProfile.ROLE_STUDENT else None
+    return next_url
+
+
+def csrf_failure_view(request, reason=""):
+    """Graceful CSRF recovery page (e.g., stale tab submitted after logout in another tab)."""
+    resp = render(
+        request,
+        "accountapp/csrf_failure.html",
+        {"reason": reason, "active_nav": "home"},
+        status=403,
+    )
+    add_never_cache_headers(resp)
+    return resp
+
+
 @never_cache
 def login_view(request):
-    if request.user.is_authenticated:
-        return _redirect_for_role(request.user)
-
+    """Always render the Login page on GET — never auto-redirect already-signed-in tabs."""
     form_email = ""
     if request.method == "POST":
         identifier = request.POST.get("email", "").strip()
@@ -641,24 +911,47 @@ def login_view(request):
                 request.session.set_expiry(14 * 24 * 60 * 60 if remember_me else 0)
                 messages.success(request, f"Welcome back, {user.first_name or user.username}!")
                 next_url = request.GET.get("next") or request.POST.get("next")
-                if next_url and next_url.startswith("/"):
-                    return redirect(next_url)
+                safe_next = _safe_next_url_for_role(request, user, next_url)
+                if safe_next:
+                    return redirect(safe_next)
                 return _redirect_for_role(user)
             messages.error(request, "Invalid email address or password. Please try again.")
 
-    return render(
+    resp = render(
         request,
         "accountapp/login.html",
-        {"active_nav": "login", "form_email": form_email, **_clerk_context()},
+        {
+            "active_nav": "login",
+            "form_email": form_email,
+            "already_signed_in": request.user.is_authenticated,
+            **_clerk_context(),
+        },
     )
+    add_never_cache_headers(resp)
+    return resp
 
 
 @never_cache
 def signup_view(request):
-    if request.user.is_authenticated:
-        return _redirect_for_role(request.user)
+    """Always render the Signup page on GET — never auto-redirect already-signed-in tabs."""
+    from adminapp.models import CompanyVerificationRecord, DirectoryCompany
+    from companyapp.models import CompanyProfile
 
-    form_data = {"full_name": "", "email": "", "role": UserProfile.ROLE_STUDENT}
+    industry_choices = [c[0] for c in DirectoryCompany.INDUSTRY_CHOICES]
+    form_data = {
+        "full_name": "",
+        "email": "",
+        "role": UserProfile.ROLE_STUDENT,
+        "company_name": "",
+        "company_email": "",
+        "contact_number": "",
+        "website_url": "",
+        "company_location": "",
+        "city": "",
+        "state": "",
+        "industry": "",
+        "description": "",
+    }
 
     if request.method == "POST":
         full_name = request.POST.get("full_name", "").strip()
@@ -668,71 +961,327 @@ def signup_view(request):
         requested_role = request.POST.get("role", UserProfile.ROLE_STUDENT).strip().lower()
         accepted_terms = request.POST.get("terms") == "on"
 
+        company_name = request.POST.get("company_name", "").strip()
+        company_email = (request.POST.get("company_email", "").strip() or email).lower()
+        contact_number = request.POST.get("contact_number", "").strip()
+        website_url = request.POST.get("website_url", "").strip()
+        company_location = request.POST.get("company_location", "").strip()
+        city = request.POST.get("city", "").strip()
+        state = request.POST.get("state", "").strip()
+        industry = request.POST.get("industry", "").strip()
+        description = request.POST.get("description", "").strip()
+        company_logo = request.FILES.get("company_logo")
+
         form_data = {
             "full_name": full_name,
             "email": email,
             "role": requested_role if requested_role in UserProfile.PUBLIC_ALLOWED_ROLES else UserProfile.ROLE_STUDENT,
+            "company_name": company_name,
+            "company_email": company_email,
+            "contact_number": contact_number,
+            "website_url": website_url,
+            "company_location": company_location,
+            "city": city,
+            "state": state,
+            "industry": industry,
+            "description": description,
         }
 
+        error_msg = None
         if requested_role not in UserProfile.PUBLIC_ALLOWED_ROLES:
-            messages.error(request, "Invalid account role selected. Please choose Student or Recruiter.")
+            error_msg = "Invalid account role selected. Please choose Student or Recruiter."
         elif not full_name or len(full_name) < 2:
-            messages.error(request, "Please enter your full name.")
-        elif not email or "@" not in email or "." not in email.split("@")[-1]:
-            messages.error(request, "Please enter a valid email address.")
-        elif len(password) < 8:
-            messages.error(request, "Password must be at least 8 characters long.")
-        elif password != confirm_password:
-            messages.error(request, "Password and Confirm Password do not match.")
-        elif not accepted_terms:
-            messages.error(request, "Please accept the Terms & Conditions to create your account.")
-        elif User.objects.filter(email__iexact=email).exists():
-            messages.error(request, "An account with this email already exists. Please log in instead.")
+            error_msg = "Please enter your full name."
+        else:
+            try:
+                validate_email(email)
+            except ValidationError:
+                error_msg = "Please enter a valid email address."
+
+        if not error_msg:
+            if len(password) < 8:
+                error_msg = "Password must be at least 8 characters long."
+            elif password != confirm_password:
+                error_msg = "Password and Confirm Password do not match."
+            elif not accepted_terms:
+                error_msg = "Please accept the Terms & Conditions to create your account."
+            elif User.objects.filter(email__iexact=email).exists():
+                error_msg = "An account with this email already exists. Please log in instead."
+
+        # Additional strict validation for Company / Recruiter signups
+        if not error_msg and requested_role == UserProfile.ROLE_RECRUITER:
+            if not company_name:
+                error_msg = "Company Name is mandatory for company registration."
+            elif CompanyProfile.objects.filter(company_name__iexact=company_name).exists():
+                error_msg = f"A company named '{company_name}' is already registered. Duplicate registrations are not allowed."
+            else:
+                try:
+                    validate_email(company_email)
+                except ValidationError:
+                    error_msg = "Please enter a valid Company Email address."
+
+            if not error_msg and CompanyProfile.objects.filter(company_email__iexact=company_email).exists():
+                error_msg = "A company with this Company Email is already registered."
+
+            if not error_msg and website_url:
+                if not website_url.startswith(("http://", "https://")):
+                    website_url = f"https://{website_url}"
+                try:
+                    URLValidator()(website_url)
+                except ValidationError:
+                    error_msg = "Please enter a valid Company Website URL (e.g., https://example.com)."
+
+            if not error_msg and company_logo:
+                allowed_exts = (".png", ".jpg", ".jpeg", ".webp", ".gif")
+                if not company_logo.name.lower().endswith(allowed_exts):
+                    error_msg = "Company Logo must be a PNG, JPG, JPEG, WEBP, or GIF image."
+                elif company_logo.size > 3 * 1024 * 1024:
+                    error_msg = "Company Logo must be smaller than 3 MB."
+
+        if error_msg:
+            messages.error(request, error_msg)
         else:
             parts = full_name.split(" ", 1)
             username = _generate_unique_username(email)
-            user = User.objects.create_user(
-                username=username,
-                email=email,
-                password=password,
-                first_name=parts[0],
-                last_name=parts[1] if len(parts) > 1 else "",
-            )
-            UserProfile.objects.create(
-                user=user,
-                role=requested_role,
-                accepted_terms=True,
-                profile_completed=(requested_role == UserProfile.ROLE_RECRUITER),
-            )
+            with transaction.atomic():
+                user = User.objects.create_user(
+                    username=username,
+                    email=email,
+                    password=password,
+                    first_name=parts[0],
+                    last_name=parts[1] if len(parts) > 1 else "",
+                )
+                combined_location = company_location or ", ".join(p for p in (city, state) if p)
+                UserProfile.objects.create(
+                    user=user,
+                    role=requested_role,
+                    phone=contact_number if requested_role == UserProfile.ROLE_RECRUITER else "",
+                    location=combined_location if requested_role == UserProfile.ROLE_RECRUITER else "",
+                    company_name=company_name if requested_role == UserProfile.ROLE_RECRUITER else "",
+                    accepted_terms=True,
+                    profile_completed=(requested_role == UserProfile.ROLE_RECRUITER),
+                )
+                if requested_role == UserProfile.ROLE_RECRUITER:
+                    cp = CompanyProfile.objects.create(
+                        user=user,
+                        company_name=company_name,
+                        company_email=company_email,
+                        contact_number=contact_number,
+                        website_url=website_url,
+                        location=combined_location,
+                        city=city,
+                        state=state,
+                        industry=industry,
+                        description=description,
+                        logo=company_logo if company_logo else None,
+                        profile_completed=True,
+                        is_active=True,
+                    )
+                    CompanyVerificationRecord.objects.create(
+                        company_profile=cp,
+                        status=CompanyVerificationRecord.STATUS_PENDING,
+                        notes="Awaiting admin approval after company signup.",
+                    )
+
             login(request, user)
+            from .email_service import send_otp_verification_email, send_welcome_email
+            send_welcome_email(user, requested_role)
+            send_otp_verification_email(user, enforce_cooldown=False)
+            if requested_role == UserProfile.ROLE_RECRUITER:
+                messages.success(
+                    request,
+                    f"Company '{company_name}' registered successfully! Your profile is pending Admin approval before appearing on the public Home Page.",
+                )
+                return redirect("companyapp:dashboard")
             messages.success(request, f"Account created! Welcome to IntelliCareer, {user.first_name or user.username}.")
             return _redirect_for_role(user)
 
     return render(
         request,
         "accountapp/signup.html",
-        {"active_nav": "signup", "form_data": form_data, **_clerk_context()},
+        {
+            "active_nav": "signup",
+            "form_data": form_data,
+            "industry_choices": industry_choices,
+            **_clerk_context(),
+        },
     )
 
 
 def google_oauth_view(request):
-    ctx = _clerk_context()
-    if not ctx["clerk_configured"]:
+    """Initiate Google OAuth 2.0 Authorization Code flow with cryptographic state check."""
+    import secrets
+    from urllib.parse import urlencode
+
+    client_id = getattr(settings, "GOOGLE_CLIENT_ID", "")
+    client_secret = getattr(settings, "GOOGLE_CLIENT_SECRET", "")
+    redirect_uri = getattr(settings, "GOOGLE_REDIRECT_URI", "")
+
+    if not client_id or not client_secret:
         messages.info(
             request,
-            "Google OAuth via Clerk is not configured yet in this Django project. "
-            "Set CLERK_PUBLISHABLE_KEY and CLERK_SECRET_KEY in your environment to enable Google Sign-In, "
-            "or continue with Email & Password below.",
+            "Google Login is not configured yet. Add GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and "
+            "GOOGLE_REDIRECT_URI to your local .env file to enable Google OAuth 2.0.",
         )
         return redirect("accountapp:login")
-    messages.info(request, "Use the Clerk Google Sign-In widget to authenticate.")
-    return redirect("accountapp:login")
+
+    requested_role = request.GET.get("role", UserProfile.ROLE_STUDENT).strip().lower()
+    if requested_role not in UserProfile.PUBLIC_ALLOWED_ROLES:
+        requested_role = UserProfile.ROLE_STUDENT
+
+    state = secrets.token_urlsafe(32)
+    request.session["google_oauth_state"] = state
+    request.session["google_oauth_role"] = requested_role
+
+    params = {
+        "client_id": client_id,
+        "redirect_uri": redirect_uri,
+        "response_type": "code",
+        "scope": "openid email profile",
+        "state": state,
+        "access_type": "online",
+        "prompt": "select_account",
+    }
+    return redirect(f"https://accounts.google.com/o/oauth2/v2/auth?{urlencode(params)}")
+
+
+def google_oauth_callback_view(request):
+    """Validate OAuth state, exchange authorization code server-side, and link/create user safely."""
+    import hmac
+    import requests
+
+    client_id = getattr(settings, "GOOGLE_CLIENT_ID", "")
+    client_secret = getattr(settings, "GOOGLE_CLIENT_SECRET", "")
+    redirect_uri = getattr(settings, "GOOGLE_REDIRECT_URI", "")
+
+    if not client_id or not client_secret:
+        messages.error(request, "Google OAuth 2.0 is not configured on this server.")
+        return redirect("accountapp:login")
+
+    if request.GET.get("error"):
+        messages.error(request, "Google authentication was cancelled or denied.")
+        return redirect("accountapp:login")
+
+    expected_state = request.session.pop("google_oauth_state", "")
+    received_state = request.GET.get("state", "")
+    requested_role = request.session.pop("google_oauth_role", UserProfile.ROLE_STUDENT)
+    if requested_role not in UserProfile.PUBLIC_ALLOWED_ROLES:
+        requested_role = UserProfile.ROLE_STUDENT
+
+    if not expected_state or not hmac.compare_digest(expected_state, received_state):
+        messages.error(request, "Invalid OAuth state parameter. Please try signing in with Google again.")
+        return redirect("accountapp:login")
+
+    code = request.GET.get("code", "")
+    if not code:
+        messages.error(request, "Missing authorization code from Google.")
+        return redirect("accountapp:login")
+
+    try:
+        token_resp = requests.post(
+            "https://oauth2.googleapis.com/token",
+            data={
+                "code": code,
+                "client_id": client_id,
+                "client_secret": client_secret,
+                "redirect_uri": redirect_uri,
+                "grant_type": "authorization_code",
+            },
+            timeout=15,
+        )
+        token_data = token_resp.json()
+        access_token = token_data.get("access_token")
+        if not access_token:
+            messages.error(request, "Could not complete Google token exchange.")
+            return redirect("accountapp:login")
+
+        userinfo_resp = requests.get(
+            "https://openidconnect.googleapis.com/v1/userinfo",
+            headers={"Authorization": f"Bearer {access_token}"},
+            timeout=15,
+        )
+        info = userinfo_resp.json()
+    except Exception:
+        messages.error(request, "Unable to reach Google authentication servers right now.")
+        return redirect("accountapp:login")
+
+    email = (info.get("email") or "").strip().lower()
+    if not email or not info.get("email_verified"):
+        messages.error(request, "Google account email is not verified.")
+        return redirect("accountapp:login")
+
+    existing_user = User.objects.filter(email__iexact=email).first()
+    if existing_user:
+        if not existing_user.is_active:
+            messages.error(request, "This account is deactivated. Please contact support.")
+            return redirect("accountapp:login")
+        user = existing_user
+        login(request, user)
+        messages.success(request, f"Signed in with Google as {user.first_name or user.username}.")
+        return _redirect_for_role(user)
+
+    # New user: NEVER grant Admin privileges via Google OAuth
+    username = _generate_unique_username(email)
+    first_name = (info.get("given_name") or info.get("name") or username)[:150]
+    last_name = (info.get("family_name") or "")[:150]
+    with transaction.atomic():
+        user = User.objects.create(
+            username=username,
+            email=email,
+            first_name=first_name,
+            last_name=last_name,
+            is_active=True,
+        )
+        user.set_unusable_password()
+        user.save(update_fields=["password"])
+        UserProfile.objects.create(
+            user=user,
+            role=requested_role,
+            accepted_terms=True,
+            profile_completed=False,
+        )
+    login(request, user)
+    from .email_service import send_welcome_email
+    send_welcome_email(user, requested_role)
+    messages.success(request, f"Welcome to IntelliCareer, {user.first_name or user.username}! Please complete your profile.")
+    return _redirect_for_role(user)
 
 
 def logout_view(request):
     logout(request)
     messages.info(request, "You have been signed out.")
     return redirect("accountapp:home")
+
+
+@login_required
+@never_cache
+def verify_email_view(request):
+    """Verify user email address using a hashed, single-use, expiring 6-digit OTP."""
+    from .email_service import verify_otp_code
+
+    if request.method == "POST":
+        ok, msg = verify_otp_code(request.user, request.POST.get("otp_code", ""))
+        if ok:
+            request.session["email_otp_verified_uid"] = request.user.id
+            messages.success(request, msg)
+            return _redirect_for_role(request.user)
+        messages.error(request, msg)
+
+    return render(request, "accountapp/verify_email.html", {"active_nav": "dashboard"})
+
+
+@login_required
+@require_POST
+def resend_otp_view(request):
+    """Resend email OTP with a 60-second cooldown."""
+    from .email_service import send_otp_verification_email
+
+    ok, msg = send_otp_verification_email(request.user, enforce_cooldown=True)
+    if ok:
+        messages.success(request, msg)
+    else:
+        messages.error(request, msg)
+    return redirect("accountapp:verify_email")
 
 
 @login_required
@@ -799,22 +1348,4 @@ def admin_dashboard_view(request):
     if profile.role != UserProfile.ROLE_ADMIN:
         messages.error(request, "Access denied: Admin privileges are required.")
         return _redirect_for_role(request.user)
-
-    return render(
-        request,
-        "accountapp/dashboard_admin.html",
-        {
-            "active_nav": "dashboard",
-            "profile": profile,
-            "total_users": User.objects.count(),
-            "student_count": UserProfile.objects.filter(role=UserProfile.ROLE_STUDENT).count(),
-            "recruiter_count": UserProfile.objects.filter(role=UserProfile.ROLE_RECRUITER).count(),
-            "opportunity_count": Opportunity.objects.count(),
-            "application_count": Application.objects.count(),
-            "contact_count": ContactMessage.objects.filter(status=ContactMessage.STATUS_NEW).count(),
-            "recent_profiles": UserProfile.objects.select_related("user")[:10],
-            "recent_messages": ContactMessage.objects.all()[:10],
-            "recent_opportunities": Opportunity.objects.select_related("category")[:10],
-            "message_statuses": [s[0] for s in ContactMessage.STATUS_CHOICES],
-        },
-    )
+    return redirect("adminapp:dashboard")

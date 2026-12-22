@@ -1,0 +1,11 @@
+{% extends 'emails/base_email.html' %}
+{% block content %}
+  <h2 style="margin:0 0 12px;font-size:19px;color:#0f172a;">Welcome to IntelliCareer, {{ user_name }}!</h2>
+  <p>Your <strong>{{ role_label }}</strong> account has been created successfully.</p>
+  {% if is_company %}
+    <p>Your company profile is currently pending administrator review. Once approved and active, your company will appear automatically on the IntelliCareer public Home Page.</p>
+  {% else %}
+    <p>Complete your student profile, explore curated jobs and internships, build your resume, and track applications directly from your dashboard.</p>
+  {% endif %}
+{% endblock %}
+{% block cta_label %}Go to Your Dashboard{% endblock %}

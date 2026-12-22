@@ -244,3 +244,67 @@ class AdminNotification(models.Model):
     def __str__(self) -> str:
         return f"[{self.category}] {self.title}"
 
+
+class DirectoryCompany(models.Model):
+    """Curated public IT company directory (kept separate from registered CompanyProfile accounts)."""
+
+    INDUSTRY_SOFTWARE = "Software Development"
+    INDUSTRY_WEB = "Web Development"
+    INDUSTRY_MOBILE = "Mobile App Development"
+    INDUSTRY_SERVICES = "IT Services"
+    INDUSTRY_CLOUD = "Cloud Computing"
+    INDUSTRY_CYBER = "Cybersecurity"
+    INDUSTRY_BLOCKCHAIN = "Blockchain Development"
+    INDUSTRY_DATA = "Data Analytics"
+    INDUSTRY_AI = "AI and Technology"
+    INDUSTRY_MARKETING = "Digital Marketing"
+    INDUSTRY_OTHER = "Other"
+
+    INDUSTRY_CHOICES = [
+        (INDUSTRY_SOFTWARE, "Software Development"),
+        (INDUSTRY_WEB, "Web Development"),
+        (INDUSTRY_MOBILE, "Mobile App Development"),
+        (INDUSTRY_SERVICES, "IT Services"),
+        (INDUSTRY_CLOUD, "Cloud Computing"),
+        (INDUSTRY_CYBER, "Cybersecurity"),
+        (INDUSTRY_BLOCKCHAIN, "Blockchain Development"),
+        (INDUSTRY_DATA, "Data Analytics"),
+        (INDUSTRY_AI, "AI and Technology"),
+        (INDUSTRY_MARKETING, "Digital Marketing"),
+        (INDUSTRY_OTHER, "Other"),
+    ]
+
+    company_name = models.CharField(max_length=180, unique=True)
+    logo = models.ImageField(upload_to="directory_logos/", blank=True, null=True)
+    website_url = models.URLField(blank=True)
+    location = models.CharField(max_length=180, blank=True)
+    city = models.CharField(max_length=100, default="Ahmedabad", db_index=True)
+    state = models.CharField(max_length=100, default="Gujarat")
+    industry = models.CharField(max_length=80, choices=INDUSTRY_CHOICES, default=INDUSTRY_SOFTWARE, db_index=True)
+    description = models.TextField(blank=True)
+    has_jobs = models.BooleanField(default=True, db_index=True)
+    has_internships = models.BooleanField(default=False, db_index=True)
+    source_url = models.URLField(blank=True, help_text="Official website or verifiable source URL")
+    is_approved = models.BooleanField(default=True, db_index=True)
+    is_active = models.BooleanField(default=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name_plural = "Directory companies"
+        ordering = ["company_name"]
+        indexes = [models.Index(fields=["city", "industry", "is_approved"])]
+
+    def __str__(self) -> str:
+        return f"{self.company_name} ({self.industry} — {self.city})"
+
+    @property
+    def initials(self) -> str:
+        parts = self.company_name.strip().split()
+        return ("".join(p[0] for p in parts[:2]).upper() if len(parts) >= 2 else self.company_name[:2].upper()) or "IT"
+
+    @property
+    def logo_bg(self) -> str:
+        palette = ["#2563EB", "#7C3AED", "#059669", "#D97706", "#0284C7", "#DB2777", "#4F46E5"]
+        return palette[sum(ord(ch) for ch in self.company_name) % len(palette)]
+

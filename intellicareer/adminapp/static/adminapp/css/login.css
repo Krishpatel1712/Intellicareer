@@ -1,0 +1,199 @@
+/* IntelliCareer AdminApp — Dedicated Secure Login Page Stylesheet */
+:root {
+  --ad-navy: #0f172a;
+  --ad-blue: #2563eb;
+  --ad-purple: #7c3aed;
+  --ad-border: #e2e8f0;
+  --ad-muted: #64748b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body.ad-login-body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  font-family: "Inter", system-ui, -apple-system, sans-serif;
+  background:
+    radial-gradient(circle at 12% 18%, rgba(37, 99, 235, 0.24), transparent 42%),
+    radial-gradient(circle at 86% 84%, rgba(124, 58, 237, 0.22), transparent 44%),
+    linear-gradient(140deg, #0b1224 0%, #101b36 55%, #172554 100%);
+  color: #0f172a;
+}
+
+.ad-login-shell {
+  width: 100%;
+  max-width: 920px;
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  background: #ffffff;
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 28px 64px rgba(2, 6, 23, 0.48);
+}
+
+.ad-login-brand {
+  padding: 2.6rem 2.4rem;
+  background: linear-gradient(160deg, #101b36 0%, #1e3a8a 60%, #4c1d95 100%);
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2rem;
+}
+
+.ad-brand-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  color: #ffffff;
+  text-decoration: none;
+  font-family: "Poppins", "Inter", sans-serif;
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+
+.ad-brand-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.14);
+  display: grid;
+  place-items: center;
+  color: #93c5fd;
+  font-size: 1.25rem;
+}
+
+.ad-login-brand h1 {
+  font-family: "Poppins", "Inter", sans-serif;
+  font-size: 1.75rem;
+  line-height: 1.28;
+  margin: 0 0 0.75rem;
+}
+
+.ad-login-brand p {
+  font-size: 0.92rem;
+  line-height: 1.6;
+  color: #cbd5e1;
+  margin: 0;
+}
+
+.ad-security-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.65rem;
+  font-size: 0.86rem;
+  color: #e2e8f0;
+}
+
+.ad-security-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.ad-security-list i {
+  color: #34d399;
+}
+
+.ad-login-panel {
+  padding: 2.6rem 2.3rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.ad-login-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #1d4ed8;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 999px;
+  padding: 0.3rem 0.7rem;
+  width: fit-content;
+  margin-bottom: 0.9rem;
+}
+
+.ad-login-panel h2 {
+  font-family: "Poppins", "Inter", sans-serif;
+  font-size: 1.5rem;
+  margin: 0 0 0.35rem;
+  color: #0f172a;
+}
+
+.ad-login-sub {
+  font-size: 0.88rem;
+  color: var(--ad-muted);
+  margin: 0 0 1.4rem;
+}
+
+.ad-login-panel .form-label {
+  font-size: 0.83rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.ad-login-panel .form-control {
+  border-radius: 10px;
+  padding: 0.66rem 0.88rem;
+  border-color: #cbd5e1;
+}
+
+.ad-login-panel .form-control:focus {
+  border-color: var(--ad-blue);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+
+.ad-btn-submit {
+  background: linear-gradient(135deg, #2563eb 0%, #4f46e5 100%);
+  border: none;
+  border-radius: 10px;
+  padding: 0.72rem 1rem;
+  font-weight: 600;
+  color: #ffffff;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.ad-btn-submit:hover {
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px rgba(37, 99, 235, 0.28);
+}
+
+.ad-back-link {
+  text-align: center;
+  margin-top: 1.25rem;
+  font-size: 0.84rem;
+  color: var(--ad-muted);
+}
+
+.ad-back-link a {
+  color: #2563eb;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+@media (max-width: 780px) {
+  .ad-login-shell {
+    grid-template-columns: 1fr;
+  }
+  .ad-login-brand {
+    padding: 1.8rem 1.6rem;
+  }
+  .ad-login-panel {
+    padding: 1.8rem 1.6rem;
+  }
+}

@@ -76,29 +76,43 @@
         <aside>
           <div class="panel">
             <h3>Apply for This {% if kind == 'job' %}Job{% else %}Internship{% endif %}</h3>
-            {% if already_applied %}
+            {% if not user.is_authenticated %}
+              <p style="color:#475569;margin-top:0;font-size:0.92rem;">
+                You can browse all {% if kind == 'job' %}job{% else %}internship{% endif %} details without logging in.
+                Please sign in with a <strong>Student account</strong> to submit your application.
+              </p>
+              <a href="{% url 'accountapp:apply_redirect' kind opportunity.slug %}" class="btn {% if kind == 'job' %}btn-primary{% else %}btn-secondary{% endif %}" style="width:100%;">
+                Apply Now
+              </a>
+            {% elif not can_apply %}
+              <div class="alert alert-info" style="margin-bottom:0.75rem;">
+                Only Student accounts can apply for jobs and internships. You are currently signed in as <strong>{{ user_role|title }}</strong>.
+              </div>
+            {% elif already_applied %}
               <div class="alert alert-success" style="margin-bottom:1rem;">
-                Application submitted and saved in the database!
+                You have already applied for this {{ kind }}! Your application is saved in the database.
               </div>
+              <a href="{% url 'studentapp:my_applications' %}" class="btn btn-soft" style="width:100%;">View My Applications</a>
+            {% else %}
+              <form method="post">
+                {% csrf_token %}
+                <div class="form-group">
+                  <label for="appName">Full Name</label>
+                  <input id="appName" name="full_name" type="text" class="form-control" required value="{{ user.get_full_name|default:user.username }}" placeholder="Enter your full name">
+                </div>
+                <div class="form-group">
+                  <label for="appEmail">Email Address</label>
+                  <input id="appEmail" name="email" type="email" class="form-control" required value="{{ user.email }}" placeholder="you@example.com">
+                </div>
+                <div class="form-group">
+                  <label for="appNote">Short Note / Portfolio Link (Optional)</label>
+                  <textarea id="appNote" name="note" rows="3" class="form-control" placeholder="Share a GitHub/portfolio URL or brief introduction..."></textarea>
+                </div>
+                <button type="submit" class="btn {% if kind == 'job' %}btn-primary{% else %}btn-secondary{% endif %}" style="width:100%;">
+                  Apply Now
+                </button>
+              </form>
             {% endif %}
-            <form method="post">
-              {% csrf_token %}
-              <div class="form-group">
-                <label for="appName">Full Name</label>
-                <input id="appName" name="full_name" type="text" class="form-control" required value="{% if user.is_authenticated %}{{ user.get_full_name|default:user.username }}{% endif %}" placeholder="Enter your full name">
-              </div>
-              <div class="form-group">
-                <label for="appEmail">Email Address</label>
-                <input id="appEmail" name="email" type="email" class="form-control" required value="{% if user.is_authenticated %}{{ user.email }}{% endif %}" placeholder="you@example.com">
-              </div>
-              <div class="form-group">
-                <label for="appNote">Short Note / Portfolio Link (Optional)</label>
-                <textarea id="appNote" name="note" rows="3" class="form-control" placeholder="Share a GitHub/portfolio URL or brief introduction..."></textarea>
-              </div>
-              <button type="submit" class="btn {% if kind == 'job' %}btn-primary{% else %}btn-secondary{% endif %}" style="width:100%;">
-                {% if already_applied %}Application Submitted{% else %}Submit Application{% endif %}
-              </button>
-            </form>
 
             {% if user.is_authenticated %}
               <form method="post" action="{% url 'accountapp:saved_toggle' opportunity.slug %}" style="margin-top:0.75rem;">

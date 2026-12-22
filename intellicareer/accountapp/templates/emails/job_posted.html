@@ -1,0 +1,13 @@
+{% extends 'emails/base_email.html' %}
+{% block content %}
+  <h2 style="margin:0 0 12px;font-size:19px;color:#0f172a;">{{ opp_type }} Posted Successfully</h2>
+  <p>Hello <strong>{{ user_name }}</strong>,</p>
+  <p>Your {{ opp_type|lower }} listing has been saved to IntelliCareer:</p>
+  <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;margin:14px 0;">
+    <div><strong>Title:</strong> {{ job_title }}</div>
+    <div><strong>Location:</strong> {{ location }}</div>
+    <div><strong>Status:</strong> {{ listing_status }}</div>
+  </div>
+  <p>Manage applicants and update this listing anytime from your Company Dashboard.</p>
+{% endblock %}
+{% block cta_label %}Manage Listings{% endblock %}

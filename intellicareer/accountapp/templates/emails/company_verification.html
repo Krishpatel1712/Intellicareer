@@ -1,0 +1,18 @@
+{% extends 'emails/base_email.html' %}
+{% block content %}
+  {% if is_approved %}
+    <h2 style="margin:0 0 12px;font-size:19px;color:#059669;">Your Company Has Been Approved!</h2>
+    <p>Hello <strong>{{ company_name }}</strong>,</p>
+    <p>Great news! An administrator has <strong>approved</strong> your company profile on IntelliCareer. Your company is now eligible to appear automatically in the <strong>Featured Companies</strong> section on the public Home Page.</p>
+  {% else %}
+    <h2 style="margin:0 0 12px;font-size:19px;color:#d97706;">Company Profile Review Update: {{ status }}</h2>
+    <p>Hello <strong>{{ company_name }}</strong>,</p>
+    <p>Your company verification status on IntelliCareer has been updated to <strong>{{ status }}</strong>.</p>
+  {% endif %}
+  {% if notes %}
+    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;margin:14px 0;">
+      <strong>Admin Notes:</strong> {{ notes }}
+    </div>
+  {% endif %}
+{% endblock %}
+{% block cta_label %}Open Company Dashboard{% endblock %}

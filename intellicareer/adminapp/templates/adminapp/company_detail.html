@@ -3,19 +3,40 @@
 {% block title %}Company Details — {{ company.company_name }}{% endblock %}
 
 {% block content %}
-  <div class="mb-3"><a href="{% url 'adminapp:companies' %}" class="small">&larr; Back to Companies</a></div>
+  <div class="mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <a href="{% url 'adminapp:companies' %}" class="small">&larr; Back to Companies</a>
+    <div class="d-flex gap-2">
+      <form method="post" action="{% url 'adminapp:company_toggle_active' company.id %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-sm {% if company.is_active %}btn-outline-warning{% else %}btn-outline-success{% endif %}">{% if company.is_active %}Deactivate{% else %}Activate{% endif %} Company</button>
+      </form>
+      <form method="post" action="{% url 'adminapp:company_delete' company.id %}" data-confirm="Permanently delete company {{ company.company_name }}?">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-sm btn-outline-danger">Delete Company</button>
+      </form>
+    </div>
+  </div>
+
   <div class="co-card p-4 mb-3">
-    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
-      <div>
-        <h1 class="h4 fw-bold mb-1">{{ company.company_name }}</h1>
-        <div class="small text-muted">{{ company.industry|default:"—" }} &middot; {{ company.location|default:"—" }} &middot; Owner: @{{ company.user.username }}</div>
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+      <div class="d-flex align-items-center gap-3">
+        {% if company.logo %}
+          <img src="{{ company.logo.url }}" alt="{{ company.company_name }}" class="ad-table-logo" style="width:60px;height:60px;">
+        {% else %}
+          <span class="ad-table-initials" style="width:60px;height:60px;font-size:1.15rem;background: {{ company.logo_bg }};">{{ company.initials }}</span>
+        {% endif %}
+        <div>
+          <h1 class="h4 fw-bold mb-1">{{ company.company_name }} <small class="text-muted">#{{ company.id }}</small></h1>
+          <div class="small text-muted">{{ company.industry|default:"—" }} &middot; {{ company.display_location }} &middot; Registered {{ company.created_at|date:"d M Y" }}</div>
+          <div class="small mt-1">
+            {{ company.company_email|default:company.user.email }} &middot; {{ company.contact_number|default:"No phone" }}
+            {% if company.website_url %} &middot; <a href="{{ company.website_url }}" target="_blank" rel="noopener">{{ company.website_url }}</a>{% endif %}
+          </div>
+        </div>
       </div>
-      <div class="d-flex gap-2">
-        <span class="badge {% if ver_status == 'Approved' %}bg-success-subtle text-success{% elif ver_status == 'Rejected' %}bg-danger-subtle text-danger{% else %}bg-warning-subtle text-warning-emphasis{% endif %} align-self-center">{{ ver_status }}</span>
-        <form method="post" action="{% url 'adminapp:company_delete' company.id %}" onsubmit="return confirm('Permanently delete company {{ company.company_name }}?');">
-          {% csrf_token %}
-          <button type="submit" class="btn btn-sm btn-outline-danger">Delete Company</button>
-        </form>
+      <div class="d-flex gap-2 align-items-center">
+        <span class="badge {% if ver_status == 'Approved' %}bg-success-subtle text-success{% elif ver_status == 'Rejected' %}bg-danger-subtle text-danger{% else %}bg-warning-subtle text-warning-emphasis{% endif %}">{{ ver_status }}</span>
+        <span class="badge {% if company.is_active %}bg-success-subtle text-success{% else %}bg-secondary-subtle text-secondary{% endif %}">{% if company.is_active %}Active{% else %}Inactive{% endif %}</span>
       </div>
     </div>
     {% if company.description %}<p class="small text-secondary mt-3 mb-0">{{ company.description }}</p>{% endif %}
@@ -25,12 +46,19 @@
     <div class="col-lg-5">
       <div class="co-card p-3">
         <h2 class="h6 fw-bold mb-3">Edit Company Details</h2>
-        <form method="post">
+        <form method="post" enctype="multipart/form-data">
           {% csrf_token %}
           {% for field in form %}
             <div class="mb-2">
-              <label class="form-label small mb-1">{{ field.label }}</label>
-              {{ field }}
+              {% if field.field.widget.input_type == 'checkbox' %}
+                <div class="form-check">
+                  {{ field }}
+                  <label class="form-check-label small" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                </div>
+              {% else %}
+                <label class="form-label small mb-1" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+              {% endif %}
               {% if field.errors %}<div class="text-danger small">{{ field.errors|join:", " }}</div>{% endif %}
             </div>
           {% endfor %}
@@ -38,22 +66,65 @@
         </form>
       </div>
     </div>
+
     <div class="col-lg-7">
-      <div class="co-card p-3">
-        <h2 class="h6 fw-bold mb-3">Posted Jobs &amp; Internships ({{ postings|length }})</h2>
+      <div class="co-card p-3 mb-3">
+        <h2 class="h6 fw-bold mb-2">Company Jobs ({{ company_jobs|length }})</h2>
         <div class="table-responsive">
           <table class="table table-sm align-middle mb-0">
-            <thead><tr><th>Title</th><th>Type</th><th>Status</th><th>Posted</th></tr></thead>
+            <thead><tr><th>Title</th><th>Salary</th><th>Status</th><th>Posted</th></tr></thead>
             <tbody>
-              {% for p in postings %}
+              {% for p in company_jobs %}
                 <tr>
-                  <td><strong>{{ p.title }}</strong></td>
-                  <td class="small">{{ p.get_opportunity_type_display }}</td>
+                  <td><a href="{% url 'adminapp:opportunity_edit' p.id %}" class="text-decoration-none fw-semibold">{{ p.title }}</a></td>
+                  <td class="small">{{ p.salary|default:"—" }}</td>
                   <td><span class="badge bg-light text-dark border">{{ p.listing_status }}</span></td>
                   <td class="small text-muted">{{ p.created_at|date:"d M Y" }}</td>
                 </tr>
               {% empty %}
-                <tr><td colspan="4" class="text-center text-muted py-3">No postings yet.</td></tr>
+                <tr><td colspan="4" class="text-center text-muted py-3">No job postings yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="co-card p-3 mb-3">
+        <h2 class="h6 fw-bold mb-2">Company Internships ({{ company_internships|length }})</h2>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead><tr><th>Title</th><th>Stipend</th><th>Status</th><th>Posted</th></tr></thead>
+            <tbody>
+              {% for p in company_internships %}
+                <tr>
+                  <td><a href="{% url 'adminapp:opportunity_edit' p.id %}" class="text-decoration-none fw-semibold">{{ p.title }}</a></td>
+                  <td class="small">{{ p.stipend|default:"—" }}</td>
+                  <td><span class="badge bg-light text-dark border">{{ p.listing_status }}</span></td>
+                  <td class="small text-muted">{{ p.created_at|date:"d M Y" }}</td>
+                </tr>
+              {% empty %}
+                <tr><td colspan="4" class="text-center text-muted py-3">No internship postings yet.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="co-card p-3">
+        <h2 class="h6 fw-bold mb-2">Company Applications ({{ company_applications|length }})</h2>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead><tr><th>Applicant</th><th>Role</th><th>Status</th><th>Date</th></tr></thead>
+            <tbody>
+              {% for a in company_applications %}
+                <tr>
+                  <td class="small"><strong>{{ a.full_name }}</strong><div class="text-muted">{{ a.email }}</div></td>
+                  <td class="small">{{ a.opportunity.title }}</td>
+                  <td><span class="badge bg-primary-subtle text-primary">{{ a.status }}</span></td>
+                  <td class="small text-muted">{{ a.created_at|date:"d M Y" }}</td>
+                </tr>
+              {% empty %}
+                <tr><td colspan="4" class="text-center text-muted py-3">No applications received yet.</td></tr>
               {% endfor %}
             </tbody>
           </table>

@@ -1,0 +1,10 @@
+{% extends 'emails/base_email.html' %}
+{% block content %}
+  <h2 style="margin:0 0 12px;font-size:19px;color:#0f172a;">{{ alert_title }}</h2>
+  <p>Hello <strong>{{ user_name }}</strong>,</p>
+  <div style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #2563eb;border-radius:10px;padding:14px 16px;margin:14px 0;">
+    {{ alert_message }}
+  </div>
+  <p style="font-size:13px;color:#64748b;">Open the Admin Console to review this event.</p>
+{% endblock %}
+{% block cta_label %}Open Admin Console{% endblock %}

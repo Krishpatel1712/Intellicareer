@@ -72,6 +72,12 @@
           <h1>Welcome Back!</h1>
           <p class="subtitle">Login to your IntelliCareer account and continue building your career.</p>
 
+          {% if already_signed_in %}
+            <div class="alert alert-info" style="margin-bottom: 1rem;" role="status">
+              <span>Currently signed in as <strong>{{ request.user.first_name|default:request.user.username }}</strong>. <a href="{% url 'accountapp:dashboard_redirect' %}" class="auth-link">Open Dashboard</a> or sign in below to switch accounts.</span>
+            </div>
+          {% endif %}
+
           <form method="post" novalidate>
             {% csrf_token %}
             <input type="hidden" name="next" value="{{ request.GET.next|default:'' }}">

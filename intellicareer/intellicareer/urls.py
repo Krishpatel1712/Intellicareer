@@ -18,13 +18,16 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
+from django.views.generic import RedirectView
 
 from .media_views import protected_media_view
 
 urlpatterns = [
     path('adminapp/', include('adminapp.urls')),
     path('student/', include('studentapp.urls')),
+    path('studentapp/', RedirectView.as_view(url='/student/dashboard/', permanent=False)),
     path('company/', include('companyapp.urls')),
+    path('companyapp/', RedirectView.as_view(url='/company/dashboard/', permanent=False)),
     path('ai/', include('ai_engine.urls')),
     # RBAC-protected private media (checked before static() in dev)
     path('media/resumes/<path:rel_path>', protected_media_view, {'category': 'resumes'}, name='protected_resume_media'),

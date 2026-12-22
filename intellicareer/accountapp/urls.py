@@ -14,6 +14,9 @@ urlpatterns = [
     path("jobs/<slug:slug>/", views.job_detail_view, name="job_detail"),
     path("internships/", views.internships_view, name="internships"),
     path("internships/<slug:slug>/", views.internship_detail_view, name="internship_detail"),
+    path("apply/<str:kind>/<slug:slug>/", views.apply_login_prompt_view, name="apply_redirect"),
+    path("companies/ahmedabad/", views.ahmedabad_directory_public_view, name="ahmedabad_directory"),
+    path("companies/<int:company_id>/", views.company_public_detail_view, name="company_detail"),
     path("career-guidance/", views.career_guidance_view, name="career_guidance"),
     path("resume-builder/", views.resume_builder_view, name="resume_builder"),
     path("resume-builder/delete/", views.resume_delete_view, name="resume_delete"),
@@ -24,7 +27,10 @@ urlpatterns = [
     path("login/", views.login_view, name="login"),
     path("signup/", views.signup_view, name="signup"),
     path("logout/", views.logout_view, name="logout"),
+    path("verify-email/", views.verify_email_view, name="verify_email"),
+    path("verify-email/resend/", views.resend_otp_view, name="resend_otp"),
     path("auth/google/", views.google_oauth_view, name="google_oauth"),
+    path("auth/google/callback/", views.google_oauth_callback_view, name="google_oauth_callback"),
     path("complete-profile/", views.complete_profile_view, name="complete_profile"),
 
     # Real Django Password Reset ("Forgot Password?")
@@ -34,6 +40,7 @@ urlpatterns = [
             template_name="accountapp/forgot_password.html",
             success_url=reverse_lazy("accountapp:password_reset_done"),
             email_template_name="accountapp/password_reset_email.txt",
+            html_email_template_name="emails/password_reset_email.html",
             subject_template_name="accountapp/password_reset_subject.txt",
             extra_context={"active_nav": "login"},
         ),

@@ -1,0 +1,94 @@
+{% extends 'accountapp/base.html' %}
+
+{% block title %}Ahmedabad IT Companies Directory — IntelliCareer{% endblock %}
+
+{% block content %}
+  <section class="section" style="padding-top: 2.5rem;">
+    <div class="container">
+      <div class="section-header-split" style="margin-bottom: 1.5rem;">
+        <div class="header-text">
+          <span class="section-kicker">Curated Directory</span>
+          <h1 class="section-title">Ahmedabad IT Companies</h1>
+          <p class="section-subtitle">
+            Selected, verifiable IT and technology companies operating in Ahmedabad, Gujarat.
+            Availability flags indicate general hiring tracks — verify current vacancies on each company&apos;s official website.
+          </p>
+        </div>
+        <a href="{% url 'accountapp:home' %}#featured-companies" class="btn btn-outline btn-sm">&larr; Back to Home</a>
+      </div>
+
+      <div class="company-filter-bar">
+        <form method="get" class="company-filter-form">
+          <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Search company, area, or service...">
+          <select name="industry" class="form-control">
+            <option value="">All IT Categories</option>
+            {% for ind in industries %}
+              <option value="{{ ind }}" {% if selected_industry == ind %}selected{% endif %}>{{ ind }}</option>
+            {% endfor %}
+          </select>
+          <div style="font-size:0.84rem;color:var(--text-muted);">{{ companies|length }} compan{{ companies|length|pluralize:"y,ies" }} listed</div>
+          <label class="company-filter-check">
+            <input type="checkbox" name="has_jobs" value="1" {% if has_jobs == '1' %}checked{% endif %}>
+            Jobs
+          </label>
+          <label class="company-filter-check">
+            <input type="checkbox" name="has_internships" value="1" {% if has_internships == '1' %}checked{% endif %}>
+            Internships
+          </label>
+          <div style="display:flex;gap:0.45rem;">
+            <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+            {% if q or selected_industry or has_jobs or has_internships %}
+              <a href="{% url 'accountapp:ahmedabad_directory' %}" class="btn btn-ghost btn-sm">Reset</a>
+            {% endif %}
+          </div>
+        </form>
+      </div>
+
+      <div class="cards-grid-3">
+        {% for c in companies %}
+          <article class="opp-card">
+            <div class="opp-card-top">
+              <div class="opp-company-wrap">
+                {% if c.logo %}
+                  <img src="{{ c.logo.url }}" alt="{{ c.company_name }} logo" class="company-logo-img">
+                {% else %}
+                  <div class="company-logo" style="background: {{ c.logo_bg }};">{{ c.initials }}</div>
+                {% endif %}
+                <div>
+                  <h3 class="opp-title">{{ c.company_name }}</h3>
+                  <p class="opp-company">{{ c.industry }}</p>
+                </div>
+              </div>
+              <span class="badge badge-slate">Directory</span>
+            </div>
+
+            <div class="opp-meta">
+              <span>{{ c.location|default:c.city }}</span>
+            </div>
+
+            <p class="company-card-desc">{{ c.description|default:"IT company operating in Ahmedabad, Gujarat." }}</p>
+
+            <div class="company-counts-row">
+              {% if c.has_jobs %}<span class="badge badge-blue">Job Careers</span>{% endif %}
+              {% if c.has_internships %}<span class="badge badge-purple">Internship Track</span>{% endif %}
+            </div>
+
+            <div class="opp-footer">
+              {% if c.website_url %}
+                <a href="{{ c.website_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" style="width:100%;">Official Website &rarr;</a>
+              {% else %}
+                <span class="salary-sub">No website link listed</span>
+              {% endif %}
+            </div>
+          </article>
+        {% empty %}
+          <div class="company-empty-card">No directory companies match your filter criteria.</div>
+        {% endfor %}
+      </div>
+
+      <p style="font-size:0.8rem;color:var(--text-muted);margin-top:1.5rem;text-align:center;">
+        Note: This is a curated, admin-reviewed directory of real companies in Ahmedabad and does not claim to include every IT company in the city.
+      </p>
+    </div>
+  </section>
+{% endblock %}

@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="{% static 'companyapp/css/company.css' %}?v=2.0">
   <link rel="stylesheet" href="{% static 'companyapp/css/dashboard.css' %}?v=2.0">
   <link rel="stylesheet" href="{% static 'companyapp/css/responsive.css' %}?v=2.0">
+  <link rel="stylesheet" href="{% static 'adminapp/css/admin.css' %}?v=1.0">
 </head>
 <body class="co-body">
   <aside class="co-sidebar" id="coSidebar" aria-label="Admin Console Sidebar">
@@ -28,11 +29,15 @@
       <a href="{% url 'adminapp:students' %}" class="co-nav-link {% if active_menu == 'students' %}active{% endif %}">
         <i class="bi bi-mortarboard"></i> Students
       </a>
-      <a href="{% url 'adminapp:recruiters' %}" class="co-nav-link {% if active_menu == 'recruiters' %}active{% endif %}">
-        <i class="bi bi-person-badge"></i> Recruiters
-      </a>
       <a href="{% url 'adminapp:companies' %}" class="co-nav-link {% if active_menu == 'companies' %}active{% endif %}">
         <i class="bi bi-building-check"></i> Companies
+        {% if pending_companies_count %}<span class="badge rounded-pill bg-warning text-dark ms-auto">{{ pending_companies_count }}</span>{% endif %}
+      </a>
+      <a href="{% url 'adminapp:ahmedabad_companies' %}" class="co-nav-link {% if active_menu == 'ahmedabad_companies' %}active{% endif %}">
+        <i class="bi bi-buildings"></i> Ahmedabad IT Companies
+      </a>
+      <a href="{% url 'adminapp:internship_companies' %}" class="co-nav-link {% if active_menu == 'internship_companies' %}active{% endif %}">
+        <i class="bi bi-award"></i> Internship Companies
       </a>
       <a href="{% url 'adminapp:jobs' %}" class="co-nav-link {% if active_menu == 'jobs' %}active{% endif %}">
         <i class="bi bi-briefcase"></i> Jobs
@@ -43,23 +48,34 @@
       <a href="{% url 'adminapp:applications' %}" class="co-nav-link {% if active_menu == 'applications' %}active{% endif %}">
         <i class="bi bi-file-earmark-person"></i> Applications
       </a>
-      <a href="{% url 'adminapp:certificates' %}" class="co-nav-link {% if active_menu == 'certificates' %}active{% endif %}">
-        <i class="bi bi-shield-check"></i> Certificate Verification
-        {% if pending_certs_count %}<span class="badge rounded-pill bg-warning text-dark ms-auto">{{ pending_certs_count }}</span>{% endif %}
+      <a href="{% url 'adminapp:contact_messages' %}" class="co-nav-link {% if active_menu == 'contact_messages' %}active{% endif %}">
+        <i class="bi bi-envelope-paper"></i> Contact Messages
       </a>
       <a href="{% url 'adminapp:reports' %}" class="co-nav-link {% if active_menu == 'reports' %}active{% endif %}">
-        <i class="bi bi-file-earmark-bar-graph"></i> Analytics &amp; Reports
+        <i class="bi bi-file-earmark-bar-graph"></i> Reports
         {% if open_reports_count %}<span class="badge rounded-pill bg-danger ms-auto">{{ open_reports_count }}</span>{% endif %}
+      </a>
+      <a href="{% url 'adminapp:profile' %}" class="co-nav-link {% if active_menu == 'profile' %}active{% endif %}">
+        <i class="bi bi-person-gear"></i> Admin Profile
+      </a>
+
+      <div class="ad-nav-group-label">Platform Tools</div>
+      <a href="{% url 'adminapp:recruiters' %}" class="co-nav-link {% if active_menu == 'recruiters' %}active{% endif %}">
+        <i class="bi bi-person-badge"></i> Recruiters
+      </a>
+      <a href="{% url 'adminapp:certificates' %}" class="co-nav-link {% if active_menu == 'certificates' %}active{% endif %}">
+        <i class="bi bi-shield-check"></i> Certificates
+        {% if pending_certs_count %}<span class="badge rounded-pill bg-warning text-dark ms-auto">{{ pending_certs_count }}</span>{% endif %}
       </a>
       <a href="{% url 'adminapp:notifications' %}" class="co-nav-link {% if active_menu == 'notifications' %}active{% endif %}">
         <i class="bi bi-bell"></i> Notifications
         {% if unread_admin_notifs %}<span class="badge rounded-pill bg-primary ms-auto">{{ unread_admin_notifs }}</span>{% endif %}
       </a>
+      <a href="{% url 'adminapp:email_settings' %}" class="co-nav-link {% if active_menu == 'email_settings' %}active{% endif %}">
+        <i class="bi bi-envelope-check"></i> Email Testing
+      </a>
       <a href="{% url 'adminapp:activity_logs' %}" class="co-nav-link {% if active_menu == 'logs' %}active{% endif %}">
         <i class="bi bi-journal-text"></i> Activity Logs
-      </a>
-      <a href="{% url 'adminapp:profile' %}" class="co-nav-link {% if active_menu == 'profile' %}active{% endif %}">
-        <i class="bi bi-person-gear"></i> Admin Profile
       </a>
     </nav>
 
@@ -78,10 +94,10 @@
     <header class="co-topbar">
       <div class="d-flex align-items-center gap-3">
         <button type="button" class="btn btn-outline-secondary btn-sm d-lg-none" id="coMenuToggle"><i class="bi bi-list fs-5"></i></button>
-        <span class="fw-semibold text-dark small">IntelliTalent AI — Platform Administration</span>
+        <span class="fw-semibold text-dark small">IntelliCareer — AdminApp Platform Management</span>
       </div>
       <div class="d-flex align-items-center gap-2">
-        <a href="{% url 'ai_engine:market_intelligence' %}" class="btn btn-sm btn-outline-primary d-none d-sm-inline-flex align-items-center gap-1"><i class="bi bi-globe2"></i> Market Intel</a>
+        <a href="{% url 'accountapp:home' %}" target="_blank" class="btn btn-sm btn-outline-secondary d-none d-sm-inline-flex align-items-center gap-1"><i class="bi bi-box-arrow-up-right"></i> Public Site</a>
         <span class="badge bg-primary-subtle text-primary">{{ admin_display_name }}</span>
       </div>
     </header>
@@ -101,6 +117,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
   <script src="{% static 'companyapp/js/company.js' %}?v=2.0" defer></script>
+  <script src="{% static 'adminapp/js/admin.js' %}?v=1.0" defer></script>
   {% block extra_js %}{% endblock %}
 </body>
 </html>

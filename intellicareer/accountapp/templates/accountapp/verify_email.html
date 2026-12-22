@@ -1,0 +1,49 @@
+{% extends 'accountapp/auth_base.html' %}
+
+{% block title %}Verify Email — IntelliCareer{% endblock %}
+
+{% block content %}
+  <section class="auth-page-section">
+    <div class="container" style="max-width: 520px;">
+      <div class="auth-form-panel" style="border-radius: 20px; border: 1px solid var(--border); box-shadow: var(--shadow-md);">
+        <h1 style="font-size: 1.55rem; margin-bottom: 0.35rem;">Verify Your Email</h1>
+        <p class="subtitle">
+          Enter the 6-digit verification code sent to <strong>{{ request.user.email }}</strong>.
+          Codes expire after 5 minutes.
+        </p>
+
+        <form method="post" action="{% url 'accountapp:verify_email' %}">
+          {% csrf_token %}
+          <div class="form-group">
+            <label for="otpCode">6-Digit OTP Code</label>
+            <input
+              id="otpCode"
+              name="otp_code"
+              type="text"
+              inputmode="numeric"
+              pattern="[0-9]{6}"
+              maxlength="6"
+              class="form-control"
+              placeholder="123456"
+              required
+              autofocus
+              style="letter-spacing: 0.35em; font-size: 1.25rem; text-align: center; font-weight: 700;"
+            >
+          </div>
+          <button type="submit" class="btn btn-primary btn-lg" style="width: 100%;">Verify Email</button>
+        </form>
+
+        <form method="post" action="{% url 'accountapp:resend_otp' %}" style="margin-top: 1rem; text-align: center;">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-outline btn-sm">Resend Verification Code</button>
+          <p class="form-hint" style="margin-top: 0.45rem;">60-second cooldown applies between resend requests.</p>
+        </form>
+
+        <div class="auth-switch">
+          <a href="{% url 'accountapp:dashboard_redirect' %}">Go to Dashboard</a> &middot;
+          <a href="{% url 'accountapp:home' %}">Home</a>
+        </div>
+      </div>
+    </div>
+  </section>
+{% endblock %}

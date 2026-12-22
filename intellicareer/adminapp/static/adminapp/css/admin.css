@@ -1,0 +1,101 @@
+/* IntelliCareer AdminApp — Additional Scoped Styles */
+.ad-nav-group-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(148, 163, 184, 0.72);
+  padding: 0.85rem 0.88rem 0.3rem;
+}
+
+.ad-table-logo {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  flex-shrink: 0;
+}
+
+.ad-table-initials {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.82rem;
+  flex-shrink: 0;
+}
+
+.ad-kpi-primary {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-top: 3.5px solid var(--co-primary);
+  border-radius: 14px;
+  padding: 1.05rem 1.15rem;
+  height: 100%;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.ad-kpi-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px rgba(15, 23, 42, 0.07);
+}
+
+.ad-kpi-primary.accent-purple { border-top-color: #7c3aed; }
+.ad-kpi-primary.accent-green  { border-top-color: #059669; }
+.ad-kpi-primary.accent-amber  { border-top-color: #d97706; }
+.ad-kpi-primary.accent-sky    { border-top-color: #0284c7; }
+.ad-kpi-primary.accent-red    { border-top-color: #dc2626; }
+.ad-kpi-primary.accent-indigo { border-top-color: #4f46e5; }
+.ad-kpi-primary.accent-teal   { border-top-color: #0d9488; }
+
+.ad-kpi-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  font-size: 1.05rem;
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.ad-cat-pill {
+  display: inline-block;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: #f1f5f9;
+  color: #334155;
+  text-decoration: none;
+  border: 1px solid #e2e8f0;
+  transition: all 150ms ease;
+}
+
+.ad-cat-pill:hover,
+.ad-cat-pill.active {
+  background: #2563eb;
+  color: #ffffff;
+  border-color: #2563eb;
+}
+
+.ad-compact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  align-items: center;
+}
+
+.ad-trunc {
+  max-width: 240px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

@@ -1,0 +1,68 @@
+{% extends 'adminapp/base.html' %}
+
+{% block title %}Email Configuration &amp; Testing — Admin Console{% endblock %}
+
+{% block content %}
+  <div class="mb-4">
+    <h1 class="h3 fw-bold mb-1">Email Configuration &amp; Testing</h1>
+    <p class="text-muted small mb-0">Inspect Gmail SMTP status and trigger a live test email. Credentials and App Passwords are never displayed.</p>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-lg-7">
+      <div class="co-card p-4 h-100">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h2 class="h6 fw-bold mb-0">Gmail SMTP Settings (Read-Only)</h2>
+          {% if smtp_configured %}
+            <span class="badge bg-success-subtle text-success">{{ config_status }}</span>
+          {% else %}
+            <span class="badge bg-warning-subtle text-warning-emphasis">{{ config_status }}</span>
+          {% endif %}
+        </div>
+
+        <table class="table table-sm mb-3">
+          <tbody>
+            <tr><th class="small text-muted" style="width:40%;">SMTP Host</th><td class="small fw-semibold">{{ smtp_host }}</td></tr>
+            <tr><th class="small text-muted">SMTP Port</th><td class="small fw-semibold">{{ smtp_port }}</td></tr>
+            <tr><th class="small text-muted">TLS Status</th><td class="small">{% if smtp_tls %}<span class="badge bg-success-subtle text-success">Enabled</span>{% else %}<span class="badge bg-secondary-subtle text-secondary">Disabled</span>{% endif %}</td></tr>
+            <tr><th class="small text-muted">Configured Sender Email</th><td class="small fw-semibold">{{ smtp_sender }}</td></tr>
+            <tr><th class="small text-muted">Active Backend</th><td class="small"><code>{{ smtp_backend }}</code></td></tr>
+            <tr><th class="small text-muted">App Password</th><td class="small text-muted">•••••••••••• (Stored securely in .env — never exposed)</td></tr>
+          </tbody>
+        </table>
+
+        <form method="post">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-primary btn-sm">
+            <i class="bi bi-send-check me-1"></i> Send Test Email
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <div class="col-lg-5">
+      <div class="co-card p-4 mb-3">
+        <h2 class="h6 fw-bold mb-2">Last Test Result</h2>
+        {% if last_result %}
+          <div class="alert alert-{% if last_result.ok %}success{% else %}danger{% endif %} small py-2 mb-2">
+            <strong>{% if last_result.ok %}SUCCESS{% else %}FAILED{% endif %}:</strong> {{ last_result.message }}
+          </div>
+          <div class="small text-muted">Checked at: {{ last_result.timestamp }}</div>
+        {% else %}
+          <p class="small text-muted mb-0">No test email has been triggered from this dashboard yet.</p>
+        {% endif %}
+      </div>
+
+      <div class="co-card p-4">
+        <h2 class="h6 fw-bold mb-2">Google OAuth 2.0 Status</h2>
+        {% if google_configured %}
+          <span class="badge bg-success-subtle text-success mb-2">Configured</span>
+          <p class="small text-muted mb-0">GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are loaded from environment variables.</p>
+        {% else %}
+          <span class="badge bg-warning-subtle text-warning-emphasis mb-2">Credentials Missing</span>
+          <p class="small text-muted mb-0">Add <code>GOOGLE_CLIENT_ID</code>, <code>GOOGLE_CLIENT_SECRET</code>, and <code>GOOGLE_REDIRECT_URI</code> to <code>.env</code> to enable live Google Sign-In.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+{% endblock %}

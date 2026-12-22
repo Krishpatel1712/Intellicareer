@@ -1,12 +1,14 @@
 """URL routing for IntelliCareer Company / Recruiter Dashboard (companyapp)."""
 
 from django.urls import include, path
+from django.views.generic import RedirectView
 
 from . import ai_views, views
 
 app_name = "companyapp"
 
 urlpatterns = [
+    path("", RedirectView.as_view(pattern_name="companyapp:dashboard", permanent=False), name="root"),
     path("dashboard/", views.dashboard_view, name="dashboard"),
     path("profile/", views.company_profile_view, name="company_profile"),
     path("profile/edit/", views.edit_company_profile_view, name="edit_company_profile"),

@@ -1,3 +1,394 @@
-from django.test import TestCase
+"""Tests for Gmail SMTP email notification service and view wiring."""
 
-# Create your tests here.
+from datetime import date, time, timedelta
+import smtplib
+from unittest.mock import patch
+
+from django.contrib.auth.models import User
+from django.core import mail
+from django.core.cache import cache
+from django.core.management import call_command
+from django.core.management.base import CommandError
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+from accountapp.email_service import (
+    _otp_cache_keys,
+    send_application_confirmation_email,
+    send_application_status_email,
+    send_company_verification_email,
+    send_interview_reminder_email,
+    send_interview_scheduled_email,
+    send_job_posted_email,
+    send_new_application_company_email,
+    send_otp_verification_email,
+    send_templated_email,
+    send_welcome_email,
+    verify_otp_code,
+)
+from accountapp.models import Application, JobCategory, Opportunity, UserProfile
+from companyapp.models import CompanyProfile, Interview
+from studentapp.models import StudentSettings
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend", EMAIL_ASYNC=False)
+class GmailEmailServiceTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.student = User.objects.create_user(
+            username="email_stu",
+            email="student@gmail.com",
+            password="Password!123",
+            first_name="Aarav",
+            last_name="Patel",
+        )
+        UserProfile.objects.create(user=self.student, role=UserProfile.ROLE_STUDENT, profile_completed=True)
+
+        self.recruiter = User.objects.create_user(
+            username="email_rec",
+            email="hr@testcorp.com",
+            password="Password!123",
+            first_name="Riya",
+        )
+        UserProfile.objects.create(
+            user=self.recruiter, role=UserProfile.ROLE_RECRUITER, company_name="TestCorp", profile_completed=True
+        )
+        self.company = CompanyProfile.objects.create(
+            user=self.recruiter,
+            company_name="TestCorp",
+            company_email="careers@testcorp.com",
+            profile_completed=True,
+            is_active=True,
+        )
+        self.cat = JobCategory.objects.create(slug="dev", title="Development", description="Dev")
+        self.opp = Opportunity.objects.create(
+            opportunity_type=Opportunity.TYPE_JOB,
+            title="Python Developer",
+            company="TestCorp",
+            category=self.cat,
+            posted_by=self.recruiter,
+            location="Ahmedabad",
+            skills="Python, Django",
+            description="Backend role",
+            is_active=True,
+        )
+        self.app = Application.objects.create(
+            opportunity=self.opp,
+            applicant=self.student,
+            full_name="Aarav Patel",
+            email="student@gmail.com",
+            status="Applied",
+        )
+        self.interview = Interview.objects.create(
+            company=self.recruiter,
+            student=self.student,
+            opportunity=self.opp,
+            application=self.app,
+            interview_date=date.today() + timedelta(days=1),
+            interview_time=time(10, 30),
+            mode=Interview.MODE_ONLINE,
+            meeting_link="https://meet.google.com/abc-defg-hij",
+        )
+        # Clear the 4 automatic admin signal alert emails triggered by setUp fixture creation
+        mail.outbox.clear()
+
+    def test_all_8_email_templates_send_and_render(self):
+        self.assertTrue(send_welcome_email(self.student, "student"))
+        self.assertTrue(send_job_posted_email(self.opp))
+        self.assertTrue(send_application_confirmation_email(self.app))
+        self.assertTrue(send_new_application_company_email(self.app))
+
+        self.app.status = "Shortlisted"
+        self.app.save()
+        self.assertTrue(send_application_status_email(self.app))
+
+        self.app.status = "Rejected"
+        self.app.save()
+        self.assertTrue(send_application_status_email(self.app))
+
+        self.assertTrue(send_interview_scheduled_email(self.interview))
+        call_command("send_interview_reminders")
+
+        self.assertEqual(len(mail.outbox), 8)
+        for msg in mail.outbox:
+            self.assertIn("IntelliCareer", msg.alternatives[0][0])
+
+    def test_dedup_prevents_duplicate_emails(self):
+        self.assertTrue(send_welcome_email(self.student, "student"))
+        self.assertFalse(send_welcome_email(self.student, "student"))
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_invalid_email_and_smtp_error_handled_safely(self):
+        self.assertFalse(
+            send_templated_email(
+                subject="Test",
+                template_name="welcome.html",
+                recipient="not-an-email",
+                context={"user_name": "X", "role_label": "Student", "is_company": False, "dashboard_url": "/"},
+            )
+        )
+        with patch("accountapp.email_service.EmailMultiAlternatives.send", side_effect=smtplib.SMTPException("fail")):
+            self.assertFalse(send_welcome_email(self.recruiter, "recruiter"))
+
+    def test_student_opt_out_and_forgot_password_route(self):
+        StudentSettings.objects.create(user=self.student, email_notifications=False)
+        self.student.refresh_from_db()
+        self.assertFalse(send_application_confirmation_email(self.app))
+        self.assertEqual(self.client.get(reverse("accountapp:forgot_password")).status_code, 200)
+        # POST forgot password sends HTML + text email with secure reset link
+        resp = self.client.post(reverse("accountapp:forgot_password"), {"email": self.student.email})
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("/reset/", mail.outbox[0].body)
+        self.assertIn("Reset Your Password", mail.outbox[0].alternatives[0][0])
+
+    def test_otp_hashed_storage_single_use_cooldown_and_company_approval_email(self):
+        import re
+
+        ok, _ = send_otp_verification_email(self.student, enforce_cooldown=True)
+        self.assertTrue(ok)
+        self.assertEqual(len(mail.outbox), 1)
+        match = re.search(r"\b(\d{6})\b", mail.outbox[0].body)
+        self.assertIsNotNone(match)
+        otp = match.group(1)
+
+        # Stored value must be a hash, NEVER the plaintext OTP
+        otp_key, _, _ = _otp_cache_keys(self.student.id, "email_verification")
+        self.assertNotEqual(cache.get(otp_key), otp)
+
+        # Resend within 60s cooldown must be blocked
+        ok_again, msg_again = send_otp_verification_email(self.student, enforce_cooldown=True)
+        self.assertFalse(ok_again)
+        self.assertIn("60 seconds", msg_again)
+
+        # Wrong OTP rejected, valid OTP succeeds once, replay rejected
+        bad_ok, _ = verify_otp_code(self.student, "000000" if otp != "000000" else "999999")
+        self.assertFalse(bad_ok)
+        good_ok, _ = verify_otp_code(self.student, otp)
+        self.assertTrue(good_ok)
+        replay_ok, _ = verify_otp_code(self.student, otp)
+        self.assertFalse(replay_ok)
+
+        # Company approval & rejection emails
+        self.assertTrue(send_company_verification_email(self.company, "Approved", "Looks verified."))
+        self.assertFalse(send_company_verification_email(self.company, "Approved", "Dup"))  # dedup
+        self.assertTrue(send_company_verification_email(self.company, "Rejected", "Missing website."))
+
+    @override_settings(EMAIL_HOST_USER="changelakrish@gmail.com", EMAIL_HOST_PASSWORD="YOUR_NEW_GMAIL_APP_PASSWORD")
+    def test_gmail_smtp_command_reports_placeholder_password_clearly(self):
+        with self.assertRaises(CommandError) as ctx:
+            call_command("test_gmail_smtp", to="changelakrish@gmail.com")
+        self.assertIn("YOUR_NEW_GMAIL_APP_PASSWORD", str(ctx.exception))
+        self.assertIn("App Password", str(ctx.exception))
+
+    @override_settings(EMAIL_HOST_USER="changelakrish@gmail.com", EMAIL_HOST_PASSWORD="fake-test-app-password")
+    def test_gmail_smtp_command_handles_auth_failure_without_exposing_password(self):
+        with patch("django.core.mail.backends.smtp.EmailBackend.open", side_effect=smtplib.SMTPAuthenticationError(535, b"Bad credentials")):
+            with self.assertRaises(CommandError) as ctx:
+                call_command("test_gmail_smtp", to="changelakrish@gmail.com")
+        self.assertIn("SMTPAuthenticationError", str(ctx.exception))
+        self.assertNotIn("fake-test-app-password", str(ctx.exception))
+
+    def test_google_oauth_unconfigured_and_state_validation(self):
+        with override_settings(GOOGLE_CLIENT_ID="", GOOGLE_CLIENT_SECRET=""):
+            r = self.client.get(reverse("accountapp:google_oauth"))
+            self.assertRedirects(r, reverse("accountapp:login"))
+
+        with override_settings(GOOGLE_CLIENT_ID="cid", GOOGLE_CLIENT_SECRET="csec", GOOGLE_REDIRECT_URI="http://127.0.0.1:8000/auth/google/callback/"):
+            start = self.client.get(reverse("accountapp:google_oauth"))
+            self.assertEqual(start.status_code, 302)
+            self.assertIn("accounts.google.com/o/oauth2/v2/auth", start["Location"])
+            # Tampered state rejected
+            bad_cb = self.client.get(reverse("accountapp:google_oauth_callback"), {"state": "tampered", "code": "abc"})
+            self.assertRedirects(bad_cb, reverse("accountapp:login"))
+
+    def test_admin_email_dashboard_rbac_and_inapp_notifications(self):
+        from adminapp.models import AdminNotification
+
+        # Signals created AdminNotifications for student, recruiter, company, application
+        self.assertTrue(AdminNotification.objects.filter(title__icontains="New student registered").exists())
+        self.assertTrue(AdminNotification.objects.filter(title__icontains="New company awaiting approval").exists())
+        self.assertTrue(AdminNotification.objects.filter(title__icontains="New application:").exists())
+
+        # Student & Recruiter cannot access /adminapp/email-settings/
+        self.client.force_login(self.student)
+        self.assertEqual(self.client.get(reverse("adminapp:email_settings")).status_code, 302)
+
+        # Admin can access /adminapp/email-settings/ and never sees App Password
+        admin = User.objects.create_superuser("smtp_adm", "smtp_adm@intellicareer.in", "AdminPass!123")
+        UserProfile.objects.create(user=admin, role=UserProfile.ROLE_ADMIN, profile_completed=True)
+        self.client.force_login(admin)
+        with override_settings(EMAIL_HOST_PASSWORD="SUPER_SECRET_APP_PW_CHECK"):
+            page = self.client.get(reverse("adminapp:email_settings"))
+            self.assertEqual(page.status_code, 200)
+            self.assertNotContains(page, "SUPER_SECRET_APP_PW_CHECK")
+            self.assertContains(page, "Send Test Email")
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend", EMAIL_ASYNC=False)
+class PublicAccessAndApplyRestrictionTests(TestCase):
+    """Covers all 13 mandatory public access, Contact Us, role-based Apply Now, and navbar scenarios."""
+
+    def setUp(self):
+        cache.clear()
+        from adminapp.models import CompanyVerificationRecord
+
+        self.admin = User.objects.create_superuser("pub_admin", "pub_admin@intellicareer.in", "AdminPass!123")
+        UserProfile.objects.create(user=self.admin, role=UserProfile.ROLE_ADMIN, profile_completed=True)
+
+        self.student = User.objects.create_user("pub_student", "pub_student@gmail.com", "StudentPass!123", first_name="Priya")
+        UserProfile.objects.create(user=self.student, role=UserProfile.ROLE_STUDENT, profile_completed=True)
+
+        self.recruiter = User.objects.create_user("pub_company", "pub_co@example.com", "CompanyPass!123")
+        UserProfile.objects.create(user=self.recruiter, role=UserProfile.ROLE_RECRUITER, company_name="Acme IT", profile_completed=True)
+        self.company = CompanyProfile.objects.create(
+            user=self.recruiter,
+            company_name="Acme IT",
+            company_email="pub_co@example.com",
+            city="Ahmedabad",
+            state="Gujarat",
+            industry="Software Development",
+            profile_completed=True,
+            is_active=True,
+        )
+        CompanyVerificationRecord.objects.create(company_profile=self.company, status="Approved")
+
+        self.cat = JobCategory.objects.create(slug="software", title="Software", description="SW")
+        self.job = Opportunity.objects.create(
+            opportunity_type=Opportunity.TYPE_JOB,
+            title="Django Backend Dev",
+            company="Acme IT",
+            category=self.cat,
+            posted_by=self.recruiter,
+            location="Ahmedabad",
+            skills="Python, Django",
+            description="Build APIs",
+            is_active=True,
+        )
+        self.internship = Opportunity.objects.create(
+            opportunity_type=Opportunity.TYPE_INTERNSHIP,
+            title="React Intern",
+            company="Acme IT",
+            category=self.cat,
+            posted_by=self.recruiter,
+            location="Ahmedabad",
+            skills="React, JS",
+            description="Build UIs",
+            duration="3 Months",
+            stipend="₹8,000/mo",
+            is_active=True,
+        )
+        mail.outbox.clear()
+
+    def test_01_to_05_public_pages_and_contact_us_without_login(self):
+        from accountapp.models import ContactMessage
+        from adminapp.models import AdminNotification
+
+        # 1-4: Public pages load with 200 without login
+        for url in (
+            reverse("accountapp:home"),
+            reverse("accountapp:about"),
+            reverse("accountapp:contact"),
+            reverse("accountapp:jobs"),
+            reverse("accountapp:internships"),
+            reverse("accountapp:job_detail", args=[self.job.slug]),
+            reverse("accountapp:internship_detail", args=[self.internship.slug]),
+            reverse("accountapp:company_detail", args=[self.company.id]),
+        ):
+            r = self.client.get(url)
+            self.assertEqual(r.status_code, 200, f"Failed public URL: {url}")
+
+        # Public navbar contains visitor links
+        home_html = self.client.get(reverse("accountapp:home"))
+        for label in ("Home", "About Us", "Companies", "Jobs", "Internships", "Contact Us", "Login", "Sign Up"):
+            self.assertContains(home_html, label)
+
+        # 5: Contact Us works without login + saves phone + emails visitor + notifies Admin
+        r_c = self.client.post(
+            reverse("accountapp:contact"),
+            {
+                "name": "Visitor One",
+                "email": "visitor@example.com",
+                "phone": "9876543210",
+                "subject": "General Inquiry",
+                "message": "Hello, I want to know more about IntelliCareer.",
+            },
+        )
+        self.assertEqual(r_c.status_code, 200)
+        cm = ContactMessage.objects.get(email="visitor@example.com")
+        self.assertEqual(cm.phone, "9876543210")
+        self.assertTrue(AdminNotification.objects.filter(title__icontains="New contact message").exists())
+        self.assertTrue(any("visitor@example.com" in m.to for m in mail.outbox))
+
+        # Honeypot spam blocked (no DB record created)
+        self.client.post(
+            reverse("accountapp:contact"),
+            {
+                "name": "Spam Bot",
+                "email": "spam@example.com",
+                "subject": "Spam",
+                "message": "Buy cheap stuff right now!",
+                "website_hp": "http://spam.example",
+            },
+        )
+        self.assertFalse(ContactMessage.objects.filter(email="spam@example.com").exists())
+
+        # Admin can view Contact Messages inbox
+        self.client.force_login(self.admin)
+        inbox = self.client.get(reverse("adminapp:contact_messages"))
+        self.assertEqual(inbox.status_code, 200)
+        self.assertContains(inbox, "Visitor One")
+
+    def test_06_to_13_apply_restrictions_and_duplicate_blocking(self):
+        job_url = reverse("accountapp:job_detail", args=[self.job.slug])
+        int_url = reverse("accountapp:internship_detail", args=[self.internship.slug])
+
+        # 6 & 7: Anonymous clicking Apply Now redirects to Student Login with exact message
+        r_job_apply = self.client.get(reverse("accountapp:apply_redirect", args=["job", self.job.slug]), follow=True)
+        self.assertRedirects(r_job_apply, f"{reverse('accountapp:login')}?next={job_url}")
+        self.assertContains(r_job_apply, "Please login as a student to apply for this job.")
+
+        r_int_apply = self.client.get(reverse("accountapp:apply_redirect", args=["internship", self.internship.slug]), follow=True)
+        self.assertRedirects(r_int_apply, f"{reverse('accountapp:login')}?next={int_url}")
+        self.assertContains(r_int_apply, "Please login as a student to apply for this internship.")
+
+        # 12: Direct POST without login creates zero applications
+        self.client.post(job_url, {"full_name": "Anon", "email": "anon@x.com"})
+        self.client.post(reverse("studentapp:apply_opportunity", args=[self.job.slug]))
+        self.assertEqual(Application.objects.count(), 0)
+
+        # 8 & 9: Login as Student redirects back to selected job & applies successfully
+        login_r = self.client.post(
+            f"{reverse('accountapp:login')}?next={job_url}",
+            {"email": self.student.email, "password": "StudentPass!123"},
+        )
+        self.assertRedirects(login_r, job_url)
+        self.client.post(job_url, {"full_name": "Priya", "email": self.student.email, "note": "Hire me"})
+        self.assertEqual(Application.objects.filter(applicant=self.student, opportunity=self.job).count(), 1)
+
+        # 13: Duplicate application blocked
+        dup_r = self.client.post(job_url, {"full_name": "Priya", "email": self.student.email}, follow=True)
+        self.assertEqual(Application.objects.filter(applicant=self.student, opportunity=self.job).count(), 1)
+        self.assertContains(dup_r, "already applied")
+
+        # 10: Company cannot apply
+        self.client.force_login(self.recruiter)
+        co_r = self.client.post(int_url, {"full_name": "Acme", "email": self.recruiter.email}, follow=True)
+        self.assertEqual(Application.objects.filter(opportunity=self.internship).count(), 0)
+        self.assertContains(co_r, "Only Student accounts can apply")
+
+        # 11: Admin cannot apply
+        self.client.force_login(self.admin)
+        ad_r = self.client.post(int_url, {"full_name": "Admin", "email": self.admin.email}, follow=True)
+        self.assertEqual(Application.objects.filter(opportunity=self.internship).count(), 0)
+        self.assertContains(ad_r, "Only Student accounts can apply")
+
+        # Role-based navbar checks
+        self.assertContains(self.client.get(reverse("accountapp:home")), "Contact Messages")
+        self.client.force_login(self.recruiter)
+        self.assertContains(self.client.get(reverse("accountapp:home")), "Company Dashboard")
+        self.client.force_login(self.student)
+        self.assertContains(self.client.get(reverse("accountapp:home")), "My Applications")
+
+
+

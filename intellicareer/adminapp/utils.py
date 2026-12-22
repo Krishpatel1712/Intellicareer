@@ -155,13 +155,20 @@ def compute_admin_metrics(date_from: str = "", date_to: str = "", preset: str = 
         .values("status").annotate(cnt=Count("id"))
     )
 
+    approved_comp_count = CompanyVerificationRecord.objects.filter(
+        company_profile__in=comp_qs, status=CompanyVerificationRecord.STATUS_APPROVED
+    ).count()
+    non_pending_comp_count = CompanyVerificationRecord.objects.filter(
+        company_profile__in=comp_qs
+    ).exclude(status=CompanyVerificationRecord.STATUS_PENDING).count()
+    pending_comp_count = max(0, comp_qs.count() - non_pending_comp_count)
+
     return {
         "total_students": students_qs.count(),
         "total_recruiters": recruiters_qs.count(),
         "total_companies": comp_qs.count(),
-        "approved_companies": CompanyVerificationRecord.objects.filter(
-            company_profile__in=comp_qs, status=CompanyVerificationRecord.STATUS_APPROVED
-        ).count(),
+        "approved_companies": approved_comp_count,
+        "pending_companies": pending_comp_count,
         "active_users": users_qs.filter(is_active=True).count(),
         "inactive_users": users_qs.filter(is_active=False).count(),
         "today_registrations": today_regs,

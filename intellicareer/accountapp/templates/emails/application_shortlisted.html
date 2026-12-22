@@ -1,0 +1,8 @@
+{% extends 'emails/base_email.html' %}
+{% block content %}
+  <h2 style="margin:0 0 12px;font-size:19px;color:#059669;">Congratulations! You&apos;ve Been Shortlisted</h2>
+  <p>Hi <strong>{{ user_name }}</strong>,</p>
+  <p>Great news! Your application for <strong>{{ job_title }}</strong> at <strong>{{ company_name }}</strong> has been <strong>shortlisted</strong>.</p>
+  <p>Check your Student Dashboard regularly for upcoming interview schedules or messages from the recruiter.</p>
+{% endblock %}
+{% block cta_label %}View Application Status{% endblock %}

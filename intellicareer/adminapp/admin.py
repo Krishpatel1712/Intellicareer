@@ -6,8 +6,16 @@ from .models import (
     CertificateReviewRecord,
     CompanyVerificationRecord,
     ContentReport,
+    DirectoryCompany,
     JobModerationRecord,
 )
+
+
+@admin.register(DirectoryCompany)
+class DirectoryCompanyAdmin(admin.ModelAdmin):
+    list_display = ("company_name", "industry", "city", "has_jobs", "has_internships", "is_approved", "is_active")
+    list_filter = ("industry", "city", "has_jobs", "has_internships", "is_approved", "is_active")
+    search_fields = ("company_name", "location", "website_url", "description")
 
 
 @admin.register(AdminNotification)

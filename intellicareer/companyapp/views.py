@@ -17,6 +17,7 @@ from django.db.models.functions import TruncMonth
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.views.decorators.cache import add_never_cache_headers
 from django.views.decorators.http import require_POST
 
 from accountapp.models import Application, Opportunity, Resume, UserProfile
@@ -47,21 +48,43 @@ def _ensure_company_records(user: User):
     return profile, company, prefs
 
 
+def _no_cache_response(response):
+    add_never_cache_headers(response)
+    response["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response["Pragma"] = "no-cache"
+    response["Expires"] = "0"
+    return response
+
+
 def company_required(view_func):
-    """Restrict access strictly to authenticated Company / Recruiter accounts."""
+    """Restrict access strictly to authenticated Company / Recruiter accounts.
+
+    Checks role BEFORE creating any CompanyProfile / CompanySettings rows so
+    Admin or Student users opening a /company/ URL never create phantom records.
+    """
 
     @wraps(view_func)
     def wrapper(request, *args, **kwargs):
         if not request.user.is_authenticated:
-            return redirect(f"{reverse('accountapp:login')}?next={request.path}")
-        profile, _, _ = _ensure_company_records(request.user)
-        if request.user.is_superuser or request.user.is_staff or profile.role == UserProfile.ROLE_ADMIN:
-            messages.info(request, "Admin accounts are routed to the Admin Dashboard.")
-            return redirect("accountapp:admin_dashboard")
+            messages.info(request, "Your session has ended or you are not signed in. Please log in to continue.")
+            return _no_cache_response(redirect(f"{reverse('accountapp:login')}?next={request.path}"))
+
+        profile = UserProfile.objects.filter(user=request.user).first()
+        if not profile:
+            profile = UserProfile.objects.create(
+                user=request.user,
+                role=UserProfile.ROLE_ADMIN if (request.user.is_superuser or request.user.is_staff) else UserProfile.ROLE_STUDENT,
+            )
+        is_admin = request.user.is_superuser or request.user.is_staff or profile.role == UserProfile.ROLE_ADMIN
+        if is_admin:
+            messages.info(request, "You are currently signed in as Admin. Showing the Admin Dashboard.")
+            return _no_cache_response(redirect("adminapp:dashboard"))
         if profile.role != UserProfile.ROLE_RECRUITER:
             messages.error(request, "Only Company / Recruiter accounts can access the Company Dashboard.")
-            return redirect("studentapp:dashboard")
-        return view_func(request, *args, **kwargs)
+            return _no_cache_response(redirect("studentapp:dashboard"))
+
+        _ensure_company_records(request.user)
+        return _no_cache_response(view_func(request, *args, **kwargs))
 
     return wrapper
 
@@ -234,6 +257,8 @@ def post_job_view(request):
             opp.is_sample = False
             opp.is_active = (opp.listing_status == Opportunity.STATUS_ACTIVE)
             opp.save()
+            from accountapp.email_service import send_job_posted_email
+            send_job_posted_email(opp)
             messages.success(request, f"Job '{opp.title}' saved as {opp.listing_status}.")
             return redirect("companyapp:manage_jobs")
         messages.error(request, "Please fix the errors below.")
@@ -280,6 +305,8 @@ def post_internship_view(request):
             opp.is_sample = False
             opp.is_active = (opp.listing_status == Opportunity.STATUS_ACTIVE)
             opp.save()
+            from accountapp.email_service import send_job_posted_email
+            send_job_posted_email(opp)
             messages.success(request, f"Internship '{opp.title}' saved as {opp.listing_status}.")
             return redirect("companyapp:manage_internships")
         messages.error(request, "Please fix the errors below.")
@@ -456,6 +483,8 @@ def update_application_status_view(request, pk: int):
     if new_status in dict(Application.STATUS_CHOICES):
         app_obj.status = new_status
         app_obj.save(update_fields=["status", "updated_at"])
+        from accountapp.email_service import send_application_status_email
+        send_application_status_email(app_obj)
         if app_obj.applicant:
             StudentNotification.objects.create(
                 user=app_obj.applicant,
@@ -621,6 +650,8 @@ def schedule_interview_view(request):
             matching_app = Application.objects.filter(opportunity=iv.opportunity, applicant=iv.student).first()
             iv.application = matching_app
             iv.save()
+            from accountapp.email_service import send_interview_scheduled_email
+            send_interview_scheduled_email(iv)
             if matching_app:
                 matching_app.status = Application.STATUS_INTERVIEW
                 matching_app.save(update_fields=["status", "updated_at"])

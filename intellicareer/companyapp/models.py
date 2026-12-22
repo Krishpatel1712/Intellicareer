@@ -36,6 +36,8 @@ class CompanyProfile(models.Model):
     industry = models.CharField(max_length=120, blank=True)
     description = models.TextField(blank=True)
     location = models.CharField(max_length=140, blank=True)
+    city = models.CharField(max_length=100, blank=True, db_index=True)
+    state = models.CharField(max_length=100, blank=True)
     company_size = models.CharField(max_length=24, choices=SIZE_CHOICES, blank=True)
     established_year = models.PositiveSmallIntegerField(
         blank=True,
@@ -47,6 +49,7 @@ class CompanyProfile(models.Model):
     twitter_url = models.URLField(blank=True)
     github_url = models.URLField(blank=True)
     profile_completed = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -62,6 +65,19 @@ class CompanyProfile(models.Model):
         name = (self.company_name or self.user.username).strip()
         parts = name.split()
         return ("".join(p[0] for p in parts[:2]).upper() if len(parts) >= 2 else name[:2].upper()) or "CO"
+
+    @property
+    def display_location(self) -> str:
+        parts = [p.strip() for p in (self.city, self.state) if p and p.strip()]
+        if parts:
+            return ", ".join(parts)
+        return self.location or "India"
+
+    @property
+    def logo_bg(self) -> str:
+        palette = ["#2563EB", "#7C3AED", "#059669", "#D97706", "#0284C7", "#DB2777", "#4F46E5"]
+        name = self.company_name or self.user.username or "IC"
+        return palette[sum(ord(ch) for ch in name) % len(palette)]
 
 
 class Interview(models.Model):

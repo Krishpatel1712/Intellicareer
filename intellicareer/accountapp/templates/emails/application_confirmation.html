@@ -1,0 +1,13 @@
+{% extends 'emails/base_email.html' %}
+{% block content %}
+  <h2 style="margin:0 0 12px;font-size:19px;color:#0f172a;">Application Submitted Successfully</h2>
+  <p>Hi <strong>{{ user_name }}</strong>,</p>
+  <p>We have received your application for the following {{ opp_type|lower }}:</p>
+  <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;margin:14px 0;">
+    <div><strong>Role:</strong> {{ job_title }}</div>
+    <div><strong>Company:</strong> {{ company_name }}</div>
+    <div><strong>Location:</strong> {{ location }}</div>
+  </div>
+  <p>You can track your application status anytime from your Student Dashboard.</p>
+{% endblock %}
+{% block cta_label %}Track My Applications{% endblock %}

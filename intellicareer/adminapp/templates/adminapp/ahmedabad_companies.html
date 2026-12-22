@@ -1,0 +1,144 @@
+{% extends 'adminapp/base.html' %}
+
+{% block title %}Ahmedabad IT Companies Directory — Admin Console{% endblock %}
+
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+      <h1 class="h3 fw-bold mb-1">Ahmedabad IT Companies Directory</h1>
+      <p class="text-muted small mb-0">
+        Curated, verifiable Ahmedabad IT companies kept separate from registered CompanyApp accounts.
+        This starter directory does not claim completeness across every company in Ahmedabad.
+      </p>
+    </div>
+    <a href="{% url 'accountapp:ahmedabad_directory' %}" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-box-arrow-up-right me-1"></i> Public Directory</a>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-lg-8">
+      <div class="co-card p-3 h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h2 class="h6 fw-bold mb-0">{% if editing_obj %}Edit Directory Company: {{ editing_obj.company_name }}{% else %}Add New Directory Company{% endif %}</h2>
+          {% if editing_obj %}<a href="{% url 'adminapp:ahmedabad_companies' %}" class="small">Cancel Edit</a>{% endif %}
+        </div>
+        <form method="post" enctype="multipart/form-data">
+          {% csrf_token %}
+          {% if editing_obj %}<input type="hidden" name="edit_id" value="{{ editing_obj.id }}">{% endif %}
+          <div class="row g-2">
+            <div class="col-md-6"><label class="form-label small mb-1">Company Name *</label>{{ form.company_name }}</div>
+            <div class="col-md-6"><label class="form-label small mb-1">Industry Category *</label>{{ form.industry }}</div>
+            <div class="col-md-6"><label class="form-label small mb-1">Official Website</label>{{ form.website_url }}</div>
+            <div class="col-md-6"><label class="form-label small mb-1">Source / Verification URL</label>{{ form.source_url }}</div>
+            <div class="col-md-6"><label class="form-label small mb-1">Location / Area</label>{{ form.location }}</div>
+            <div class="col-md-3"><label class="form-label small mb-1">City</label>{{ form.city }}</div>
+            <div class="col-md-3"><label class="form-label small mb-1">State</label>{{ form.state }}</div>
+            <div class="col-md-8"><label class="form-label small mb-1">Description</label>{{ form.description }}</div>
+            <div class="col-md-4"><label class="form-label small mb-1">Logo (optional)</label>{{ form.logo }}</div>
+          </div>
+          <div class="d-flex flex-wrap gap-3 mt-2 align-items-center">
+            <div class="form-check">{{ form.has_jobs }} <label class="form-check-label small" for="{{ form.has_jobs.id_for_label }}">Job Availability</label></div>
+            <div class="form-check">{{ form.has_internships }} <label class="form-check-label small" for="{{ form.has_internships.id_for_label }}">Internship Availability</label></div>
+            <div class="form-check">{{ form.is_approved }} <label class="form-check-label small" for="{{ form.is_approved.id_for_label }}">Approved</label></div>
+            <div class="form-check">{{ form.is_active }} <label class="form-check-label small" for="{{ form.is_active.id_for_label }}">Active</label></div>
+            <button type="submit" class="btn btn-sm btn-primary ms-auto">{% if editing_obj %}Update Record{% else %}Add to Directory{% endif %}</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="co-card p-3 h-100">
+        <h2 class="h6 fw-bold mb-2">Admin-Reviewed CSV Import</h2>
+        <p class="small text-muted mb-2">
+          Upload a UTF-8 CSV with columns: <code>company_name,website_url,location,city,state,industry,description,has_jobs,has_internships,source_url</code>.
+          Duplicates are skipped and new imports start unapproved for review.
+        </p>
+        <form method="post" action="{% url 'adminapp:ahmedabad_companies_import' %}" enctype="multipart/form-data">
+          {% csrf_token %}
+          <input type="file" name="csv_file" accept=".csv" class="form-control form-control-sm mb-2" required>
+          <button type="submit" class="btn btn-sm btn-outline-primary w-100"><i class="bi bi-upload me-1"></i> Import CSV Records</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="co-card p-3 mb-3">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-3"><input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Search company or area"></div>
+      <div class="col-md-3">
+        <select name="industry" class="form-select form-select-sm">
+          <option value="">All IT Categories</option>
+          {% for ind in industries %}<option value="{{ ind }}" {% if selected_industry == ind %}selected{% endif %}>{{ ind }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <select name="approved" class="form-select form-select-sm">
+          <option value="">All Approvals</option>
+          <option value="1" {% if selected_approved == '1' %}selected{% endif %}>Approved</option>
+          <option value="0" {% if selected_approved == '0' %}selected{% endif %}>Pending</option>
+        </select>
+      </div>
+      <div class="col-md-2 d-flex gap-2">
+        <label class="small d-flex align-items-center gap-1"><input type="checkbox" name="has_jobs" value="1" {% if has_jobs == '1' %}checked{% endif %}> Jobs</label>
+        <label class="small d-flex align-items-center gap-1"><input type="checkbox" name="has_internships" value="1" {% if has_internships == '1' %}checked{% endif %}> Internships</label>
+      </div>
+      <div class="col-md-2 d-flex gap-1">
+        <button type="submit" class="btn btn-primary btn-sm flex-fill">Filter</button>
+        {% if q or selected_industry or selected_approved or has_jobs or has_internships %}<a href="{% url 'adminapp:ahmedabad_companies' %}" class="btn btn-outline-secondary btn-sm">Reset</a>{% endif %}
+      </div>
+    </form>
+  </div>
+
+  <div class="co-card p-3">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead><tr><th>Company</th><th>Industry</th><th>Location</th><th>Availability</th><th>Approval</th><th>Actions</th></tr></thead>
+        <tbody>
+          {% for c in companies %}
+            <tr>
+              <td>
+                <div class="d-flex align-items-center gap-2">
+                  {% if c.logo %}
+                    <img src="{{ c.logo.url }}" alt="{{ c.company_name }}" class="ad-table-logo">
+                  {% else %}
+                    <span class="ad-table-initials" style="background: {{ c.logo_bg }};">{{ c.initials }}</span>
+                  {% endif %}
+                  <div>
+                    <strong>{{ c.company_name }}</strong>
+                    {% if c.website_url %}<div class="small"><a href="{{ c.website_url }}" target="_blank" rel="noopener">{{ c.website_url }}</a></div>{% endif %}
+                  </div>
+                </div>
+              </td>
+              <td class="small">{{ c.industry }}</td>
+              <td class="small">{{ c.location|default:c.city }}</td>
+              <td class="small">
+                {% if c.has_jobs %}<span class="badge bg-primary-subtle text-primary">Jobs</span>{% endif %}
+                {% if c.has_internships %}<span class="badge bg-info-subtle text-info-emphasis">Internships</span>{% endif %}
+              </td>
+              <td>
+                {% if c.is_approved %}<span class="badge bg-success-subtle text-success">Approved</span>{% else %}<span class="badge bg-warning-subtle text-warning-emphasis">Pending</span>{% endif %}
+                {% if not c.is_active %}<span class="badge bg-secondary-subtle text-secondary">Inactive</span>{% endif %}
+              </td>
+              <td>
+                <div class="ad-compact-actions">
+                  <a href="{% url 'adminapp:ahmedabad_companies' %}?edit={{ c.id }}" class="btn btn-sm btn-outline-primary">Edit</a>
+                  <form method="post" action="{% url 'adminapp:ahmedabad_company_toggle' c.id %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="field" value="is_approved">
+                    <button type="submit" class="btn btn-sm {% if c.is_approved %}btn-outline-warning{% else %}btn-success{% endif %}">{% if c.is_approved %}Unapprove{% else %}Approve{% endif %}</button>
+                  </form>
+                  <form method="post" action="{% url 'adminapp:ahmedabad_company_delete' c.id %}" data-confirm="Delete {{ c.company_name }} from the Ahmedabad directory?">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="6" class="text-center text-muted py-4">No directory companies found.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}

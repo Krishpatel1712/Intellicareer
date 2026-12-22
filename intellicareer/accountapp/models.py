@@ -342,6 +342,7 @@ class ContactMessage(models.Model):
     )
     name = models.CharField(max_length=150)
     email = models.EmailField()
+    phone = models.CharField(max_length=24, blank=True)
     subject = models.CharField(max_length=120, default="General Inquiry")
     message = models.TextField()
     status = models.CharField(

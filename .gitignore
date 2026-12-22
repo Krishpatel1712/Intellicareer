@@ -1,0 +1,25 @@
+# Secrets & local environment
+.env
+*.env
+!.env.example
+
+# Python / Django
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+env/
+staticfiles/
+
+# Local SQLite backups
+*.sqlite3
+
+# Media uploads (keep directory structure only if needed)
+media/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

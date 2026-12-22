@@ -1,0 +1,24 @@
+{% extends 'accountapp/auth_base.html' %}
+
+{% block title %}Session Verification Needed — IntelliCareer{% endblock %}
+
+{% block content %}
+  <section class="auth-page-section">
+    <div class="container" style="max-width: 560px;">
+      <div class="auth-form-panel" style="border-radius: 20px; border: 1px solid var(--border); box-shadow: var(--shadow-md); text-align: center;">
+        <h1 style="font-size: 1.55rem; margin-bottom: 0.5rem;">Session Expired or Invalid Form Token</h1>
+        <p class="subtitle" style="margin-bottom: 1.25rem;">
+          This usually happens when you logged in, logged out, or switched accounts in another browser tab while this page was already open.
+        </p>
+        <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.5rem;">
+          For your security, IntelliCareer blocked this outdated request. Refresh the page or sign in again to continue.
+        </p>
+        <div style="display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap;">
+          <a href="{{ request.path|default:'/' }}" class="btn btn-outline btn-sm">Refresh Page</a>
+          <a href="{% url 'accountapp:login' %}" class="btn btn-primary btn-sm">Go to Login</a>
+          <a href="{% url 'adminapp:login' %}" class="btn btn-soft btn-sm">Admin Login</a>
+        </div>
+      </div>
+    </div>
+  </section>
+{% endblock %}

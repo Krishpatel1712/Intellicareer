@@ -6,6 +6,8 @@ from django.contrib.auth.models import User
 from accountapp.models import Opportunity, UserProfile
 from companyapp.models import CompanyProfile
 
+from .models import DirectoryCompany
+
 
 class AdminStudentEditForm(forms.ModelForm):
     phone = forms.CharField(max_length=24, required=False, widget=forms.TextInput(attrs={"class": "form-control form-control-sm"}))
@@ -51,23 +53,66 @@ class AdminCompanyEditForm(forms.ModelForm):
         model = CompanyProfile
         fields = [
             "company_name",
+            "logo",
             "company_email",
             "contact_number",
             "website_url",
             "industry",
             "location",
+            "city",
+            "state",
             "company_size",
             "description",
+            "is_active",
         ]
         widgets = {
             "company_name": forms.TextInput(attrs={"class": "form-control form-control-sm"}),
+            "logo": forms.ClearableFileInput(attrs={"class": "form-control form-control-sm"}),
             "company_email": forms.EmailInput(attrs={"class": "form-control form-control-sm"}),
             "contact_number": forms.TextInput(attrs={"class": "form-control form-control-sm"}),
             "website_url": forms.URLInput(attrs={"class": "form-control form-control-sm"}),
             "industry": forms.TextInput(attrs={"class": "form-control form-control-sm"}),
             "location": forms.TextInput(attrs={"class": "form-control form-control-sm"}),
+            "city": forms.TextInput(attrs={"class": "form-control form-control-sm"}),
+            "state": forms.TextInput(attrs={"class": "form-control form-control-sm"}),
             "company_size": forms.Select(attrs={"class": "form-select form-select-sm"}),
             "description": forms.Textarea(attrs={"class": "form-control form-control-sm", "rows": 3}),
+            "is_active": forms.CheckboxInput(attrs={"class": "form-check-input"}),
+        }
+
+
+class DirectoryCompanyForm(forms.ModelForm):
+    class Meta:
+        model = DirectoryCompany
+        fields = [
+            "company_name",
+            "logo",
+            "website_url",
+            "location",
+            "city",
+            "state",
+            "industry",
+            "description",
+            "source_url",
+            "has_jobs",
+            "has_internships",
+            "is_approved",
+            "is_active",
+        ]
+        widgets = {
+            "company_name": forms.TextInput(attrs={"class": "form-control form-control-sm", "placeholder": "Official company name"}),
+            "logo": forms.ClearableFileInput(attrs={"class": "form-control form-control-sm"}),
+            "website_url": forms.URLInput(attrs={"class": "form-control form-control-sm", "placeholder": "https://example.com"}),
+            "location": forms.TextInput(attrs={"class": "form-control form-control-sm", "placeholder": "e.g., SG Highway, Prahlad Nagar"}),
+            "city": forms.TextInput(attrs={"class": "form-control form-control-sm"}),
+            "state": forms.TextInput(attrs={"class": "form-control form-control-sm"}),
+            "industry": forms.Select(attrs={"class": "form-select form-select-sm"}),
+            "description": forms.Textarea(attrs={"class": "form-control form-control-sm", "rows": 3}),
+            "source_url": forms.URLInput(attrs={"class": "form-control form-control-sm", "placeholder": "Verifiable source URL"}),
+            "has_jobs": forms.CheckboxInput(attrs={"class": "form-check-input"}),
+            "has_internships": forms.CheckboxInput(attrs={"class": "form-check-input"}),
+            "is_approved": forms.CheckboxInput(attrs={"class": "form-check-input"}),
+            "is_active": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
 
 

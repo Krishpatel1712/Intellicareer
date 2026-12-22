@@ -1,0 +1,112 @@
+{% extends 'adminapp/base.html' %}
+
+{% block title %}Internship Companies — Admin Console{% endblock %}
+
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+      <h1 class="h3 fw-bold mb-1">Internship Companies</h1>
+      <p class="text-muted small mb-0">
+        Active &amp; approved internship listings plus verified Ahmedabad directory companies offering internship tracks.
+        No fabricated vacancies or misleading stipends are shown.
+      </p>
+    </div>
+    <a href="{% url 'adminapp:opportunity_add' 'internship' %}" class="btn btn-sm btn-primary"><i class="bi bi-plus-circle me-1"></i> Add Internship</a>
+  </div>
+
+  <!-- Category Track Filters -->
+  <div class="co-card p-3 mb-3">
+    <form method="get" class="row g-2 align-items-end mb-2">
+      <div class="col-md-8"><input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Search company, role, skill, or location..."></div>
+      <div class="col-md-4 d-flex gap-1">
+        <button type="submit" class="btn btn-primary btn-sm flex-fill">Search</button>
+        {% if q or selected_track %}<a href="{% url 'adminapp:internship_companies' %}" class="btn btn-outline-secondary btn-sm">Reset</a>{% endif %}
+      </div>
+    </form>
+    <div class="d-flex flex-wrap gap-1">
+      <a href="{% url 'adminapp:internship_companies' %}" class="ad-cat-pill {% if not selected_track %}active{% endif %}">All Tracks</a>
+      {% for t in tracks %}
+        <a href="{% url 'adminapp:internship_companies' %}?track={{ t|urlencode }}" class="ad-cat-pill {% if selected_track == t %}active{% endif %}">{{ t }}</a>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Active & Approved Internship Listings -->
+  <div class="co-card p-3 mb-4">
+    <h2 class="h6 fw-bold mb-3">Active &amp; Approved Internship Listings ({{ internships|length }})</h2>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Company / Role</th>
+            <th>Location</th>
+            <th>Duration / Stipend</th>
+            <th>Skills / Qualification</th>
+            <th>Deadline</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for i in internships %}
+            <tr>
+              <td>
+                <strong>{{ i.title }}</strong>
+                <div class="small text-muted">{{ i.company }}{% if i.is_sample %} &middot; <span class="badge bg-warning-subtle text-warning-emphasis">Sample</span>{% endif %}</div>
+              </td>
+              <td class="small">{{ i.location }}<div class="text-muted">{{ i.work_mode }}</div></td>
+              <td class="small">{{ i.duration|default:"—" }}<div class="text-muted">{{ i.stipend|default:"Not specified" }}</div></td>
+              <td class="small ad-trunc">{{ i.skills|default:"—" }}<div class="text-muted">{{ i.qualification|default:"—" }}</div></td>
+              <td class="small text-muted">{% if i.deadline %}{{ i.deadline|date:"d M Y" }}{% else %}Open{% endif %}</td>
+              <td>
+                <div class="ad-compact-actions">
+                  <a href="{% url 'accountapp:internship_detail' i.slug %}" target="_blank" class="btn btn-sm btn-outline-primary">View</a>
+                  <a href="{% url 'adminapp:opportunity_edit' i.id %}" class="btn btn-sm btn-outline-secondary">Edit</a>
+                  <form method="post" action="{% url 'adminapp:opportunity_delete' i.id %}" data-confirm="Delete internship {{ i.title }}?">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="6" class="text-center text-muted py-4">No active approved internships match this filter.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Ahmedabad Directory Companies Offering Internship Tracks -->
+  <div class="co-card p-3">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h2 class="h6 fw-bold mb-0">Ahmedabad Directory Companies Offering Internship Tracks ({{ directory_intern_companies|length }})</h2>
+      <a href="{% url 'adminapp:ahmedabad_companies' %}?has_internships=1" class="small">Manage Directory &rarr;</a>
+    </div>
+    <div class="row g-3">
+      {% for c in directory_intern_companies %}
+        <div class="col-md-6 col-xl-4">
+          <div class="border rounded-3 p-3 h-100 d-flex flex-column justify-content-between bg-light">
+            <div>
+              <div class="d-flex align-items-center gap-2 mb-2">
+                <span class="ad-table-initials" style="background: {{ c.logo_bg }};">{{ c.initials }}</span>
+                <div>
+                  <strong class="d-block">{{ c.company_name }}</strong>
+                  <span class="small text-muted">{{ c.industry }}</span>
+                </div>
+              </div>
+              <p class="small text-secondary mb-2">{{ c.description|truncatechars:140 }}</p>
+            </div>
+            <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+              <span class="small text-muted">{{ c.location|default:c.city }}</span>
+              {% if c.website_url %}
+                <a href="{{ c.website_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary">Official Site &rarr;</a>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      {% empty %}
+        <div class="col-12 text-center text-muted py-3">No directory companies currently marked as offering internships.</div>
+      {% endfor %}
+    </div>
+  </div>
+{% endblock %}
