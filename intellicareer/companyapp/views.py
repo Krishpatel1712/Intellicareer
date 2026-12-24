@@ -89,14 +89,29 @@ def company_required(view_func):
     return wrapper
 
 
+def _get_company_verification_status(company: CompanyProfile) -> str:
+    """Return current admin verification status for a company (fail-closed to Pending)."""
+    from adminapp.models import CompanyVerificationRecord
+
+    ver = CompanyVerificationRecord.objects.filter(company_profile=company).first()
+    if ver:
+        return ver.status
+    return CompanyVerificationRecord.STATUS_PENDING
+
+
 def _base_context(request, active_menu: str) -> dict:
+    from adminapp.models import CompanyVerificationRecord
+
     profile, company, prefs = _ensure_company_records(request.user)
     notifs_qs = CompanyNotification.objects.filter(company=request.user)
+    ver_status = _get_company_verification_status(company)
     return {
         "active_menu": active_menu,
         "user_profile": profile,
         "company": company,
         "company_settings": prefs,
+        "company_verification_status": ver_status,
+        "company_is_approved": (ver_status == CompanyVerificationRecord.STATUS_APPROVED),
         "unread_notifications_count": notifs_qs.filter(is_read=False).count(),
         "dropdown_notifications": notifs_qs[:4],
     }
@@ -246,6 +261,13 @@ def edit_company_profile_view(request):
 def post_job_view(request):
     ctx = _base_context(request, "post_job")
     company: CompanyProfile = ctx["company"]
+    if not ctx["company_is_approved"]:
+        messages.error(
+            request,
+            f"Your company account status is '{ctx['company_verification_status']}'. "
+            "You can publish jobs once an administrator approves your company.",
+        )
+        return redirect("companyapp:dashboard")
 
     if request.method == "POST":
         form = JobForm(request.POST)
@@ -294,6 +316,13 @@ def edit_job_view(request, slug: str):
 def post_internship_view(request):
     ctx = _base_context(request, "post_internship")
     company: CompanyProfile = ctx["company"]
+    if not ctx["company_is_approved"]:
+        messages.error(
+            request,
+            f"Your company account status is '{ctx['company_verification_status']}'. "
+            "You can publish internships once an administrator approves your company.",
+        )
+        return redirect("companyapp:dashboard")
 
     if request.method == "POST":
         form = InternshipForm(request.POST)

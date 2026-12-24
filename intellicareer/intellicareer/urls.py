@@ -17,12 +17,22 @@ Including another URLconf
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
+from django.http import FileResponse, Http404
 from django.urls import include, path
 from django.views.generic import RedirectView
 
 from .media_views import protected_media_view
 
+
+def favicon_view(request):
+    ico_path = settings.BASE_DIR / 'accountapp' / 'static' / 'accountapp' / 'images' / 'favicon.ico'
+    if not ico_path.is_file():
+        raise Http404
+    return FileResponse(open(ico_path, 'rb'), content_type='image/x-icon')
+
+
 urlpatterns = [
+    path('favicon.ico', favicon_view, name='favicon'),
     path('adminapp/', include('adminapp.urls')),
     path('student/', include('studentapp.urls')),
     path('studentapp/', RedirectView.as_view(url='/student/dashboard/', permanent=False)),

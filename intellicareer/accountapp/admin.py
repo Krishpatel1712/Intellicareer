@@ -4,11 +4,35 @@ from .models import (
     Application,
     ContactMessage,
     JobCategory,
+    LoginHistory,
     Opportunity,
+    RegistrationHistory,
     Resume,
     SavedOpportunity,
+    SocialAccount,
     UserProfile,
 )
+
+
+@admin.register(SocialAccount)
+class SocialAccountAdmin(admin.ModelAdmin):
+    list_display = ("user", "provider", "email", "email_verified", "last_login_at", "created_at")
+    list_filter = ("provider", "email_verified")
+    search_fields = ("email", "google_sub", "full_name", "user__username")
+
+
+@admin.register(LoginHistory)
+class LoginHistoryAdmin(admin.ModelAdmin):
+    list_display = ("user", "attempted_email", "login_method", "status", "browser_info", "device_info", "created_at")
+    list_filter = ("login_method", "status")
+    search_fields = ("attempted_email", "user__username", "user__email")
+
+
+@admin.register(RegistrationHistory)
+class RegistrationHistoryAdmin(admin.ModelAdmin):
+    list_display = ("user", "registration_method", "verification_status", "created_at")
+    list_filter = ("registration_method", "verification_status")
+    search_fields = ("user__username", "user__email")
 
 
 @admin.register(UserProfile)

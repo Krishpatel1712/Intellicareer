@@ -298,9 +298,13 @@ class PublicAccessAndApplyRestrictionTests(TestCase):
             r = self.client.get(url)
             self.assertEqual(r.status_code, 200, f"Failed public URL: {url}")
 
-        # Public navbar contains visitor links
+        # Public navbar has NO Home icon or Home text link, but keeps logo & all other visitor links
         home_html = self.client.get(reverse("accountapp:home"))
-        for label in ("Home", "About Us", "Companies", "Jobs", "Internships", "Contact Us", "Login", "Sign Up"):
+        self.assertNotContains(home_html, "bi-house-door-fill")
+        self.assertNotContains(home_html, "nav-home-icon-link")
+        self.assertNotContains(home_html, "mobile-home-icon-link")
+        self.assertContains(home_html, 'aria-label="IntelliCareer Home"')
+        for label in ("About Us", "Companies", "Jobs", "Internships", "Services", "Contact Us", "Login", "Sign Up"):
             self.assertContains(home_html, label)
 
         # 5: Contact Us works without login + saves phone + emails visitor + notifies Admin
@@ -389,6 +393,537 @@ class PublicAccessAndApplyRestrictionTests(TestCase):
         self.assertContains(self.client.get(reverse("accountapp:home")), "Company Dashboard")
         self.client.force_login(self.student)
         self.assertContains(self.client.get(reverse("accountapp:home")), "My Applications")
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend", EMAIL_ASYNC=False)
+class IndependentBrowserContextsAndNavbarTests(TestCase):
+    """Covers Test Cases 1-12 using 3 independent isolated Django Client contexts."""
+
+    def setUp(self):
+        from django.test import Client
+
+        cache.clear()
+        self.admin = User.objects.create_superuser("ctx_admin", "ctx_admin@intellicareer.in", "AdminPass!123")
+        UserProfile.objects.create(user=self.admin, role=UserProfile.ROLE_ADMIN, profile_completed=True)
+
+        self.student = User.objects.create_user("ctx_student", "ctx_student@gmail.com", "StudentPass!123", first_name="Asha")
+        UserProfile.objects.create(user=self.student, role=UserProfile.ROLE_STUDENT, profile_completed=True)
+
+        self.recruiter = User.objects.create_user("ctx_company", "ctx_company@example.com", "CompanyPass!123")
+        UserProfile.objects.create(user=self.recruiter, role=UserProfile.ROLE_RECRUITER, company_name="CtxCorp", profile_completed=True)
+        CompanyProfile.objects.create(
+            user=self.recruiter,
+            company_name="CtxCorp",
+            company_email="ctx_company@example.com",
+            profile_completed=True,
+            is_active=True,
+        )
+        self.student_ctx = Client()
+        self.company_ctx = Client()
+        self.admin_ctx = Client()
+        mail.outbox.clear()
+
+    def test_12_cases_navbar_public_site_and_independent_contexts(self):
+        # TC1 & TC2: Public homepage loads, logo links to /, and navbar has NO Home icon/text link
+        import re
+
+        anon_home = self.client.get(reverse("accountapp:home"))
+        self.assertEqual(anon_home.status_code, 200)
+        self.assertContains(anon_home, 'aria-label="IntelliCareer Home"')
+        body = anon_home.content.decode("utf-8")
+        self.assertNotIn("bi-house-door-fill", body)
+        self.assertNotIn("nav-home-icon-link", body)
+        self.assertNotIn("mobile-home-icon-link", body)
+        header_match = re.search(r"<header[^>]*>(.*?)</header>", body, re.S)
+        self.assertIsNotNone(header_match)
+        self.assertNotIn(">Home<", header_match.group(1))
+
+        # TC3 & TC4: Student logs in, sees View Public Website, stays authenticated on /
+        r_s = self.student_ctx.post(reverse("accountapp:login"), {"email": self.student.email, "password": "StudentPass!123"})
+        self.assertRedirects(r_s, reverse("studentapp:dashboard"))
+        s_dash = self.student_ctx.get(reverse("studentapp:dashboard"))
+        self.assertContains(s_dash, "View Public Website")
+        s_pub = self.student_ctx.get(reverse("accountapp:home"))
+        self.assertEqual(s_pub.status_code, 200)
+        self.assertEqual(int(self.student_ctx.session["_auth_user_id"]), self.student.id)
+
+        # TC5 & TC6: Company logs in, sees View Public Website, stays authenticated on /
+        r_c = self.company_ctx.post(reverse("accountapp:login"), {"email": self.recruiter.email, "password": "CompanyPass!123"})
+        self.assertRedirects(r_c, reverse("companyapp:dashboard"))
+        c_dash = self.company_ctx.get(reverse("companyapp:dashboard"))
+        self.assertContains(c_dash, "View Public Website")
+        c_pub = self.company_ctx.get(reverse("accountapp:home"))
+        self.assertEqual(c_pub.status_code, 200)
+        self.assertEqual(int(self.company_ctx.session["_auth_user_id"]), self.recruiter.id)
+
+        # TC7 & TC8: Admin logs in independently — Student & Company remain logged in!
+        r_a = self.admin_ctx.post(reverse("adminapp:login"), {"email": self.admin.email, "password": "AdminPass!123"})
+        self.assertRedirects(r_a, reverse("adminapp:dashboard"))
+        self.assertEqual(self.student_ctx.get(reverse("studentapp:dashboard")).status_code, 200)
+        self.assertEqual(self.company_ctx.get(reverse("companyapp:dashboard")).status_code, 200)
+        self.assertEqual(self.admin_ctx.get(reverse("adminapp:dashboard")).status_code, 200)
+
+        # TC9 & TC10: Cross-role access blocked cleanly
+        s_to_admin = self.student_ctx.get(reverse("adminapp:dashboard"))
+        self.assertEqual(s_to_admin.status_code, 302)
+        self.assertEqual(s_to_admin["Location"], reverse("studentapp:dashboard"))
+
+        c_to_student = self.company_ctx.get(reverse("studentapp:dashboard"))
+        self.assertEqual(c_to_student.status_code, 302)
+        self.assertEqual(c_to_student["Location"], reverse("companyapp:dashboard"))
+
+        # TC11: Logout Student context — Admin & Company remain active!
+        s_out = self.student_ctx.post(reverse("studentapp:logout"))
+        self.assertRedirects(s_out, reverse("accountapp:home"))
+        self.assertNotIn("_auth_user_id", self.student_ctx.session)
+        self.assertEqual(self.company_ctx.get(reverse("companyapp:dashboard")).status_code, 200)
+        self.assertEqual(self.admin_ctx.get(reverse("adminapp:dashboard")).status_code, 200)
+
+        # TC12: All public links return 200
+        for route in ("accountapp:home", "accountapp:about", "accountapp:contact", "accountapp:jobs", "accountapp:internships", "accountapp:career_guidance"):
+            self.assertEqual(self.client.get(reverse(route)).status_code, 200)
+
+
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    EMAIL_ASYNC=False,
+    GOOGLE_CLIENT_ID="test-client-id.apps.googleusercontent.com",
+    GOOGLE_CLIENT_SECRET="test-super-secret",
+    GOOGLE_REDIRECT_URI="http://127.0.0.1:8000/auth/google/callback/",
+)
+class GoogleOAuthFlowTests(TestCase):
+    """Comprehensive tests for two-step Google OAuth 2.0 Role Selection & Registration (all 13 scenarios)."""
+
+    def _mock_resp(self, payload):
+        from unittest.mock import MagicMock
+
+        m = MagicMock()
+        m.json.return_value = payload
+        return m
+
+    def _start_oauth(self, client=None, query=""):
+        c = client or self.client
+        start = c.get(f"{reverse('accountapp:google_oauth')}{query}")
+        self.assertEqual(start.status_code, 302)
+        self.assertIn("accounts.google.com/o/oauth2/v2/auth", start["Location"])
+        self.assertIn("nonce=", start["Location"])
+        return c.session["google_oauth_state"], c.session["google_oauth_nonce"]
+
+    def _make_fake_id_token(self, claims: dict) -> str:
+        import base64
+        import json
+
+        header = base64.urlsafe_b64encode(b'{"alg":"none"}').decode("ascii").rstrip("=")
+        payload = base64.urlsafe_b64encode(json.dumps(claims).encode("utf-8")).decode("ascii").rstrip("=")
+        return f"{header}.{payload}.sig"
+
+    def test_missing_env_vars_shows_clear_error(self):
+        with override_settings(GOOGLE_CLIENT_ID="", GOOGLE_CLIENT_SECRET=""):
+            resp = self.client.get(reverse("accountapp:google_oauth"), follow=True)
+            self.assertContains(resp, "Google Login is not configured yet.")
+
+    def test_signup_page_has_continue_with_google_without_role_param(self):
+        resp = self.client.get(reverse("accountapp:signup"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Continue with Google")
+        self.assertNotContains(resp, "/auth/google/?role=")
+
+    def test_new_student_google_two_step_signup_and_role_escalation_blocked(self):
+        from accountapp.models import SocialAccount
+        from studentapp.models import StudentDetails
+
+        state, nonce = self._start_oauth(query="?role=admin")  # ignored server-side!
+        id_tok = self._make_fake_id_token({
+            "iss": "https://accounts.google.com",
+            "aud": "test-client-id.apps.googleusercontent.com",
+            "nonce": nonce,
+        })
+        with patch(
+            "requests.post",
+            return_value=self._mock_resp({"access_token": "tok_stu", "id_token": id_tok}),
+        ), patch(
+            "requests.get",
+            return_value=self._mock_resp({
+                "sub": "google-stu-sub-001",
+                "email": "newstudent@gmail.com",
+                "email_verified": True,
+                "given_name": "Meera",
+                "family_name": "Joshi",
+                "name": "Meera Joshi",
+                "picture": "https://lh3.googleusercontent.com/photo.jpg",
+            }),
+        ):
+            cb = self.client.get(reverse("accountapp:google_oauth_callback"), {"state": state, "code": "valid_code"})
+
+        # User must NOT be created before role selection + form submission
+        self.assertRedirects(cb, reverse("accountapp:google_select_role"))
+        self.assertFalse(User.objects.filter(email="newstudent@gmail.com").exists())
+
+        # Role selection page renders exact copy
+        role_page = self.client.get(reverse("accountapp:google_select_role"))
+        self.assertContains(role_page, "Welcome to IntelliCareer!")
+        self.assertContains(role_page, "How would you like to join us?")
+        self.assertContains(role_page, "STUDENT")
+        self.assertContains(role_page, "COMPANY")
+
+        # Attempting to submit admin role MUST be rejected
+        bad_role = self.client.post(reverse("accountapp:google_select_role"), {"selected_role": "admin"})
+        self.assertEqual(bad_role.status_code, 200)
+        self.assertContains(bad_role, "Admin registration is not available publicly.")
+
+        # Selecting student opens registration form pre-populated with Google data
+        pick = self.client.post(reverse("accountapp:google_select_role"), {"selected_role": "student"})
+        self.assertRedirects(pick, reverse("accountapp:google_register_student"))
+        form_page = self.client.get(reverse("accountapp:google_register_student"))
+        self.assertContains(form_page, "Meera Joshi")
+        self.assertContains(form_page, "newstudent@gmail.com")
+
+        # Complete Student Google registration (role tampered in POST ignored)
+        reg = self.client.post(
+            reverse("accountapp:google_register_student"),
+            {
+                "role": "admin",
+                "full_name": "Meera Joshi",
+                "phone": "+91 9876543210",
+                "college": "GTU Ahmedabad",
+                "degree": "B.Tech",
+                "department": "Computer Engineering",
+                "graduation_year": "2026",
+                "skills": "Python, Django, SQL",
+                "location": "Ahmedabad, Gujarat",
+            },
+        )
+        self.assertRedirects(reg, reverse("studentapp:dashboard"))
+        user = User.objects.get(email="newstudent@gmail.com")
+        self.assertFalse(user.has_usable_password())
+        self.assertFalse(user.is_staff)
+        self.assertFalse(user.is_superuser)
+        self.assertEqual(user.profile.role, UserProfile.ROLE_STUDENT)
+        self.assertEqual(user.profile.profile_picture_url, "https://lh3.googleusercontent.com/photo.jpg")
+        self.assertTrue(user.profile.email_verified)
+        self.assertTrue(user.profile.is_google_account)
+        self.assertEqual(SocialAccount.objects.get(google_sub="google-stu-sub-001").user, user)
+        sd = StudentDetails.objects.get(user=user)
+        self.assertEqual(sd.branch, "Computer Engineering")
+        self.assertEqual(sd.passing_year, 2026)
+
+        # Student cannot access Company Dashboard
+        cross = self.client.get(reverse("companyapp:dashboard"))
+        self.assertRedirects(cross, reverse("studentapp:dashboard"))
+
+        # Pending session was cleared
+        self.assertNotIn("pending_google_oauth", self.client.session)
+
+        # Existing Student logs in again -> goes straight to Student Dashboard, NO role selection
+        self.client.logout()
+        st2, _ = self._start_oauth()
+        with patch("requests.post", return_value=self._mock_resp({"access_token": "tok_stu2"})), patch(
+            "requests.get",
+            return_value=self._mock_resp({
+                "sub": "google-stu-sub-001",
+                "email": "newstudent@gmail.com",
+                "email_verified": True,
+                "name": "Meera Joshi",
+            }),
+        ):
+            cb2 = self.client.get(reverse("accountapp:google_oauth_callback"), {"state": st2, "code": "c2"})
+        self.assertRedirects(cb2, reverse("studentapp:dashboard"))
+        self.assertEqual(User.objects.filter(email="newstudent@gmail.com").count(), 1)
+        self.assertEqual(User.objects.get(email="newstudent@gmail.com").profile.role, UserProfile.ROLE_STUDENT)
+
+    def test_new_company_google_signup_pending_approval_blocks_job_posting_and_multi_tab(self):
+        from django.test import Client
+        from adminapp.models import CompanyVerificationRecord
+        from companyapp.models import CompanyProfile
+
+        state, _ = self._start_oauth()
+        with patch("requests.post", return_value=self._mock_resp({"access_token": "tok_co"})), patch(
+            "requests.get",
+            return_value=self._mock_resp({
+                "sub": "google-co-sub-999",
+                "email": "founder@newco.com",
+                "email_verified": True,
+                "given_name": "Dev",
+                "family_name": "Patel",
+                "name": "Dev Patel",
+                "picture": "https://lh3.googleusercontent.com/dev.jpg",
+            }),
+        ):
+            cb = self.client.get(reverse("accountapp:google_oauth_callback"), {"state": state, "code": "valid_code"})
+
+        self.assertRedirects(cb, reverse("accountapp:google_select_role"))
+        self.assertFalse(User.objects.filter(email="founder@newco.com").exists())
+
+        pick = self.client.post(reverse("accountapp:google_select_role"), {"selected_role": "company"})
+        self.assertRedirects(pick, reverse("accountapp:google_register_company"))
+
+        reg = self.client.post(
+            reverse("accountapp:google_register_company"),
+            {
+                "company_name": "NovaTech AI Labs",
+                "official_email": "hr@novatechai.example",
+                "recruiter_name": "Dev Patel",
+                "phone": "+91 9898989898",
+                "website_url": "https://novatechai.example",
+                "industry": "AI and Technology",
+                "company_size": "11-50",
+                "address": "Prahlad Nagar, Ahmedabad",
+                "description": "AI products and cloud engineering.",
+            },
+            follow=True,
+        )
+        self.assertContains(
+            reg,
+            "Your company registration has been submitted successfully. Please wait for admin verification.",
+        )
+        user = User.objects.get(email="founder@newco.com")
+        self.assertEqual(user.profile.role, UserProfile.ROLE_RECRUITER)
+        self.assertFalse(user.is_superuser)
+        cp = CompanyProfile.objects.get(user=user)
+        ver = CompanyVerificationRecord.objects.get(company_profile=cp)
+        self.assertEqual(ver.status, CompanyVerificationRecord.STATUS_PENDING)
+
+        # Unverified Company MUST be blocked from posting jobs/internships (both companyapp & accountapp)
+        pj = self.client.get(reverse("companyapp:post_job"), follow=True)
+        self.assertContains(pj, "Pending")
+        self.assertRedirects(self.client.get(reverse("companyapp:post_internship")), reverse("companyapp:dashboard"))
+        self.assertRedirects(self.client.get(reverse("accountapp:opportunity_create")), reverse("companyapp:dashboard"))
+
+        # Company cannot access Student Dashboard
+        self.assertRedirects(self.client.get(reverse("studentapp:dashboard")), reverse("companyapp:dashboard"))
+
+        # Independent Admin session approves the company (multi-tab isolation check!)
+        admin_client = Client()
+        adm = User.objects.create_superuser("adm_co_chk", "adm_co_chk@intellicareer.in", "AdminPass!123")
+        UserProfile.objects.create(user=adm, role=UserProfile.ROLE_ADMIN, profile_completed=True)
+        admin_client.force_login(adm)
+        # Admin stats page shows Google company and pending count
+        users_resp = admin_client.get(reverse("adminapp:users"))
+        self.assertEqual(users_resp.context["stats"]["google_companies"], 1)
+        self.assertEqual(users_resp.context["stats"]["pending_companies"], 1)
+
+        # Approve company via AdminApp
+        admin_client.post(
+            reverse("adminapp:companies"),
+            {"company_id": cp.id, "status": CompanyVerificationRecord.STATUS_APPROVED},
+        )
+        ver.refresh_from_db()
+        self.assertEqual(ver.status, CompanyVerificationRecord.STATUS_APPROVED)
+
+        # Now approved Company CAN open post_job page, and session stayed valid!
+        self.assertEqual(self.client.get(reverse("companyapp:post_job")).status_code, 200)
+
+        # Existing Company logs in again via Google -> straight to Company Dashboard, no role selection
+        self.client.logout()
+        st2, _ = self._start_oauth()
+        with patch("requests.post", return_value=self._mock_resp({"access_token": "tok_co2"})), patch(
+            "requests.get",
+            return_value=self._mock_resp({
+                "sub": "google-co-sub-999",
+                "email": "founder@newco.com",
+                "email_verified": True,
+                "name": "Dev Patel",
+            }),
+        ):
+            cb2 = self.client.get(reverse("accountapp:google_oauth_callback"), {"state": st2, "code": "c2"})
+        self.assertRedirects(cb2, reverse("companyapp:dashboard"))
+        # Admin session in other client is still unaffected
+        self.assertEqual(admin_client.get(reverse("adminapp:dashboard")).status_code, 200)
+
+    def test_existing_admin_no_duplicate_and_preserves_role(self):
+        adm = User.objects.create_superuser("g_adm", "g_adm@gmail.com", "Pass!123")
+        UserProfile.objects.create(user=adm, role=UserProfile.ROLE_ADMIN, profile_completed=True)
+
+        state, _ = self._start_oauth(query="?role=student")
+        with patch("requests.post", return_value=self._mock_resp({"access_token": "tok_adm"})), patch(
+            "requests.get",
+            return_value=self._mock_resp({
+                "sub": "google-adm-sub-1",
+                "email": "g_adm@gmail.com",
+                "email_verified": True,
+                "given_name": "Admin",
+            }),
+        ):
+            cb = self.client.get(reverse("accountapp:google_oauth_callback"), {"state": state, "code": "code1"})
+        self.assertRedirects(cb, reverse("adminapp:dashboard"))
+        self.assertEqual(User.objects.filter(email="g_adm@gmail.com").count(), 1)
+        self.assertEqual(User.objects.get(email="g_adm@gmail.com").profile.role, UserProfile.ROLE_ADMIN)
+
+    def test_cancellation_invalid_state_nonce_client_redirect_and_unverified_email(self):
+        # Cancelled login
+        r_cancel = self.client.get(reverse("accountapp:google_oauth_callback"), {"error": "access_denied"}, follow=True)
+        self.assertContains(r_cancel, "cancelled")
+
+        # Tampered OAuth state
+        self._start_oauth()
+        r_state = self.client.get(reverse("accountapp:google_oauth_callback"), {"state": "bad", "code": "c"}, follow=True)
+        self.assertContains(r_state, "Invalid OAuth state")
+
+        # Bad nonce in id_token rejected
+        state_n, _ = self._start_oauth()
+        bad_tok = self._make_fake_id_token({
+            "iss": "https://accounts.google.com",
+            "aud": "test-client-id.apps.googleusercontent.com",
+            "nonce": "wrong-nonce",
+        })
+        with patch("requests.post", return_value=self._mock_resp({"access_token": "tok", "id_token": bad_tok})):
+            r_nonce = self.client.get(reverse("accountapp:google_oauth_callback"), {"state": state_n, "code": "c"}, follow=True)
+        self.assertContains(r_nonce, "Invalid OAuth nonce")
+
+        # Invalid client credentials
+        state, _ = self._start_oauth()
+        with patch("requests.post", return_value=self._mock_resp({"error": "invalid_client"})):
+            r_ic = self.client.get(reverse("accountapp:google_oauth_callback"), {"state": state, "code": "c"}, follow=True)
+        self.assertContains(r_ic, "Invalid Google OAuth credentials")
+        self.assertNotContains(r_ic, "test-super-secret")
+
+        # Redirect URI mismatch
+        state2, _ = self._start_oauth()
+        with patch("requests.post", return_value=self._mock_resp({"error": "redirect_uri_mismatch"})):
+            r_rm = self.client.get(reverse("accountapp:google_oauth_callback"), {"state": state2, "code": "c"}, follow=True)
+        self.assertContains(r_rm, "redirect URI mismatch")
+
+        # Unverified Google email rejected
+        state3, _ = self._start_oauth()
+        with patch("requests.post", return_value=self._mock_resp({"access_token": "tok"})), patch(
+            "requests.get",
+            return_value=self._mock_resp({"sub": "unv-sub", "email": "unv@gmail.com", "email_verified": False}),
+        ):
+            r_unv = self.client.get(reverse("accountapp:google_oauth_callback"), {"state": state3, "code": "c"}, follow=True)
+        self.assertContains(r_unv, "not verified")
+        self.assertFalse(User.objects.filter(email="unv@gmail.com").exists())
+
+
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    EMAIL_ASYNC=False,
+    GOOGLE_CLIENT_ID="test-cid",
+    GOOGLE_CLIENT_SECRET="test-csec",
+    GOOGLE_REDIRECT_URI="http://127.0.0.1:8000/auth/google/callback/",
+)
+class UserDatabaseAndTrackingTests(TestCase):
+    """Covers Email/Google registration DB, SocialAccount (sub), LoginHistory, RegistrationHistory, and Admin /users/."""
+
+    def _mock_resp(self, payload):
+        from unittest.mock import MagicMock
+
+        m = MagicMock()
+        m.json.return_value = payload
+        return m
+
+    def test_full_user_db_tracking_and_admin_management(self):
+        from accountapp.models import LoginHistory, RegistrationHistory, SocialAccount
+
+        # 1. Email/Password Signup
+        self.client.post(
+            reverse("accountapp:signup"),
+            {
+                "full_name": "Karan Mehta",
+                "email": "karan@example.com",
+                "role": "student",
+                "password": "StrongPassword!123",
+                "confirm_password": "StrongPassword!123",
+                "terms": "on",
+            },
+        )
+        u_email = User.objects.get(email="karan@example.com")
+        self.assertEqual(u_email.profile.full_name, "Karan Mehta")
+        self.assertEqual(u_email.profile.registration_method, "email")
+        self.assertFalse(u_email.profile.is_google_account)
+        self.assertTrue(RegistrationHistory.objects.filter(user=u_email, registration_method="email").exists())
+        self.assertEqual(LoginHistory.objects.filter(user=u_email, login_method="email", status="Success").count(), 1)
+
+        # 2. Failed & Successful Email Login
+        self.client.logout()
+        self.client.post(reverse("accountapp:login"), {"email": "karan@example.com", "password": "WrongPassword!"})
+        self.assertEqual(LoginHistory.objects.filter(attempted_email="karan@example.com", status="Failed").count(), 1)
+        self.client.post(reverse("accountapp:login"), {"email": "karan@example.com", "password": "StrongPassword!123"})
+        self.assertEqual(LoginHistory.objects.filter(user=u_email, status="Success").count(), 2)
+
+        # 3. New Google Signup with unique `sub` via Role Selection + Student Registration Form
+        self.client.logout()
+        self.client.get(reverse("accountapp:google_oauth"))
+        state = self.client.session["google_oauth_state"]
+        with patch("requests.post", return_value=self._mock_resp({"access_token": "tok"})), patch(
+            "requests.get",
+            return_value=self._mock_resp({
+                "sub": "google-sub-123456",
+                "email": "sara.g@gmail.com",
+                "email_verified": True,
+                "given_name": "Sara",
+                "family_name": "Rao",
+                "name": "Sara Rao",
+                "picture": "https://lh3.googleusercontent.com/sara.jpg",
+            }),
+        ):
+            cb = self.client.get(reverse("accountapp:google_oauth_callback"), {"state": state, "code": "c1"})
+        self.assertRedirects(cb, reverse("accountapp:google_select_role"))
+        self.assertFalse(User.objects.filter(email="sara.g@gmail.com").exists())
+        self.client.post(
+            reverse("accountapp:google_register_student"),
+            {
+                "full_name": "Sara Rao",
+                "phone": "+91 9123456789",
+                "college": "Nirma University",
+                "degree": "B.Tech",
+                "department": "IT",
+                "graduation_year": "2026",
+                "skills": "Python, React",
+                "location": "Ahmedabad",
+            },
+        )
+        u_google = User.objects.get(email="sara.g@gmail.com")
+        self.assertTrue(u_google.profile.is_google_account)
+        self.assertTrue(u_google.profile.email_verified)
+        self.assertEqual(u_google.profile.registration_method, "google")
+        self.assertEqual(SocialAccount.objects.get(google_sub="google-sub-123456").user, u_google)
+        self.assertEqual(RegistrationHistory.objects.filter(user=u_google).count(), 1)
+
+        # 4. Existing Google Login again by `sub` (no duplicate user/registration!)
+        self.client.logout()
+        self.client.get(reverse("accountapp:google_oauth"))
+        state2 = self.client.session["google_oauth_state"]
+        with patch("requests.post", return_value=self._mock_resp({"access_token": "tok2"})), patch(
+            "requests.get",
+            return_value=self._mock_resp({
+                "sub": "google-sub-123456",
+                "email": "sara.g@gmail.com",
+                "email_verified": True,
+                "name": "Sara Rao",
+            }),
+        ):
+            self.client.get(reverse("accountapp:google_oauth_callback"), {"state": state2, "code": "c2"})
+        self.assertEqual(User.objects.filter(email="sara.g@gmail.com").count(), 1)
+        self.assertEqual(SocialAccount.objects.filter(google_sub="google-sub-123456").count(), 1)
+        self.assertEqual(LoginHistory.objects.filter(user=u_google, login_method="google", status="Success").count(), 2)
+
+        # 5. Admin User Management & Detail page (non-admin blocked)
+        self.assertEqual(self.client.get(reverse("adminapp:users")).status_code, 302)
+        adm = User.objects.create_superuser("um_adm", "um_adm@intellicareer.in", "AdminPass!123")
+        UserProfile.objects.create(user=adm, role=UserProfile.ROLE_ADMIN, profile_completed=True)
+        self.client.force_login(adm)
+
+        users_page = self.client.get(reverse("adminapp:users"))
+        self.assertEqual(users_page.status_code, 200)
+        self.assertContains(users_page, "Karan Mehta")
+        self.assertContains(users_page, "Sara Rao")
+        self.assertEqual(users_page.context["stats"]["google_students"], 1)
+        self.assertContains(users_page, "Google Users")
+
+        filtered_g = self.client.get(reverse("adminapp:users"), {"method": "google"})
+        filtered_users = list(filtered_g.context["page_obj"].object_list)
+        self.assertIn(u_google, filtered_users)
+        self.assertNotIn(u_email, filtered_users)
+
+        detail_g = self.client.get(reverse("adminapp:user_detail", args=[u_google.id]))
+        self.assertEqual(detail_g.status_code, 200)
+        self.assertContains(detail_g, "google-sub-123456")
+        self.assertContains(detail_g, "Login History")
+        self.assertNotContains(detail_g, "test-csec")
+        self.assertNotContains(detail_g, u_google.password)
+
+
+
 
 
 

@@ -31,6 +31,10 @@ urlpatterns = [
     path("verify-email/resend/", views.resend_otp_view, name="resend_otp"),
     path("auth/google/", views.google_oauth_view, name="google_oauth"),
     path("auth/google/callback/", views.google_oauth_callback_view, name="google_oauth_callback"),
+    path("auth/google/role/", views.google_select_role_view, name="google_select_role"),
+    path("auth/google/register/student/", views.google_register_student_view, name="google_register_student"),
+    path("auth/google/register/company/", views.google_register_company_view, name="google_register_company"),
+    path("auth/google/cancel/", views.google_oauth_cancel_view, name="google_oauth_cancel"),
     path("complete-profile/", views.complete_profile_view, name="complete_profile"),
 
     # Real Django Password Reset ("Forgot Password?")

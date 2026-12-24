@@ -5,6 +5,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}Admin Console — IntelliCareer{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'accountapp/images/favicon.svg' %}">
+  <link rel="icon" type="image/png" sizes="32x32" href="{% static 'accountapp/images/favicon-32x32.png' %}">
+  <link rel="shortcut icon" href="{% static 'accountapp/images/favicon.ico' %}">
+  <link rel="apple-touch-icon" sizes="180x180" href="{% static 'accountapp/images/apple-touch-icon.png' %}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
@@ -28,6 +32,9 @@
       </a>
       <a href="{% url 'adminapp:students' %}" class="co-nav-link {% if active_menu == 'students' %}active{% endif %}">
         <i class="bi bi-mortarboard"></i> Students
+      </a>
+      <a href="{% url 'adminapp:users' %}" class="co-nav-link {% if active_menu == 'users' %}active{% endif %}">
+        <i class="bi bi-people-fill"></i> All Users
       </a>
       <a href="{% url 'adminapp:companies' %}" class="co-nav-link {% if active_menu == 'companies' %}active{% endif %}">
         <i class="bi bi-building-check"></i> Companies

@@ -1,0 +1,92 @@
+{% extends 'adminapp/base.html' %}
+
+{% block title %}User Details — {{ target_user.username }}{% endblock %}
+
+{% block content %}
+  <div class="mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <a href="{% url 'adminapp:users' %}" class="small">&larr; Back to All Users</a>
+    {% if target_user.id != request.user.id %}
+      <form method="post" action="{% url 'adminapp:users' %}" data-confirm="{% if target_user.is_active %}Deactivate{% else %}Activate{% endif %} account {{ target_user.username }}?">
+        {% csrf_token %}
+        <input type="hidden" name="user_id" value="{{ target_user.id }}">
+        <button type="submit" class="btn btn-sm {% if target_user.is_active %}btn-outline-warning{% else %}btn-outline-success{% endif %}">
+          {% if target_user.is_active %}Deactivate Account{% else %}Activate Account{% endif %}
+        </button>
+      </form>
+    {% endif %}
+  </div>
+
+  <div class="co-card p-4 mb-3">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+      <div class="d-flex align-items-center gap-3">
+        {% if profile.avatar_src %}
+          <img src="{{ profile.avatar_src }}" alt="{{ target_user.username }}" class="ad-table-logo rounded-circle" style="width:64px;height:64px;" referrerpolicy="no-referrer">
+        {% else %}
+          <span class="ad-table-initials rounded-circle" style="width:64px;height:64px;font-size:1.25rem;background:#2563eb;">{{ target_user.first_name|default:target_user.username|slice:":2"|upper }}</span>
+        {% endif %}
+        <div>
+          <h1 class="h4 fw-bold mb-1">{{ profile.display_full_name|default:target_user.username }} <small class="text-muted">#{{ target_user.id }}</small></h1>
+          <div class="small text-muted">{{ target_user.email }} &middot; @{{ target_user.username }}</div>
+          <div class="d-flex flex-wrap gap-1 mt-2">
+            <span class="badge bg-primary-subtle text-primary">{{ profile.get_role_display|default:"Student" }}</span>
+            <span class="badge {% if profile.is_google_account or profile.registration_method == 'google' %}bg-warning-subtle text-warning-emphasis{% else %}bg-light text-dark border{% endif %}">Registered via {{ profile.get_registration_method_display|default:"Email" }}</span>
+            <span class="badge {% if profile.email_verified %}bg-success-subtle text-success{% else %}bg-secondary-subtle text-secondary{% endif %}">{% if profile.email_verified %}Email Verified{% else %}Unverified{% endif %}</span>
+            <span class="badge {% if target_user.is_active %}bg-success-subtle text-success{% else %}bg-danger-subtle text-danger{% endif %}">{% if target_user.is_active %}Active{% else %}Inactive{% endif %}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <hr>
+    <div class="row g-3 small">
+      <div class="col-md-4"><strong>First Name:</strong> {{ target_user.first_name|default:"—" }}<br><strong>Last Name:</strong> {{ target_user.last_name|default:"—" }}<br><strong>Phone:</strong> {{ profile.phone|default:"—" }}</div>
+      <div class="col-md-4"><strong>Account Created:</strong> {{ target_user.date_joined|date:"d M Y, H:i" }}<br><strong>Last Login:</strong> {% if target_user.last_login %}{{ target_user.last_login|date:"d M Y, H:i" }}{% else %}Never{% endif %}<br><strong>Registration Verification:</strong> {{ reg_record.verification_status|default:"Pending" }}</div>
+      <div class="col-md-4"><strong>Location:</strong> {{ profile.location|default:"—" }}<br><strong>College / Company:</strong> {% if profile.college %}{{ profile.college }}{% elif company_profile %}{{ company_profile.company_name }}{% else %}—{% endif %}<br><strong>Google Account Linked:</strong> {% if profile.is_google_account %}Yes{% else %}No{% endif %}</div>
+    </div>
+  </div>
+
+  {% if social_accounts %}
+    <div class="co-card p-3 mb-3">
+      <h2 class="h6 fw-bold mb-2">Linked Google Account(s)</h2>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Provider</th><th>Google Sub ID</th><th>Google Email</th><th>Verified</th><th>Last Google Login</th></tr></thead>
+          <tbody>
+            {% for sa in social_accounts %}
+              <tr>
+                <td class="small fw-semibold">{{ sa.get_provider_display }}</td>
+                <td class="small"><code>{{ sa.google_sub }}</code></td>
+                <td class="small">{{ sa.email }}</td>
+                <td>{% if sa.email_verified %}<span class="badge bg-success-subtle text-success">Yes</span>{% else %}<span class="badge bg-secondary-subtle text-secondary">No</span>{% endif %}</td>
+                <td class="small text-muted">{% if sa.last_login_at %}{{ sa.last_login_at|date:"d M Y, H:i" }}{% else %}—{% endif %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="co-card p-3">
+    <h2 class="h6 fw-bold mb-2">Login History ({{ login_history|length }})</h2>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead><tr><th>ID</th><th>Method</th><th>Status</th><th>Browser</th><th>Device</th><th>IP Address</th><th>Timestamp</th></tr></thead>
+        <tbody>
+          {% for lh in login_history %}
+            <tr>
+              <td class="small text-muted">#{{ lh.id }}</td>
+              <td class="small text-capitalize">{{ lh.login_method }}</td>
+              <td><span class="badge {% if lh.status == 'Success' %}bg-success-subtle text-success{% else %}bg-danger-subtle text-danger{% endif %}">{{ lh.status }}</span></td>
+              <td class="small">{{ lh.browser_info }}</td>
+              <td class="small">{{ lh.device_info }}</td>
+              <td class="small text-muted">{{ lh.ip_address|default:"—" }}</td>
+              <td class="small text-muted">{{ lh.created_at|date:"d M Y, H:i" }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="7" class="text-center text-muted py-3">No login history recorded for this user yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}

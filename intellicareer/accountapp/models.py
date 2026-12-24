@@ -44,6 +44,24 @@ class UserProfile(models.Model):
     headline = models.CharField(max_length=180, blank=True)
     # Recruiter details
     company_name = models.CharField(max_length=180, blank=True)
+    # Unified user metadata & auth method tracking (additive, zero data loss)
+    METHOD_EMAIL = "email"
+    METHOD_GOOGLE = "google"
+    REGISTRATION_METHOD_CHOICES = [
+        (METHOD_EMAIL, "Email"),
+        (METHOD_GOOGLE, "Google"),
+    ]
+    full_name = models.CharField(max_length=180, blank=True)
+    profile_picture = models.ImageField(upload_to="user_avatars/", blank=True, null=True)
+    profile_picture_url = models.URLField(max_length=500, blank=True)
+    email_verified = models.BooleanField(default=False, db_index=True)
+    registration_method = models.CharField(
+        max_length=20,
+        choices=REGISTRATION_METHOD_CHOICES,
+        default=METHOD_EMAIL,
+        db_index=True,
+    )
+    is_google_account = models.BooleanField(default=False, db_index=True)
     profile_completed = models.BooleanField(default=False)
     accepted_terms = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -51,9 +69,20 @@ class UserProfile(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        indexes = [models.Index(fields=["role", "registration_method"])]
 
     def __str__(self) -> str:
         return f"{self.user.username} ({self.get_role_display()})"
+
+    @property
+    def display_full_name(self) -> str:
+        return self.full_name or self.user.get_full_name() or self.user.username
+
+    @property
+    def avatar_src(self) -> str:
+        if self.profile_picture:
+            return self.profile_picture.url
+        return self.profile_picture_url or ""
 
     @property
     def skill_list(self) -> list[str]:
@@ -358,3 +387,113 @@ class ContactMessage(models.Model):
 
     def __str__(self) -> str:
         return f"{self.subject} from {self.name} ({self.status})"
+
+
+class SocialAccount(models.Model):
+    """Stores linked Google OAuth identity metadata (never stores passwords, secrets, or tokens)."""
+
+    PROVIDER_GOOGLE = "google"
+    PROVIDER_CHOICES = [(PROVIDER_GOOGLE, "Google")]
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="social_accounts",
+    )
+    provider = models.CharField(max_length=32, choices=PROVIDER_CHOICES, default=PROVIDER_GOOGLE, db_index=True)
+    google_sub = models.CharField(max_length=128, unique=True, db_index=True)
+    email = models.EmailField(db_index=True)
+    email_verified = models.BooleanField(default=False)
+    first_name = models.CharField(max_length=150, blank=True)
+    last_name = models.CharField(max_length=150, blank=True)
+    full_name = models.CharField(max_length=180, blank=True)
+    picture_url = models.URLField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_login_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-last_login_at", "-created_at"]
+        indexes = [models.Index(fields=["provider", "email"])]
+
+    def __str__(self) -> str:
+        return f"{self.get_provider_display()} — {self.email}"
+
+
+class LoginHistory(models.Model):
+    """Tracks successful and failed authentication attempts without storing passwords or tokens."""
+
+    METHOD_EMAIL = "email"
+    METHOD_GOOGLE = "google"
+    METHOD_CHOICES = [
+        (METHOD_EMAIL, "Email"),
+        (METHOD_GOOGLE, "Google"),
+    ]
+
+    STATUS_SUCCESS = "Success"
+    STATUS_FAILED = "Failed"
+    STATUS_CHOICES = [
+        (STATUS_SUCCESS, "Success"),
+        (STATUS_FAILED, "Failed"),
+    ]
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="login_history",
+    )
+    attempted_email = models.EmailField(blank=True, db_index=True)
+    login_method = models.CharField(max_length=20, choices=METHOD_CHOICES, default=METHOD_EMAIL, db_index=True)
+    status = models.CharField(max_length=16, choices=STATUS_CHOICES, default=STATUS_SUCCESS, db_index=True)
+    browser_info = models.CharField(max_length=120, blank=True)
+    device_info = models.CharField(max_length=120, blank=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        verbose_name_plural = "Login histories"
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["user", "status", "created_at"])]
+
+    def __str__(self) -> str:
+        who = self.user.username if self.user else (self.attempted_email or "unknown")
+        return f"{who} [{self.login_method}] — {self.status} ({self.created_at:%Y-%m-%d %H:%M})"
+
+
+class RegistrationHistory(models.Model):
+    """One-to-one signup audit record preventing duplicate registration rows."""
+
+    STATUS_PENDING = "Pending"
+    STATUS_VERIFIED = "Verified"
+    VERIFICATION_CHOICES = [
+        (STATUS_PENDING, "Pending"),
+        (STATUS_VERIFIED, "Verified"),
+    ]
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="registration_record",
+    )
+    registration_method = models.CharField(
+        max_length=20,
+        choices=UserProfile.REGISTRATION_METHOD_CHOICES,
+        default=UserProfile.METHOD_EMAIL,
+        db_index=True,
+    )
+    verification_status = models.CharField(
+        max_length=24,
+        choices=VERIFICATION_CHOICES,
+        default=STATUS_PENDING,
+        db_index=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name_plural = "Registration histories"
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.user.username} via {self.registration_method} ({self.verification_status})"

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="IntelliCareer">
+  <defs>
+    <linearGradient id="icGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="55%" stop-color="#4F46E5"/>
+      <stop offset="100%" stop-color="#7C3AED"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#icGrad)"/>
+  <path d="M19.5 31.2v7.8c0 4.8 5.6 8.5 12.5 8.5s12.5-3.7 12.5-8.5v-7.8L32 37.3l-12.5-6.1Z" fill="#FFFFFF" fill-opacity="0.93"/>
+  <path d="M32 16.2 52.3 25.8 32 35.3 11.7 25.8 32 16.2Z" fill="#FFFFFF"/>
+  <circle cx="32" cy="25.8" r="1.9" fill="#4F46E5" fill-opacity="0.38"/>
+  <path d="M51.1 26.2v13.5" stroke="#FDE047" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="51.1" cy="41" r="2.4" fill="#FDE047"/>
+</svg>

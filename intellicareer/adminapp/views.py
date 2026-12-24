@@ -109,17 +109,23 @@ def admin_login_view(request):
                     username_to_auth = matched_user.username
 
                 user = authenticate(request, username=username_to_auth, password=password)
+                from accountapp.auth_tracking import record_login_event
+                from accountapp.models import LoginHistory
                 if user is None:
+                    record_login_event(request, matched_user, attempted_email=identifier, method=LoginHistory.METHOD_EMAIL, status=LoginHistory.STATUS_FAILED)
                     messages.error(request, "Invalid email or password.")
                 elif not user.is_active:
+                    record_login_event(request, user, attempted_email=identifier, method=LoginHistory.METHOD_EMAIL, status=LoginHistory.STATUS_FAILED)
                     messages.error(request, "This admin account is deactivated. Contact a superuser.")
                 elif not is_admin_user(user):
+                    record_login_event(request, user, attempted_email=identifier, method=LoginHistory.METHOD_EMAIL, status=LoginHistory.STATUS_FAILED)
                     messages.error(
                         request,
                         "Access denied: Only authorized Admin or Staff accounts can log in to AdminApp.",
                     )
                 else:
                     login(request, user)
+                    record_login_event(request, user, attempted_email=identifier, method=LoginHistory.METHOD_EMAIL, status=LoginHistory.STATUS_SUCCESS)
                     log_admin_action(user, "admin_login", "user", user.id, user.username, "Admin signed in to AdminApp.")
                     if next_url and next_url.startswith("/adminapp/"):
                         return redirect(next_url)
@@ -285,7 +291,101 @@ def recruiters_view(request):
 
 @admin_required
 def users_view(request):
-    return redirect("adminapp:students")
+    """Complete database-backed User Management & Authentication History console."""
+    from accountapp.models import LoginHistory, RegistrationHistory
+
+    ctx = _base_ctx(request, "users")
+    if request.method == "POST":
+        target = get_object_or_404(User, pk=request.POST.get("user_id"))
+        if target.id == request.user.id:
+            messages.error(request, "You cannot deactivate your own active Admin account.")
+        else:
+            target.is_active = not target.is_active
+            target.save(update_fields=["is_active"])
+            st_lbl = "Activated" if target.is_active else "Deactivated"
+            log_admin_action(request.user, f"user_{st_lbl.lower()}", "user", target.id, target.username, f"{st_lbl} user '{target.username}'.")
+            messages.success(request, f"{st_lbl} user '{target.username}'.")
+        return redirect("adminapp:users")
+
+    all_users = User.objects.all()
+    all_profiles = UserProfile.objects.all()
+    stats = {
+        "total_users": all_users.count(),
+        "total_students": all_profiles.filter(role=UserProfile.ROLE_STUDENT).count(),
+        "total_companies": CompanyProfile.objects.count(),
+        "total_recruiters": all_profiles.filter(role=UserProfile.ROLE_RECRUITER).count(),
+        "total_google_users": all_profiles.filter(is_google_account=True).count(),
+        "google_students": all_profiles.filter(is_google_account=True, role=UserProfile.ROLE_STUDENT).count(),
+        "google_companies": all_profiles.filter(is_google_account=True, role=UserProfile.ROLE_RECRUITER).count(),
+        "total_email_users": all_profiles.filter(registration_method=UserProfile.METHOD_EMAIL).count(),
+        "active_users": all_users.filter(is_active=True).count(),
+        "inactive_users": all_users.filter(is_active=False).count(),
+        "pending_companies": CompanyVerificationRecord.objects.filter(status=CompanyVerificationRecord.STATUS_PENDING).count(),
+        "approved_companies": CompanyVerificationRecord.objects.filter(status=CompanyVerificationRecord.STATUS_APPROVED).count(),
+        "rejected_companies": CompanyVerificationRecord.objects.filter(status=CompanyVerificationRecord.STATUS_REJECTED).count(),
+    }
+
+    qs = User.objects.select_related("profile", "registration_record").order_by("-date_joined")
+    q = request.GET.get("q", "").strip()
+    role_f = request.GET.get("role", "").strip().lower()
+    method_f = request.GET.get("method", "").strip().lower()
+    active_f = request.GET.get("active", "").strip()
+
+    if q:
+        qs = qs.filter(
+            Q(username__icontains=q)
+            | Q(email__icontains=q)
+            | Q(first_name__icontains=q)
+            | Q(last_name__icontains=q)
+            | Q(profile__full_name__icontains=q)
+            | Q(profile__phone__icontains=q)
+        )
+    if role_f in {UserProfile.ROLE_STUDENT, UserProfile.ROLE_RECRUITER, UserProfile.ROLE_ADMIN}:
+        qs = qs.filter(profile__role=role_f)
+    if method_f == UserProfile.METHOD_GOOGLE:
+        qs = qs.filter(Q(profile__registration_method=UserProfile.METHOD_GOOGLE) | Q(profile__is_google_account=True))
+    elif method_f == UserProfile.METHOD_EMAIL:
+        qs = qs.filter(profile__registration_method=UserProfile.METHOD_EMAIL)
+    if active_f == "1":
+        qs = qs.filter(is_active=True)
+    elif active_f == "0":
+        qs = qs.filter(is_active=False)
+
+    page_obj = Paginator(qs, 20).get_page(request.GET.get("page"))
+    ctx.update({
+        "stats": stats,
+        "page_obj": page_obj,
+        "recent_users": User.objects.select_related("profile").order_by("-date_joined")[:5],
+        "recent_logins": LoginHistory.objects.select_related("user").order_by("-created_at")[:8],
+        "q": q,
+        "selected_role": role_f,
+        "selected_method": method_f,
+        "selected_active": active_f,
+    })
+    return render(request, "adminapp/users.html", ctx)
+
+
+@admin_required
+def user_detail_view(request, user_id: int):
+    """Detailed view of a registered user, linked Google account, and LoginHistory (never shows secrets/passwords)."""
+    from accountapp.models import LoginHistory, RegistrationHistory, SocialAccount
+
+    ctx = _base_ctx(request, "users")
+    target = get_object_or_404(User.objects.select_related("profile"), pk=user_id)
+    profile = getattr(target, "profile", None)
+    social_accounts = SocialAccount.objects.filter(user=target)
+    reg_record = RegistrationHistory.objects.filter(user=target).first()
+    login_history = LoginHistory.objects.filter(Q(user=target) | Q(attempted_email__iexact=target.email)).order_by("-created_at")[:50]
+
+    ctx.update({
+        "target_user": target,
+        "profile": profile,
+        "social_accounts": social_accounts,
+        "reg_record": reg_record,
+        "login_history": login_history,
+        "company_profile": CompanyProfile.objects.filter(user=target).first(),
+    })
+    return render(request, "adminapp/user_detail.html", ctx)
 
 
 @admin_required

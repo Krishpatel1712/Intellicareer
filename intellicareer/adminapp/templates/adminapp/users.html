@@ -3,68 +3,147 @@
 {% block title %}User Management — Admin Console{% endblock %}
 
 {% block content %}
-  <div class="mb-4">
-    <h1 class="h3 fw-bold mb-1">User Management</h1>
-    <p class="text-muted small mb-0">View registered students and recruiters, filter status, and activate/deactivate accounts. Sensitive private data is hidden.</p>
+  <div class="mb-3">
+    <h1 class="h3 fw-bold mb-1">User Management &amp; Auth Database</h1>
+    <p class="text-muted small mb-0">Live directory of all Email/Password and Google-authenticated accounts stored in the database.</p>
   </div>
 
+  <!-- Real DB Statistics -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3 col-xl-2"><div class="ad-kpi-primary"><div class="kpi-label">Total Users</div><div class="kpi-value">{{ stats.total_users }}</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="ad-kpi-primary accent-sky"><div class="kpi-label">Students</div><div class="kpi-value">{{ stats.total_students }}</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="ad-kpi-primary accent-purple"><div class="kpi-label">Companies</div><div class="kpi-value">{{ stats.total_companies }}</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="ad-kpi-primary accent-indigo"><div class="kpi-label">Recruiters</div><div class="kpi-value">{{ stats.total_recruiters }}</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="ad-kpi-primary accent-amber"><div class="kpi-label">Google Users</div><div class="kpi-value">{{ stats.total_google_users }}</div></div></div>
+    <div class="col-6 col-md-3 col-xl-2"><div class="ad-kpi-primary accent-teal"><div class="kpi-label">Email Users</div><div class="kpi-value">{{ stats.total_email_users }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="kpi-tile green"><div class="kpi-label">Active Users</div><div class="kpi-value">{{ stats.active_users }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="kpi-tile red"><div class="kpi-label">Inactive Users</div><div class="kpi-value">{{ stats.inactive_users }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="kpi-tile sky"><div class="kpi-label">Google Students</div><div class="kpi-value">{{ stats.google_students }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="kpi-tile purple"><div class="kpi-label">Google Companies</div><div class="kpi-value">{{ stats.google_companies }}</div></div></div>
+    <div class="col-6 col-md-4"><a href="{% url 'adminapp:companies' %}?status=Pending" class="text-decoration-none"><div class="kpi-tile amber"><div class="kpi-label">Pending Company Approvals</div><div class="kpi-value">{{ stats.pending_companies }}</div></div></a></div>
+    <div class="col-6 col-md-4"><a href="{% url 'adminapp:companies' %}?status=Approved" class="text-decoration-none"><div class="kpi-tile green"><div class="kpi-label">Approved Companies</div><div class="kpi-value">{{ stats.approved_companies }}</div></div></a></div>
+    <div class="col-6 col-md-4"><a href="{% url 'adminapp:companies' %}?status=Rejected" class="text-decoration-none"><div class="kpi-tile red"><div class="kpi-label">Rejected Companies</div><div class="kpi-value">{{ stats.rejected_companies }}</div></div></a></div>
+    <div class="col-12">
+      <div class="co-card p-3 h-100">
+        <div class="kpi-label mb-2">Recently Registered</div>
+        <div class="d-flex flex-wrap gap-2">
+          {% for ru in recent_users %}
+            <a href="{% url 'adminapp:user_detail' ru.id %}" class="badge bg-light text-dark border text-decoration-none py-1 px-2">
+              {{ ru.profile.display_full_name|default:ru.username }} &middot; {{ ru.date_joined|date:"d M" }}
+            </a>
+          {% empty %}
+            <span class="small text-muted">None yet.</span>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Search & Filters -->
   <div class="co-card p-3 mb-3">
     <form method="get" class="row g-2 align-items-end">
-      <div class="col-md-4"><label class="form-label small mb-1">Search</label><input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Name, username, or email"></div>
-      <div class="col-md-3">
-        <label class="form-label small mb-1">Role</label>
-        <select name="role" class="form-select form-select-sm">
-          <option value="">All Roles</option>
-          <option value="student" {% if selected_role == 'student' %}selected{% endif %}>Student</option>
-          <option value="recruiter" {% if selected_role == 'recruiter' %}selected{% endif %}>Recruiter</option>
-          <option value="admin" {% if selected_role == 'admin' %}selected{% endif %}>Admin</option>
-        </select>
+      <div class="col-md-4"><label class="form-label small mb-1">Search</label><input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Name, email, username, or phone"></div>
+      <div class="col-md-2"><label class="form-label small mb-1">Role</label><select name="role" class="form-select form-select-sm"><option value="">All Roles</option><option value="student" {% if selected_role == 'student' %}selected{% endif %}>Student</option><option value="recruiter" {% if selected_role == 'recruiter' %}selected{% endif %}>Recruiter / Company</option><option value="admin" {% if selected_role == 'admin' %}selected{% endif %}>Admin</option></select></div>
+      <div class="col-md-2"><label class="form-label small mb-1">Method</label><select name="method" class="form-select form-select-sm"><option value="">All Methods</option><option value="email" {% if selected_method == 'email' %}selected{% endif %}>Email</option><option value="google" {% if selected_method == 'google' %}selected{% endif %}>Google</option></select></div>
+      <div class="col-md-2"><label class="form-label small mb-1">Status</label><select name="active" class="form-select form-select-sm"><option value="">All</option><option value="1" {% if selected_active == '1' %}selected{% endif %}>Active</option><option value="0" {% if selected_active == '0' %}selected{% endif %}>Inactive</option></select></div>
+      <div class="col-md-2 d-flex gap-1">
+        <button type="submit" class="btn btn-primary btn-sm flex-fill">Filter</button>
+        {% if q or selected_role or selected_method or selected_active %}<a href="{% url 'adminapp:users' %}" class="btn btn-outline-secondary btn-sm">Reset</a>{% endif %}
       </div>
-      <div class="col-md-3">
-        <label class="form-label small mb-1">Account Status</label>
-        <select name="active" class="form-select form-select-sm">
-          <option value="">All</option>
-          <option value="1" {% if selected_active == '1' %}selected{% endif %}>Active</option>
-          <option value="0" {% if selected_active == '0' %}selected{% endif %}>Inactive</option>
-        </select>
-      </div>
-      <div class="col-md-2"><button type="submit" class="btn btn-primary btn-sm w-100">Filter</button></div>
     </form>
   </div>
 
-  <div class="co-card p-3">
+  <!-- Users Table -->
+  <div class="co-card p-3 mb-4">
     <div class="table-responsive">
       <table class="table table-hover align-middle mb-0">
-        <thead><tr><th>User</th><th>Email</th><th>Role</th><th>Status</th><th>Joined</th><th>Last Login</th><th>Action</th></tr></thead>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>User</th>
+            <th>Email / Phone</th>
+            <th>Role</th>
+            <th>Method</th>
+            <th>Registered</th>
+            <th>Last Login</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
         <tbody>
-          {% for u in users %}
+          {% for u in page_obj %}
             <tr>
-              <td><strong>{{ u.get_full_name|default:u.username }}</strong><div class="small text-muted">@{{ u.username }}</div></td>
-              <td class="small">{{ u.email }}</td>
-              <td><span class="badge bg-primary-subtle text-primary">{{ u.profile.get_role_display|default:"User" }}</span></td>
+              <td class="small text-muted">#{{ u.id }}</td>
               <td>
-                {% if u.is_active %}<span class="badge bg-success-subtle text-success">Active</span>
-                {% else %}<span class="badge bg-danger-subtle text-danger">Inactive</span>{% endif %}
+                <div class="d-flex align-items-center gap-2">
+                  {% if u.profile.avatar_src %}
+                    <img src="{{ u.profile.avatar_src }}" alt="{{ u.username }}" class="ad-table-logo rounded-circle" referrerpolicy="no-referrer">
+                  {% else %}
+                    <span class="ad-table-initials rounded-circle" style="background:#2563eb;">{{ u.first_name|default:u.username|slice:":2"|upper }}</span>
+                  {% endif %}
+                  <div>
+                    <strong>{{ u.profile.display_full_name|default:u.username }}</strong>
+                    <div class="small text-muted">@{{ u.username }}</div>
+                  </div>
+                </div>
+              </td>
+              <td class="small">
+                <div>{{ u.email }}</div>
+                <div class="text-muted">{{ u.profile.phone|default:"—" }}</div>
+              </td>
+              <td><span class="badge {% if u.profile.role == 'admin' %}bg-danger-subtle text-danger{% elif u.profile.role == 'recruiter' %}bg-primary-subtle text-primary{% else %}bg-info-subtle text-info-emphasis{% endif %}">{{ u.profile.get_role_display|default:"Student" }}</span></td>
+              <td class="small">
+                {% if u.profile.is_google_account or u.profile.registration_method == 'google' %}
+                  <span class="badge bg-warning-subtle text-warning-emphasis">Google</span>
+                {% else %}
+                  <span class="badge bg-light text-dark border">Email</span>
+                {% endif %}
               </td>
               <td class="small text-muted">{{ u.date_joined|date:"d M Y" }}</td>
-              <td class="small text-muted">{{ u.last_login|date:"d M Y, H:i"|default:"Never" }}</td>
+              <td class="small text-muted">{% if u.last_login %}{{ u.last_login|date:"d M Y, H:i" }}{% else %}Never{% endif %}</td>
+              <td>{% if u.is_active %}<span class="badge bg-success-subtle text-success">Active</span>{% else %}<span class="badge bg-danger-subtle text-danger">Inactive</span>{% endif %}</td>
               <td>
-                {% if u.pk != request.user.pk %}
-                  <form method="post" class="d-flex gap-1">
-                    {% csrf_token %}
-                    <input type="hidden" name="user_id" value="{{ u.id }}">
-                    <input type="text" name="reason" class="form-control form-control-sm" style="max-width:130px;" placeholder="Reason (opt)">
-                    <button type="submit" class="btn btn-sm {% if u.is_active %}btn-outline-danger{% else %}btn-outline-success{% endif %}">
-                      {% if u.is_active %}Deactivate{% else %}Activate{% endif %}
-                    </button>
-                  </form>
-                {% else %}
-                  <span class="small text-muted">Current Admin</span>
-                {% endif %}
+                <div class="ad-compact-actions">
+                  <a href="{% url 'adminapp:user_detail' u.id %}" class="btn btn-sm btn-outline-primary">View Details</a>
+                  {% if u.id != request.user.id %}
+                    <form method="post" data-confirm="{% if u.is_active %}Deactivate{% else %}Activate{% endif %} user {{ u.username }}?">
+                      {% csrf_token %}
+                      <input type="hidden" name="user_id" value="{{ u.id }}">
+                      <button type="submit" class="btn btn-sm {% if u.is_active %}btn-outline-warning{% else %}btn-outline-success{% endif %}">{% if u.is_active %}Deactivate{% else %}Activate{% endif %}</button>
+                    </form>
+                  {% endif %}
+                </div>
               </td>
             </tr>
           {% empty %}
-            <tr><td colspan="7" class="text-center text-muted py-4">No matching users found.</td></tr>
+            <tr><td colspan="9" class="text-center text-muted py-4">No users matched your filters.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if page_obj.paginator.num_pages > 1 %}
+      <nav class="mt-3"><ul class="pagination pagination-sm mb-0">{% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}&q={{ q }}&role={{ selected_role }}&method={{ selected_method }}&active={{ selected_active }}">Prev</a></li>{% endif %}<li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>{% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}&q={{ q }}&role={{ selected_role }}&method={{ selected_method }}&active={{ selected_active }}">Next</a></li>{% endif %}</ul></nav>
+    {% endif %}
+  </div>
+
+  <!-- Recent Login History -->
+  <div class="co-card p-3">
+    <h2 class="h6 fw-bold mb-2">Recent Login History</h2>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead><tr><th>User / Email</th><th>Method</th><th>Status</th><th>Browser / Device</th><th>IP</th><th>Timestamp</th></tr></thead>
+        <tbody>
+          {% for lh in recent_logins %}
+            <tr>
+              <td class="small">{% if lh.user %}<a href="{% url 'adminapp:user_detail' lh.user.id %}" class="fw-semibold text-decoration-none">{{ lh.user.username }}</a>{% else %}{{ lh.attempted_email|default:"—" }}{% endif %}</td>
+              <td class="small text-capitalize">{{ lh.login_method }}</td>
+              <td><span class="badge {% if lh.status == 'Success' %}bg-success-subtle text-success{% else %}bg-danger-subtle text-danger{% endif %}">{{ lh.status }}</span></td>
+              <td class="small text-muted">{{ lh.browser_info }} / {{ lh.device_info }}</td>
+              <td class="small text-muted">{{ lh.ip_address|default:"—" }}</td>
+              <td class="small text-muted">{{ lh.created_at|date:"d M Y, H:i" }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="6" class="text-center text-muted py-3">No login events recorded yet.</td></tr>
           {% endfor %}
         </tbody>
       </table>

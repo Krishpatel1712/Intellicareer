@@ -3,6 +3,23 @@
 {% block title %}Dashboard — {{ company.company_name }} | IntelliCareer{% endblock %}
 
 {% block content %}
+  <!-- Verification Status Alert (if not Approved) -->
+  {% if not company_is_approved %}
+    <div class="alert {% if company_verification_status == 'Rejected' %}alert-danger{% else %}alert-warning{% endif %} d-flex align-items-start gap-2 mb-4" role="alert">
+      <i class="bi bi-shield-exclamation fs-5"></i>
+      <div>
+        <strong>Company Verification Status: {{ company_verification_status }}</strong>
+        <div class="small">
+          {% if company_verification_status == 'Rejected' %}
+            Your company verification was rejected. Please contact support or update your company profile details.
+          {% else %}
+            Your company registration is awaiting admin verification. Publishing new jobs and internships will be unlocked once approved.
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  {% endif %}
+
   <!-- Hero Greeting & Quick Actions -->
   <div class="co-hero-banner mb-4 d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
     <div>

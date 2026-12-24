@@ -6,10 +6,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}IntelliCareer — Job, Internship &amp; Career Guidance Platform{% endblock %}</title>
   <meta name="description" content="Discover the right opportunities, develop your skills, and take the next step toward your professional future with IntelliCareer.">
+  <link rel="icon" type="image/svg+xml" href="{% static 'accountapp/images/favicon.svg' %}">
+  <link rel="icon" type="image/png" sizes="32x32" href="{% static 'accountapp/images/favicon-32x32.png' %}">
+  <link rel="shortcut icon" href="{% static 'accountapp/images/favicon.ico' %}">
+  <link rel="apple-touch-icon" sizes="180x180" href="{% static 'accountapp/images/apple-touch-icon.png' %}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'accountapp/css/style.css' %}?v=3.0">
+  <link rel="stylesheet" href="{% static 'accountapp/css/style.css' %}?v=3.2">
 </head>
 <body>
   <!-- ========== SECTION 1: STICKY NAVBAR ========== -->
@@ -28,11 +32,10 @@
           <span>Intelli<span class="brand-accent">Career</span></span>
         </a>
 
-        <!-- Center Navigation (Role-based, preserving existing UI classes) -->
+        <!-- Center Navigation (Role-based, no Home icon or Home text link) -->
         <nav aria-label="Primary Navigation">
           <ul class="nav-links">
             {% if nav_role == 'student' %}
-              <li><a href="{% url 'accountapp:home' %}" class="nav-link {% if active_nav == 'home' %}active{% endif %}">Home</a></li>
               <li><a href="{% url 'studentapp:dashboard' %}" class="nav-link">Dashboard</a></li>
               <li><a href="{% url 'studentapp:find_jobs' %}" class="nav-link {% if active_nav == 'jobs' %}active{% endif %}">Find Jobs</a></li>
               <li><a href="{% url 'studentapp:find_internships' %}" class="nav-link {% if active_nav == 'internships' %}active{% endif %}">Find Internships</a></li>
@@ -56,11 +59,11 @@
               <li><a href="{% url 'adminapp:contact_messages' %}" class="nav-link">Contact Messages</a></li>
               <li><a href="{% url 'adminapp:reports' %}" class="nav-link">Reports</a></li>
             {% else %}
-              <li><a href="{% url 'accountapp:home' %}" class="nav-link {% if active_nav == 'home' %}active{% endif %}">Home</a></li>
               <li><a href="{% url 'accountapp:about' %}" class="nav-link {% if active_nav == 'about' %}active{% endif %}">About Us</a></li>
               <li><a href="{% url 'accountapp:home' %}#featured-companies" class="nav-link">Companies</a></li>
               <li><a href="{% url 'accountapp:jobs' %}" class="nav-link {% if active_nav == 'jobs' %}active{% endif %}">Jobs</a></li>
               <li><a href="{% url 'accountapp:internships' %}" class="nav-link {% if active_nav == 'internships' %}active{% endif %}">Internships</a></li>
+              <li><a href="{% url 'accountapp:career_guidance' %}" class="nav-link {% if active_nav == 'guidance' %}active{% endif %}">Services</a></li>
               <li><a href="{% url 'accountapp:contact' %}" class="nav-link {% if active_nav == 'contact' %}active{% endif %}">Contact Us</a></li>
             {% endif %}
           </ul>
@@ -98,7 +101,6 @@
       <div class="container">
         <ul class="mobile-nav-list">
           {% if nav_role == 'student' %}
-            <li><a href="{% url 'accountapp:home' %}">Home</a></li>
             <li><a href="{% url 'studentapp:dashboard' %}">Dashboard</a></li>
             <li><a href="{% url 'studentapp:find_jobs' %}">Find Jobs</a></li>
             <li><a href="{% url 'studentapp:find_internships' %}">Find Internships</a></li>
@@ -122,11 +124,11 @@
             <li><a href="{% url 'adminapp:contact_messages' %}">Contact Messages</a></li>
             <li><a href="{% url 'adminapp:reports' %}">Reports</a></li>
           {% else %}
-            <li><a href="{% url 'accountapp:home' %}">Home</a></li>
             <li><a href="{% url 'accountapp:about' %}">About Us</a></li>
             <li><a href="{% url 'accountapp:home' %}#featured-companies">Companies</a></li>
             <li><a href="{% url 'accountapp:jobs' %}">Jobs</a></li>
             <li><a href="{% url 'accountapp:internships' %}">Internships</a></li>
+            <li><a href="{% url 'accountapp:career_guidance' %}">Services</a></li>
             <li><a href="{% url 'accountapp:contact' %}">Contact Us</a></li>
           {% endif %}
         </ul>
