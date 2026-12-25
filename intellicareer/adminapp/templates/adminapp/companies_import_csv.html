@@ -1,0 +1,228 @@
+{% extends 'adminapp/base.html' %}
+
+{% block title %}Import Companies from CSV — Admin Console{% endblock %}
+
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+      <a href="{% url 'adminapp:companies' %}" class="small text-decoration-none d-inline-block mb-1">&larr; Back to Companies Management</a>
+      <h1 class="h3 fw-bold mb-1">Import Companies from CSV</h1>
+      <p class="text-muted small mb-0">Upload, validate, and preview multiple company records before saving them to the database.</p>
+    </div>
+    <a href="{% url 'adminapp:companies_sample_csv' %}" class="btn btn-sm btn-outline-primary">
+      <i class="bi bi-download me-1"></i> Download Sample CSV
+    </a>
+  </div>
+
+  {% if stage == 'results' and import_summary %}
+    <!-- Step 3: Import Results Summary -->
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-md-3"><div class="ad-kpi-primary"><div class="kpi-label">Total Rows</div><div class="kpi-value">{{ import_summary.total_rows }}</div></div></div>
+      <div class="col-6 col-md-3"><div class="kpi-tile green"><div class="kpi-label">Successfully Imported</div><div class="kpi-value">{{ import_summary.imported_count }}</div></div></div>
+      <div class="col-6 col-md-3"><div class="kpi-tile amber"><div class="kpi-label">Skipped Duplicates</div><div class="kpi-value">{{ import_summary.skipped_duplicates }}</div></div></div>
+      <div class="col-6 col-md-3"><div class="kpi-tile red"><div class="kpi-label">Failed Records</div><div class="kpi-value">{{ import_summary.failed_count }}</div></div></div>
+    </div>
+
+    <div class="co-card p-4">
+      <h2 class="h6 fw-bold mb-2">Import Complete</h2>
+      <p class="text-muted small mb-3">
+        Imported companies are saved with <strong>Pending</strong> verification status and unusable passwords.
+        They will appear in the public Companies Directory once approved by an administrator.
+      </p>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'adminapp:companies' %}" class="btn btn-primary btn-sm">Go to Companies Management</a>
+        <a href="{% url 'adminapp:companies_import_csv' %}" class="btn btn-outline-primary btn-sm">Import Another CSV</a>
+        {% if has_error_report %}
+          <a href="{% url 'adminapp:companies_import_errors_csv' %}" class="btn btn-outline-danger btn-sm">
+            <i class="bi bi-file-earmark-arrow-down me-1"></i> Download Error Report (CSV)
+          </a>
+        {% endif %}
+      </div>
+    </div>
+
+  {% elif stage == 'preview' and preview_summary %}
+    <!-- Step 2: Validation Preview Table -->
+    <div class="row g-3 mb-3">
+      <div class="col-6 col-md"><div class="ad-kpi-primary"><div class="kpi-label">Total CSV Rows</div><div class="kpi-value">{{ preview_summary.total_rows }}</div></div></div>
+      <div class="col-6 col-md"><div class="kpi-tile green"><div class="kpi-label">Valid Records</div><div class="kpi-value">{{ preview_summary.valid_count }}</div></div></div>
+      <div class="col-6 col-md"><div class="kpi-tile amber"><div class="kpi-label">Duplicates</div><div class="kpi-value">{{ preview_summary.duplicate_count }}</div></div></div>
+      <div class="col-6 col-md"><div class="kpi-tile red"><div class="kpi-label">Invalid Records</div><div class="kpi-value">{{ preview_summary.invalid_count }}</div></div></div>
+      <div class="col-12 col-md"><div class="kpi-tile sky"><div class="kpi-label">Ready to Import</div><div class="kpi-value">{{ preview_summary.ready_count }}</div></div></div>
+    </div>
+
+    <div class="co-card p-3 mb-3">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div>
+          <h2 class="h6 fw-bold mb-0">Validation Preview — {{ preview_filename }}</h2>
+          <div class="small text-muted">Review every row before confirming. Only <strong>Valid</strong> records will be imported.</div>
+        </div>
+        <div class="d-flex gap-2">
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="cancel">
+            <button type="submit" class="btn btn-outline-secondary btn-sm">Cancel</button>
+          </form>
+          <form method="post" id="confirmImportForm">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="confirm">
+            <button type="submit" class="btn btn-success btn-sm" id="confirmImportBtn" {% if preview_summary.ready_count == 0 %}disabled{% endif %}>
+              <i class="bi bi-check2-circle me-1"></i> Confirm Import ({{ preview_summary.ready_count }})
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+          <thead>
+            <tr>
+              <th>Row</th>
+              <th>Company</th>
+              <th>Email</th>
+              <th>Industry</th>
+              <th>Location</th>
+              <th>Size</th>
+              <th>Status</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in preview_rows %}
+              <tr>
+                <td class="text-muted">{{ row.row_num }}</td>
+                <td class="fw-semibold">{{ row.company_name|default:"—" }}</td>
+                <td>{{ row.email|default:"—" }}</td>
+                <td>{{ row.industry|default:"—" }}</td>
+                <td>{{ row.location|default:row.city|default:"—" }}</td>
+                <td>{{ row.company_size|default:"—" }}</td>
+                <td>
+                  {% if row.status == 'valid' %}
+                    <span class="badge bg-success-subtle text-success">Valid</span>
+                  {% elif row.status == 'duplicate' %}
+                    <span class="badge bg-warning-subtle text-warning-emphasis">Duplicate</span>
+                  {% else %}
+                    <span class="badge bg-danger-subtle text-danger">Invalid</span>
+                  {% endif %}
+                </td>
+                <td class="text-muted">{{ row.reason }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  {% else %}
+    <!-- Step 1: CSV Upload Form -->
+    <div class="row g-3">
+      <div class="col-lg-7">
+        <div class="co-card p-4">
+          <h2 class="h6 fw-bold mb-3">Upload CSV File</h2>
+          <form method="post" enctype="multipart/form-data" id="csvUploadForm" novalidate>
+            {% csrf_token %}
+            <input type="hidden" name="action" value="upload">
+
+            <div class="ic-dropzone mb-3" id="csvDropzone">
+              <i class="bi bi-cloud-arrow-up fs-1 text-primary mb-2 d-block"></i>
+              <p class="fw-semibold mb-1">Drag &amp; drop your CSV file here</p>
+              <p class="text-muted small mb-3">Only <code>.csv</code> files (UTF-8 encoded) up to <strong>5 MB</strong></p>
+              <input type="file" name="csv_file" id="csvFileInput" accept=".csv,text/csv" class="d-none" required>
+              <button type="button" class="btn btn-outline-primary btn-sm" id="csvBrowseBtn">
+                <i class="bi bi-folder2-open me-1"></i> Browse File
+              </button>
+              <div class="mt-2 small fw-semibold text-success" id="csvSelectedName"></div>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+              <a href="{% url 'adminapp:companies' %}" class="btn btn-outline-secondary btn-sm">Cancel</a>
+              <button type="submit" class="btn btn-primary btn-sm" id="csvUploadBtn">
+                <i class="bi bi-search me-1"></i> Import Companies
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="col-lg-5">
+        <div class="co-card p-4 h-100">
+          <h2 class="h6 fw-bold mb-2">CSV Formatting Instructions</h2>
+          <ul class="small text-muted ps-3 mb-3">
+            <li class="mb-1"><strong>Required columns:</strong> <code>company_name</code>, <code>email</code> (alias: <code>company_email</code>).</li>
+            <li class="mb-1"><strong>Optional columns:</strong> <code>website</code>, <code>industry</code>, <code>company_type</code>, <code>description</code>, <code>location</code>, <code>city</code>, <code>state</code>, <code>country</code>, <code>company_size</code>, <code>phone</code>, <code>logo</code>.</li>
+            <li class="mb-1">Accepted company sizes: <code>1-10</code>, <code>11-50</code>, <code>51-200</code>, <code>201-500</code>, <code>500+</code>.</li>
+            <li class="mb-1">Duplicate company names or emails are skipped automatically.</li>
+            <li class="mb-1">Imported companies start with <strong>Pending</strong> approval and never auto-publish publicly.</li>
+            <li>Remote logo URLs are not downloaded for security reasons.</li>
+          </ul>
+          <a href="{% url 'adminapp:companies_sample_csv' %}" class="btn btn-outline-primary btn-sm w-100">
+            <i class="bi bi-download me-1"></i> Download Sample CSV
+          </a>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+
+  <style>
+    .ic-dropzone { border: 2px dashed #93c5fd; border-radius: 14px; background: #f8fbff; padding: 2.25rem 1.25rem; text-align: center; transition: background .15s ease, border-color .15s ease; }
+    .ic-dropzone.dragover { background: #eff6ff; border-color: #2563eb; }
+  </style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const dropzone = document.getElementById("csvDropzone");
+    const input = document.getElementById("csvFileInput");
+    const browseBtn = document.getElementById("csvBrowseBtn");
+    const nameEl = document.getElementById("csvSelectedName");
+    const uploadForm = document.getElementById("csvUploadForm");
+    const uploadBtn = document.getElementById("csvUploadBtn");
+    const confirmForm = document.getElementById("confirmImportForm");
+    const confirmBtn = document.getElementById("confirmImportBtn");
+
+    function showFile(file) {
+      if (!nameEl) return;
+      if (!file) { nameEl.textContent = ""; return; }
+      if (!file.name.toLowerCase().endsWith(".csv")) {
+        nameEl.className = "mt-2 small fw-semibold text-danger";
+        nameEl.textContent = "Please select a .csv file only.";
+        if (input) input.value = "";
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        nameEl.className = "mt-2 small fw-semibold text-danger";
+        nameEl.textContent = "File exceeds the 5 MB maximum size.";
+        if (input) input.value = "";
+        return;
+      }
+      nameEl.className = "mt-2 small fw-semibold text-success";
+      nameEl.textContent = "Selected: " + file.name + " (" + Math.ceil(file.size / 1024) + " KB)";
+    }
+
+    if (browseBtn && input) browseBtn.addEventListener("click", () => input.click());
+    if (input) input.addEventListener("change", () => showFile(input.files[0]));
+    if (dropzone && input) {
+      ["dragenter", "dragover"].forEach((ev) => dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.add("dragover"); }));
+      ["dragleave", "drop"].forEach((ev) => dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.remove("dragover"); }));
+      dropzone.addEventListener("drop", (e) => {
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+          input.files = e.dataTransfer.files;
+          showFile(e.dataTransfer.files[0]);
+        }
+      });
+    }
+    if (uploadForm && uploadBtn) {
+      uploadForm.addEventListener("submit", () => {
+        uploadBtn.disabled = true;
+        uploadBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Validating CSV...';
+      });
+    }
+    if (confirmForm && confirmBtn) {
+      confirmForm.addEventListener("submit", () => {
+        confirmBtn.disabled = true;
+        confirmBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Importing...';
+      });
+    }
+  });
+</script>
+{% endblock %}

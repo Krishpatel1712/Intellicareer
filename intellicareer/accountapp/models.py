@@ -141,6 +141,13 @@ class Opportunity(models.Model):
     )
     slug = models.SlugField(max_length=140, unique=True)
     title = models.CharField(max_length=150)
+    company_profile = models.ForeignKey(
+        "companyapp.CompanyProfile",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="opportunities",
+    )
     company = models.CharField(max_length=150)
     company_initials = models.CharField(max_length=4, blank=True)
     logo_bg = models.CharField(max_length=20, default="#2563EB")
@@ -207,6 +214,14 @@ class Opportunity(models.Model):
         return f"{self.title} — {self.company} ({self.get_opportunity_type_display()})"
 
     def save(self, *args, **kwargs):
+        # Always attach to the poster's single centralized CompanyProfile (never create duplicates)
+        if not self.company_profile_id and self.posted_by_id:
+            from companyapp.models import CompanyProfile
+            cp = CompanyProfile.objects.filter(user_id=self.posted_by_id).first()
+            if cp:
+                self.company_profile = cp
+        if self.company_profile_id and self.company_profile:
+            self.company = self.company_profile.company_name
         if not self.slug:
             base = slugify(f"{self.title}-{self.company}")[:120] or "opportunity"
             slug = base
@@ -424,16 +439,24 @@ class LoginHistory(models.Model):
 
     METHOD_EMAIL = "email"
     METHOD_GOOGLE = "google"
+    METHOD_OTP = "otp"
     METHOD_CHOICES = [
         (METHOD_EMAIL, "Email"),
         (METHOD_GOOGLE, "Google"),
+        (METHOD_OTP, "Email OTP"),
     ]
 
     STATUS_SUCCESS = "Success"
     STATUS_FAILED = "Failed"
+    STATUS_LOCKED = "Locked"
+    STATUS_SUSPICIOUS = "Suspicious"
+    STATUS_LOGOUT = "Logout"
     STATUS_CHOICES = [
         (STATUS_SUCCESS, "Success"),
         (STATUS_FAILED, "Failed"),
+        (STATUS_LOCKED, "Locked"),
+        (STATUS_SUSPICIOUS, "Suspicious"),
+        (STATUS_LOGOUT, "Logout"),
     ]
 
     user = models.ForeignKey(
@@ -497,3 +520,41 @@ class RegistrationHistory(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user.username} via {self.registration_method} ({self.verification_status})"
+
+
+class UserSession(models.Model):
+    """Tracks active authenticated sessions securely without exposing raw session keys.
+
+    Stores only the SHA-256 hash of Django's session key so a read-only dump never leaks live session tokens.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="tracked_sessions",
+    )
+    session_key_hash = models.CharField(max_length=64, unique=True, db_index=True)
+    session_key_prefix = models.CharField(max_length=6, blank=True)
+    login_method = models.CharField(
+        max_length=20,
+        choices=LoginHistory.METHOD_CHOICES,
+        default=LoginHistory.METHOD_EMAIL,
+    )
+    browser_info = models.CharField(max_length=120, blank=True)
+    device_info = models.CharField(max_length=120, blank=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    location = models.CharField(max_length=120, blank=True, default="Unknown")
+    is_remembered = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_active_at = models.DateTimeField(auto_now=True, db_index=True)
+    expires_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    logged_out_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-last_active_at"]
+        indexes = [models.Index(fields=["user", "is_active", "last_active_at"])]
+
+    def __str__(self) -> str:
+        state = "Active" if self.is_active else "Ended"
+        return f"{self.user.username} — {self.browser_info} / {self.device_info} ({state})"

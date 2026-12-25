@@ -1,0 +1,110 @@
+{% extends 'accountapp/base.html' %}
+
+{% block title %}Security &amp; Active Sessions — IntelliCareer{% endblock %}
+
+{% block content %}
+  <section style="padding: 2.5rem 0 4rem; background:#f8fafc; min-height:70vh;">
+    <div class="container" style="max-width: 1080px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; margin-bottom:1.75rem;">
+        <div>
+          <a href="{{ back_url }}" class="auth-link" style="display:inline-block; margin-bottom:.4rem;">&larr; {{ back_label }}</a>
+          <h1 style="font-family:'Poppins',sans-serif; font-size:1.75rem; font-weight:700; margin:0; color:#0f172a;">Security &amp; Login Activity</h1>
+          <p style="margin:.25rem 0 0; color:#64748b; font-size:.94rem;">Manage active sessions, terminate unrecognized devices, and inspect your login history.</p>
+        </div>
+        <form method="post" action="{% url 'accountapp:logout_all_devices' %}" onsubmit="return confirm('Sign out from ALL devices including this browser?');">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-outline" style="border-color:#dc2626; color:#dc2626;">Logout From All Devices</button>
+        </form>
+      </div>
+
+      <!-- Active Login Sessions -->
+      <div style="background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:1.5rem; margin-bottom:1.5rem; box-shadow:0 4px 16px rgba(15,23,42,.04);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:.5rem;">
+          <h2 style="font-size:1.1rem; font-weight:700; margin:0; color:#0f172a;">Active Login Sessions ({{ sessions|length }})</h2>
+          <span style="font-size:.8rem; color:#64748b;">Remember Me keeps sessions active for up to 30 days.</span>
+        </div>
+
+        {% if sessions %}
+          <div style="display:grid; gap:.85rem;">
+            {% for s in sessions %}
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap; padding:1rem; border:1px solid {% if s.is_current %}#93c5fd{% else %}#e2e8f0{% endif %}; border-radius:12px; background:{% if s.is_current %}#f8fbff{% else %}#fff{% endif %};">
+                <div>
+                  <div style="display:flex; align-items:center; gap:.5rem; flex-wrap:wrap;">
+                    <strong style="color:#0f172a;">{{ s.browser_info|default:"Browser" }} on {{ s.device_info|default:"Device" }}</strong>
+                    {% if s.is_current %}
+                      <span style="font-size:.72rem; font-weight:700; color:#1d4ed8; background:#dbeafe; padding:.18rem .55rem; border-radius:999px;">This Device</span>
+                    {% endif %}
+                    {% if s.is_remembered %}
+                      <span style="font-size:.72rem; font-weight:600; color:#047857; background:#ecfdf5; padding:.18rem .55rem; border-radius:999px;">30-Day Persistent</span>
+                    {% else %}
+                      <span style="font-size:.72rem; font-weight:600; color:#475569; background:#f1f5f9; padding:.18rem .55rem; border-radius:999px;">Browser Session</span>
+                    {% endif %}
+                  </div>
+                  <div style="font-size:.84rem; color:#64748b; margin-top:.3rem;">
+                    <span>Location: <strong>{{ s.location|default:"Unknown" }}</strong></span>
+                    &middot;
+                    <span>Method: <strong>{{ s.get_login_method_display }}</strong></span>
+                    &middot;
+                    <span>Last active: <strong>{{ s.last_active_at|date:"d M Y, H:i" }}</strong></span>
+                    {% if s.ip_address %}&middot; <span>IP: {{ s.ip_address }}</span>{% endif %}
+                  </div>
+                </div>
+                <form method="post" action="{% url 'accountapp:terminate_session' s.id %}" onsubmit="return confirm('Terminate this session?');">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-outline" style="border-color:#dc2626; color:#dc2626;">
+                    {% if s.is_current %}Sign Out{% else %}Terminate{% endif %}
+                  </button>
+                </form>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p style="color:#64748b; margin:0; font-size:.92rem;">No tracked active sessions yet. Sessions appear automatically after signing in.</p>
+        {% endif %}
+      </div>
+
+      <!-- Login Activity History -->
+      <div style="background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:1.5rem; box-shadow:0 4px 16px rgba(15,23,42,.04);">
+        <h2 style="font-size:1.1rem; font-weight:700; margin:0 0 1rem; color:#0f172a;">Recent Login Activity</h2>
+        {% if login_history %}
+          <div style="overflow-x:auto;">
+            <table style="width:100%; border-collapse:collapse; font-size:.88rem;">
+              <thead>
+                <tr style="border-bottom:2px solid #e2e8f0; text-align:left; color:#475569;">
+                  <th style="padding:.65rem .75rem;">Date &amp; Time</th>
+                  <th style="padding:.65rem .75rem;">Event</th>
+                  <th style="padding:.65rem .75rem;">Method</th>
+                  <th style="padding:.65rem .75rem;">Browser / Device</th>
+                  <th style="padding:.65rem .75rem;">IP Address</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in login_history %}
+                  <tr style="border-bottom:1px solid #f1f5f9;">
+                    <td style="padding:.65rem .75rem; color:#334155; white-space:nowrap;">{{ row.created_at|date:"d M Y, H:i" }}</td>
+                    <td style="padding:.65rem .75rem;">
+                      {% if row.status == 'Success' %}
+                        <span style="font-size:.75rem; font-weight:700; color:#047857; background:#ecfdf5; padding:.2rem .55rem; border-radius:999px;">Success</span>
+                      {% elif row.status == 'Logout' %}
+                        <span style="font-size:.75rem; font-weight:700; color:#334155; background:#f1f5f9; padding:.2rem .55rem; border-radius:999px;">Logout</span>
+                      {% elif row.status == 'Locked' %}
+                        <span style="font-size:.75rem; font-weight:700; color:#b45309; background:#fffbeb; padding:.2rem .55rem; border-radius:999px;">Locked</span>
+                      {% else %}
+                        <span style="font-size:.75rem; font-weight:700; color:#dc2626; background:#fef2f2; padding:.2rem .55rem; border-radius:999px;">{{ row.status }}</span>
+                      {% endif %}
+                    </td>
+                    <td style="padding:.65rem .75rem; color:#475569;">{{ row.get_login_method_display }}</td>
+                    <td style="padding:.65rem .75rem; color:#334155;">{{ row.browser_info|default:"Unknown" }} / {{ row.device_info|default:"Unknown" }}</td>
+                    <td style="padding:.65rem .75rem; color:#64748b; font-family:monospace; font-size:.82rem;">{{ row.ip_address|default:"—" }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p style="color:#64748b; margin:0; font-size:.92rem;">No login activity recorded yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+{% endblock %}

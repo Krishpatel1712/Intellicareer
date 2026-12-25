@@ -7,8 +7,24 @@ from .models import (
     CompanyVerificationRecord,
     ContentReport,
     DirectoryCompany,
+    EmailConfiguration,
+    EmailConfigurationHistory,
     JobModerationRecord,
 )
+
+
+@admin.register(EmailConfiguration)
+class EmailConfigurationAdmin(admin.ModelAdmin):
+    list_display = ("sender_email", "smtp_host", "smtp_port", "use_tls", "is_active", "last_test_status", "updated_at")
+    list_filter = ("is_active", "use_tls", "last_test_status")
+    exclude = ("encrypted_app_password",)
+
+
+@admin.register(EmailConfigurationHistory)
+class EmailConfigurationHistoryAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "admin_user", "previous_sender_email", "new_sender_email", "test_status")
+    list_filter = ("test_status",)
+    readonly_fields = ("admin_user", "previous_sender_email", "new_sender_email", "smtp_host", "smtp_port", "use_tls", "test_status", "notes", "created_at")
 
 
 @admin.register(DirectoryCompany)

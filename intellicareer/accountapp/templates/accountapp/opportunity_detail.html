@@ -74,6 +74,30 @@
         </div>
 
         <aside>
+          {% if company_profile %}
+            <div class="panel" style="margin-bottom:1.15rem;">
+              <div style="display:flex;align-items:center;gap:.75rem;margin-bottom:.7rem;">
+                {% if company_profile.logo %}
+                  <img src="{{ company_profile.logo.url }}" alt="{{ company_profile.company_name }}" style="width:46px;height:46px;border-radius:10px;object-fit:cover;border:1px solid #e2e8f0;">
+                {% else %}
+                  <div class="company-logo" style="width:46px;height:46px;font-size:.95rem;background:{{ company_profile.logo_bg }};">{{ company_profile.initials }}</div>
+                {% endif %}
+                <div>
+                  <h3 style="margin:0;font-size:1rem;">{{ company_profile.company_name }}</h3>
+                  <small style="color:#64748b;">{{ company_profile.industry|default:"Technology" }}</small>
+                </div>
+              </div>
+              <div style="font-size:.86rem;color:#475569;display:grid;gap:.35rem;margin-bottom:.8rem;">
+                <div><strong>Location:</strong> {{ company_profile.display_location }}</div>
+                {% if company_profile.company_size %}<div><strong>Size:</strong> {{ company_profile.company_size }} employees</div>{% endif %}
+                {% if company_profile.company_email %}<div><strong>Email:</strong> {{ company_profile.company_email }}</div>{% endif %}
+                {% if company_profile.website_url %}<div><a href="{{ company_profile.website_url }}" target="_blank" rel="noopener noreferrer" class="card-link">Official Website &rarr;</a></div>{% endif %}
+              </div>
+              {% if company_profile.is_active and company_profile.verification_status == 'Approved' %}
+                <a href="{% url 'accountapp:company_detail' company_profile.id %}" class="btn btn-outline btn-sm" style="width:100%;">View Company Profile</a>
+              {% endif %}
+            </div>
+          {% endif %}
           <div class="panel">
             <h3>Apply for This {% if kind == 'job' %}Job{% else %}Internship{% endif %}</h3>
             {% if not user.is_authenticated %}

@@ -1,0 +1,68 @@
+{% extends 'accountapp/auth_base.html' %}
+
+{% block title %}Verify Login — IntelliCareer{% endblock %}
+
+{% block content %}
+  <section class="auth-page-section">
+    <div class="container" style="max-width: 500px;">
+      <div class="ic-sec-card">
+        <div class="ic-sec-icon" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+        </div>
+        <h1>Security Verification</h1>
+        <p class="subtitle">We noticed unusual login activity. Enter the 6-digit verification code sent to <strong>{{ masked_email }}</strong>.</p>
+
+        <form method="post" id="otpVerifyForm" novalidate>
+          {% csrf_token %}
+          <div class="form-group">
+            <label for="otpCodeInput">6-Digit Verification Code</label>
+            <input
+              id="otpCodeInput"
+              name="otp_code"
+              type="text"
+              inputmode="numeric"
+              pattern="[0-9]{6}"
+              maxlength="6"
+              class="form-control ic-otp-input"
+              required
+              autocomplete="one-time-code"
+              placeholder="000000"
+            >
+            <span class="form-hint">Codes expire in 5 minutes and can only be used once.</span>
+          </div>
+          <button type="submit" class="btn btn-primary btn-lg" style="width:100%;" id="otpVerifyBtn">Verify &amp; Sign In</button>
+        </form>
+
+        <div class="ic-otp-footer">
+          <form method="post" action="{% url 'accountapp:login_otp_resend' %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline btn-sm">Resend Code</button>
+          </form>
+          <a href="{% url 'accountapp:login' %}" class="auth-link">Back to Login</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <style>
+    .ic-sec-card { background:#fff; border:1px solid #e2e8f0; border-radius:20px; padding:2.2rem; box-shadow:0 20px 50px rgba(15,23,42,.08); text-align:center; }
+    .ic-sec-icon { width:56px; height:56px; margin:0 auto 1rem; border-radius:16px; display:flex; align-items:center; justify-content:center; background:#eff6ff; color:#2563eb; }
+    .ic-sec-card h1 { font-family:'Poppins',sans-serif; font-size:1.45rem; font-weight:700; margin:0 0 .4rem; color:#0f172a; }
+    .ic-sec-card .subtitle { color:#64748b; font-size:.92rem; margin:0 0 1.4rem; }
+    .ic-sec-card .form-group { text-align:left; }
+    .ic-otp-input { text-align:center; font-size:1.45rem; font-weight:700; letter-spacing:.35em; font-family:monospace; }
+    .ic-otp-footer { display:flex; align-items:center; justify-content:space-between; margin-top:1.25rem; padding-top:1rem; border-top:1px solid #e2e8f0; }
+  </style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const f = document.getElementById("otpVerifyForm");
+    const b = document.getElementById("otpVerifyBtn");
+    if (f && b) {
+      f.addEventListener("submit", () => { b.disabled = true; b.textContent = "Verifying..."; });
+    }
+  });
+</script>
+{% endblock %}

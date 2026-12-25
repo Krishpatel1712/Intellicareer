@@ -15,6 +15,7 @@ urlpatterns = [
     path("internships/", views.internships_view, name="internships"),
     path("internships/<slug:slug>/", views.internship_detail_view, name="internship_detail"),
     path("apply/<str:kind>/<slug:slug>/", views.apply_login_prompt_view, name="apply_redirect"),
+    path("companies/", views.companies_list_view, name="companies"),
     path("companies/ahmedabad/", views.ahmedabad_directory_public_view, name="ahmedabad_directory"),
     path("companies/<int:company_id>/", views.company_public_detail_view, name="company_detail"),
     path("career-guidance/", views.career_guidance_view, name="career_guidance"),
@@ -25,10 +26,17 @@ urlpatterns = [
 
     # Authentication & Onboarding
     path("login/", views.login_view, name="login"),
+    path("login/verify-otp/", views.login_otp_verify_view, name="login_otp_verify"),
+    path("login/verify-otp/resend/", views.login_otp_resend_view, name="login_otp_resend"),
     path("signup/", views.signup_view, name="signup"),
     path("logout/", views.logout_view, name="logout"),
     path("verify-email/", views.verify_email_view, name="verify_email"),
     path("verify-email/resend/", views.resend_otp_view, name="resend_otp"),
+    path("account/security/", views.security_center_view, name="security_center"),
+    path("account/sessions/<int:session_id>/terminate/", views.terminate_session_view, name="terminate_session"),
+    path("account/sessions/logout-all/", views.logout_all_devices_view, name="logout_all_devices"),
+    path("account/session/status/", views.session_status_view, name="session_status"),
+    path("account/session/extend/", views.session_extend_view, name="session_extend"),
     path("auth/google/", views.google_oauth_view, name="google_oauth"),
     path("auth/google/callback/", views.google_oauth_callback_view, name="google_oauth_callback"),
     path("auth/google/role/", views.google_select_role_view, name="google_select_role"),
@@ -50,6 +58,7 @@ urlpatterns = [
         ),
         name="forgot_password",
     ),
+    path("forgot-password/otp/", views.forgot_password_otp_view, name="forgot_password_otp"),
     path(
         "forgot-password/done/",
         auth_views.PasswordResetDoneView.as_view(

@@ -3,18 +3,27 @@
 {% block title %}Email Configuration &amp; Testing — Admin Console{% endblock %}
 
 {% block content %}
-  <div class="mb-4">
-    <h1 class="h3 fw-bold mb-1">Email Configuration &amp; Testing</h1>
-    <p class="text-muted small mb-0">Inspect Gmail SMTP status and trigger a live test email. Credentials and App Passwords are never displayed.</p>
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1">Email Configuration &amp; Testing</h1>
+      <p class="text-muted small mb-0">Manage Gmail SMTP settings securely, test connectivity, and send live verification emails. App Passwords are encrypted and never displayed.</p>
+    </div>
+    <button type="button" class="btn btn-primary btn-sm" id="toggleEditSmtpBtn">
+      <i class="bi bi-pencil-square me-1"></i> Edit Email Configuration
+    </button>
   </div>
 
   <div class="row g-3 mb-4">
+    <!-- Left Column: Read-Only / Editable Gmail SMTP Settings -->
     <div class="col-lg-7">
-      <div class="co-card p-4 h-100">
+      <!-- Read-Only View -->
+      <div class="co-card p-4 mb-3" id="smtpReadonlyCard" {% if open_edit_mode %}hidden{% endif %}>
         <div class="d-flex justify-content-between align-items-center mb-3">
-          <h2 class="h6 fw-bold mb-0">Gmail SMTP Settings (Read-Only)</h2>
-          {% if smtp_configured %}
-            <span class="badge bg-success-subtle text-success">{{ config_status }}</span>
+          <h2 class="h6 fw-bold mb-0">Gmail SMTP Settings</h2>
+          {% if config_status == 'Configured' %}
+            <span class="badge bg-success-subtle text-success">Configured</span>
+          {% elif config_status == 'Error' %}
+            <span class="badge bg-danger-subtle text-danger">Error</span>
           {% else %}
             <span class="badge bg-warning-subtle text-warning-emphasis">{{ config_status }}</span>
           {% endif %}
@@ -25,21 +34,110 @@
             <tr><th class="small text-muted" style="width:40%;">SMTP Host</th><td class="small fw-semibold">{{ smtp_host }}</td></tr>
             <tr><th class="small text-muted">SMTP Port</th><td class="small fw-semibold">{{ smtp_port }}</td></tr>
             <tr><th class="small text-muted">TLS Status</th><td class="small">{% if smtp_tls %}<span class="badge bg-success-subtle text-success">Enabled</span>{% else %}<span class="badge bg-secondary-subtle text-secondary">Disabled</span>{% endif %}</td></tr>
-            <tr><th class="small text-muted">Configured Sender Email</th><td class="small fw-semibold">{{ smtp_sender }}</td></tr>
-            <tr><th class="small text-muted">Active Backend</th><td class="small"><code>{{ smtp_backend }}</code></td></tr>
-            <tr><th class="small text-muted">App Password</th><td class="small text-muted">•••••••••••• (Stored securely in .env — never exposed)</td></tr>
+            <tr><th class="small text-muted">Active Sender Email</th><td class="small fw-semibold">{{ smtp_sender }}</td></tr>
+            <tr><th class="small text-muted">Active Email Backend</th><td class="small"><code>{{ smtp_backend }}</code></td></tr>
+            <tr><th class="small text-muted">Configuration Source</th><td class="small"><span class="badge bg-light text-dark border">{{ smtp_source }}</span></td></tr>
+            <tr><th class="small text-muted">App Password</th><td class="small text-muted">•••••••••••• (Encrypted — never exposed)</td></tr>
+            <tr><th class="small text-muted">Last Successful Test</th><td class="small text-muted">{% if last_test_at %}{{ last_test_at|date:"d M Y, H:i" }} UTC{% elif last_result and last_result.ok %}{{ last_result.timestamp }}{% else %}—{% endif %}</td></tr>
+            <tr><th class="small text-muted">Last Test Status</th><td class="small">{% if last_test_status == 'Success' or last_result.ok %}<span class="badge bg-success-subtle text-success">Success</span>{% elif last_test_status == 'Failed' or last_result %}<span class="badge bg-danger-subtle text-danger">Failed</span>{% else %}<span class="text-muted">Not tested</span>{% endif %}</td></tr>
           </tbody>
         </table>
 
-        <form method="post">
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-outline-primary btn-sm" id="editFromCardBtn">
+            <i class="bi bi-pencil-square me-1"></i> Edit Email Configuration
+          </button>
+          <form method="post" class="smtp-action-form">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="test_connection">
+            <button type="submit" class="btn btn-outline-secondary btn-sm">
+              <i class="bi bi-plug me-1"></i> Test SMTP Connection
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Editable Form -->
+      <div class="co-card p-4 mb-3" id="smtpEditCard" {% if not open_edit_mode %}hidden{% endif %}>
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h2 class="h6 fw-bold mb-0">Edit Gmail SMTP Configuration</h2>
+          <span class="badge bg-info-subtle text-info-emphasis">Test Before Save</span>
+        </div>
+
+        <form method="post" id="smtpEditForm" novalidate>
           {% csrf_token %}
-          <button type="submit" class="btn btn-primary btn-sm">
+          <input type="hidden" name="from_edit_form" value="1">
+          <div class="row g-2 mb-3">
+            <div class="col-md-8">
+              <label for="smtpHost" class="form-label small fw-semibold">SMTP Host</label>
+              <input id="smtpHost" name="smtp_host" type="text" class="form-control form-control-sm" required value="{{ form_values.smtp_host|default:'smtp.gmail.com' }}" placeholder="smtp.gmail.com">
+            </div>
+            <div class="col-md-4">
+              <label for="smtpPort" class="form-label small fw-semibold">SMTP Port</label>
+              <input id="smtpPort" name="smtp_port" type="number" min="1" max="65535" class="form-control form-control-sm" required value="{{ form_values.smtp_port|default:587 }}" placeholder="587">
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label for="smtpSender" class="form-label small fw-semibold">Sender Gmail Address</label>
+            <input id="smtpSender" name="sender_email" type="email" class="form-control form-control-sm" required value="{{ form_values.sender_email|default:'' }}" placeholder="yourname@gmail.com" autocomplete="off">
+          </div>
+
+          <div class="mb-3">
+            <label for="smtpAppPw" class="form-label small fw-semibold">Gmail App Password</label>
+            <div class="input-group input-group-sm">
+              <input id="smtpAppPw" name="app_password" type="password" class="form-control" value="" placeholder="Enter new 16-character App Password (kept blank for security)" autocomplete="new-password">
+              <button class="btn btn-outline-secondary" type="button" id="toggleSmtpPw" aria-label="Show password">Show</button>
+            </div>
+            <div class="form-text small">Leave blank only if keeping the same sender address and existing encrypted password. Existing password is never displayed.</div>
+          </div>
+
+          <div class="form-check form-switch mb-3">
+            <input class="form-check-input" type="checkbox" role="switch" id="smtpTls" name="use_tls" {% if form_values.use_tls %}checked{% endif %}>
+            <label class="form-check-label small fw-semibold" for="smtpTls">Enable TLS Encryption (recommended for port 587)</label>
+          </div>
+
+          <div class="d-flex flex-wrap gap-2">
+            <button type="submit" name="action" value="save_config" class="btn btn-primary btn-sm" id="saveSmtpBtn">
+              <i class="bi bi-check2-circle me-1"></i> Save Configuration
+            </button>
+            <button type="submit" name="action" value="test_connection" class="btn btn-outline-primary btn-sm" id="testConnFormBtn">
+              <i class="bi bi-plug me-1"></i> Test SMTP Connection
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="cancelEditSmtpBtn">
+              Cancel Changes
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Separate Send Test Email Form -->
+      <div class="co-card p-4">
+        <h2 class="h6 fw-bold mb-2">Send Test Email</h2>
+        <p class="small text-muted mb-3">Send a real email using the currently active SMTP configuration.</p>
+        <form method="post" class="smtp-action-form">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="send_test">
+          <div class="mb-2">
+            <label for="testRecipient" class="form-label small fw-semibold mb-1">Recipient Email Address</label>
+            <input id="testRecipient" name="recipient_email" type="email" class="form-control form-control-sm" required value="{{ smtp_sender_raw }}" placeholder="recipient@example.com">
+          </div>
+          <div class="mb-2">
+            <label for="testSubject" class="form-label small fw-semibold mb-1">Test Email Subject</label>
+            <input id="testSubject" name="test_subject" type="text" class="form-control form-control-sm" required value="IntelliCareer SMTP Configuration Test">
+          </div>
+          <div class="mb-3">
+            <label for="testMessage" class="form-label small fw-semibold mb-1">Test Email Message</label>
+            <textarea id="testMessage" name="test_message" rows="2" class="form-control form-control-sm" required>Your IntelliCareer Gmail SMTP configuration is working successfully.</textarea>
+          </div>
+          <button type="submit" class="btn btn-success btn-sm">
             <i class="bi bi-send-check me-1"></i> Send Test Email
           </button>
         </form>
       </div>
     </div>
 
+    <!-- Right Column: Last Test Result & Google OAuth Status -->
     <div class="col-lg-5">
       <div class="co-card p-4 mb-3">
         <h2 class="h6 fw-bold mb-2">Last Test Result</h2>
@@ -49,11 +147,11 @@
           </div>
           <div class="small text-muted">Checked at: {{ last_result.timestamp }}</div>
         {% else %}
-          <p class="small text-muted mb-0">No test email has been triggered from this dashboard yet.</p>
+          <p class="small text-muted mb-0">No SMTP test has been triggered from this dashboard yet.</p>
         {% endif %}
       </div>
 
-      <div class="co-card p-4">
+      <div class="co-card p-4 mb-3">
         <h2 class="h6 fw-bold mb-2">Google OAuth 2.0 Status</h2>
         {% if google_configured %}
           <span class="badge bg-success-subtle text-success mb-2">Configured</span>
@@ -65,4 +163,93 @@
       </div>
     </div>
   </div>
+
+  <!-- Configuration Update History -->
+  <div class="co-card p-4">
+    <h2 class="h6 fw-bold mb-3">Email Configuration History</h2>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 small">
+        <thead>
+          <tr>
+            <th>Date &amp; Time</th>
+            <th>Admin</th>
+            <th>Previous Sender</th>
+            <th>New Sender</th>
+            <th>Host / Port</th>
+            <th>Test Result</th>
+            <th>Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for h in config_history %}
+            <tr>
+              <td class="text-muted text-nowrap">{{ h.created_at|date:"d M Y, H:i" }}</td>
+              <td>{{ h.admin_user.username|default:"—" }}</td>
+              <td>{{ h.previous_sender_email|default:"—" }}</td>
+              <td class="fw-semibold">{{ h.new_sender_email|default:"—" }}</td>
+              <td>{{ h.smtp_host }}:{{ h.smtp_port }} {% if h.use_tls %}(TLS){% endif %}</td>
+              <td>
+                {% if h.test_status == 'Success' %}
+                  <span class="badge bg-success-subtle text-success">Success</span>
+                {% else %}
+                  <span class="badge bg-danger-subtle text-danger">{{ h.test_status }}</span>
+                {% endif %}
+              </td>
+              <td class="text-muted">{{ h.notes|default:"—" }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="7" class="text-center text-muted py-3">No configuration changes recorded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const readonlyCard = document.getElementById("smtpReadonlyCard");
+    const editCard = document.getElementById("smtpEditCard");
+    const openBtns = [document.getElementById("toggleEditSmtpBtn"), document.getElementById("editFromCardBtn")];
+    const cancelBtn = document.getElementById("cancelEditSmtpBtn");
+    const pwInput = document.getElementById("smtpAppPw");
+    const pwToggle = document.getElementById("toggleSmtpPw");
+
+    function showEdit() {
+      if (readonlyCard) readonlyCard.hidden = true;
+      if (editCard) editCard.hidden = false;
+      if (pwInput) pwInput.value = "";
+    }
+    function showReadonly() {
+      if (editCard) editCard.hidden = true;
+      if (readonlyCard) readonlyCard.hidden = false;
+      if (pwInput) { pwInput.value = ""; pwInput.type = "password"; }
+      if (pwToggle) pwToggle.textContent = "Show";
+    }
+
+    openBtns.forEach((b) => { if (b) b.addEventListener("click", showEdit); });
+    if (cancelBtn) cancelBtn.addEventListener("click", showReadonly);
+
+    if (pwToggle && pwInput) {
+      pwToggle.addEventListener("click", () => {
+        const isPw = pwInput.type === "password";
+        pwInput.type = isPw ? "text" : "password";
+        pwToggle.textContent = isPw ? "Hide" : "Show";
+      });
+    }
+
+    document.querySelectorAll(".smtp-action-form, #smtpEditForm").forEach((form) => {
+      form.addEventListener("submit", (e) => {
+        const btn = e.submitter || form.querySelector('button[type="submit"]');
+        if (btn && !btn.disabled) {
+          setTimeout(() => {
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Processing...';
+          }, 0);
+        }
+      });
+    });
+  });
+</script>
 {% endblock %}

@@ -560,3 +560,251 @@ class MultiTabSessionAndIsolationTests(TestCase):
         self.assertEqual(self.client.get("/companyapp/")["Location"], "/company/dashboard/")
         self.assertEqual(self.client.get("/studentapp/")["Location"], "/student/dashboard/")
 
+
+class AdminCompanyCsvImportTests(TestCase):
+    """Covers all 12 CSV Import scenarios plus security (RBAC, unusable password, pending status, formula sanitization)."""
+
+    def setUp(self):
+        self.admin = User.objects.create_superuser("csv_adm", "csv_adm@intellicareer.in", "AdminPass!123")
+        UserProfile.objects.create(user=self.admin, role=UserProfile.ROLE_ADMIN, profile_completed=True)
+        self.student = User.objects.create_user("csv_stu", "csv_stu@example.com", "StuPass!123")
+        UserProfile.objects.create(user=self.student, role=UserProfile.ROLE_STUDENT, profile_completed=True)
+
+        # Pre-existing company for duplicate detection
+        u_ex = User.objects.create_user("csv_ex", "existing@corp.example", "Pass!12345")
+        UserProfile.objects.create(user=u_ex, role=UserProfile.ROLE_RECRUITER, profile_completed=True)
+        self.existing = CompanyProfile.objects.create(
+            user=u_ex,
+            company_name="ExistingCorp",
+            company_email="existing@corp.example",
+            industry="IT Services",
+            city="Mumbai",
+            is_active=True,
+            profile_completed=True,
+        )
+        CompanyVerificationRecord.objects.create(
+            company_profile=self.existing,
+            status=CompanyVerificationRecord.STATUS_APPROVED,
+        )
+
+    def _csv_file(self, content: str, name: str = "companies.csv"):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        return SimpleUploadedFile(name, content.encode("utf-8"), content_type="text/csv")
+
+    def test_non_admin_blocked_and_sample_download(self):
+        # Anonymous & student blocked
+        self.assertEqual(self.client.get(reverse("adminapp:companies_import_csv")).status_code, 302)
+        self.client.force_login(self.student)
+        self.assertEqual(self.client.get(reverse("adminapp:companies_import_csv")).status_code, 302)
+        self.assertEqual(self.client.get(reverse("adminapp:companies_sample_csv")).status_code, 302)
+
+        # Admin can open page, sees button on /adminapp/companies/, and downloads sample CSV
+        self.client.force_login(self.admin)
+        list_page = self.client.get(reverse("adminapp:companies"))
+        self.assertContains(list_page, "Import Companies (CSV)")
+        self.assertContains(list_page, reverse("adminapp:companies_import_csv"))
+
+        sample = self.client.get(reverse("adminapp:companies_sample_csv"))
+        self.assertEqual(sample.status_code, 200)
+        self.assertIn("text/csv", sample["Content-Type"])
+        self.assertContains(sample, "company_name,email,website,industry,company_type,description,location,city,state,country,company_size,phone,logo")
+
+    def test_invalid_files_empty_missing_columns_and_cancel(self):
+        self.client.force_login(self.admin)
+        url = reverse("adminapp:companies_import_csv")
+
+        # Incorrect file format
+        r_txt = self.client.post(url, {"action": "upload", "csv_file": self._csv_file("hi", "bad.txt")})
+        self.assertContains(r_txt, "Only .csv files are accepted")
+
+        # Empty CSV
+        r_empty = self.client.post(url, {"action": "upload", "csv_file": self._csv_file("", "empty.csv")})
+        self.assertContains(r_empty, "empty")
+
+        # Missing required columns
+        r_cols = self.client.post(url, {"action": "upload", "csv_file": self._csv_file("name,city\nFoo,Mumbai\n", "missing.csv")})
+        self.assertContains(r_cols, "Missing required CSV column")
+
+        # Upload valid CSV then Cancel -> nothing imported!
+        csv_data = "company_name,email,city\nCancelCo,cancel@co.example,Pune\n"
+        prev = self.client.post(url, {"action": "upload", "csv_file": self._csv_file(csv_data)})
+        self.assertContains(prev, "Validation Preview")
+        self.assertFalse(CompanyProfile.objects.filter(company_name="CancelCo").exists())
+        self.client.post(url, {"action": "cancel"})
+        self.assertFalse(CompanyProfile.objects.filter(company_name="CancelCo").exists())
+
+    def test_preview_import_duplicates_invalid_special_chars_and_formula_safe_errors(self):
+        self.client.force_login(self.admin)
+        url = reverse("adminapp:companies_import_csv")
+
+        csv_data = (
+            "company_name,email,website,industry,company_type,description,location,city,state,country,company_size,phone,logo\n"
+            "Tech Solutions,hr@techsol.example,https://techsol.example,IT Services,Private,\"Software, Cloud & AI\",Mumbai,Mumbai,Maharashtra,India,50-100,9876543210,\n"
+            "Global Café & Co.,hello@globalcafe.example,https://globalcafe.example,Software Development,Private,Café tech tools,London,London,,United Kingdom,100-500,+44 20 7946 0958,\n"
+            "ExistingCorp,new@existing.example,https://existing.example,IT,Private,Duplicate name,Mumbai,Mumbai,Maharashtra,India,11-50,9876543212,\n"
+            "Tech Solutions,hr2@techsol.example,https://techsol.example,IT,Private,Duplicate within CSV,Pune,Pune,Maharashtra,India,11-50,9876543213,\n"
+            "=cmd|' /C calc'!A0,bad-email,https://bad.example,IT,Private,Invalid email + formula,Delhi,Delhi,Delhi,India,11-50,9876543214,\n"
+        )
+        prev = self.client.post(url, {"action": "upload", "csv_file": self._csv_file(csv_data)})
+        self.assertEqual(prev.status_code, 200)
+        self.assertEqual(prev.context["preview_summary"]["total_rows"], 5)
+        self.assertEqual(prev.context["preview_summary"]["valid_count"], 2)
+        self.assertEqual(prev.context["preview_summary"]["duplicate_count"], 2)
+        self.assertEqual(prev.context["preview_summary"]["invalid_count"], 1)
+        # Not saved before confirmation!
+        self.assertFalse(CompanyProfile.objects.filter(company_name="Tech Solutions").exists())
+
+        # Confirm import
+        res = self.client.post(url, {"action": "confirm"})
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.context["import_summary"]["imported_count"], 2)
+        self.assertEqual(res.context["import_summary"]["skipped_duplicates"], 2)
+        self.assertEqual(res.context["import_summary"]["failed_count"], 1)
+
+        # Verify DB state: unusable password, Pending verification (NOT auto-approved!)
+        cp1 = CompanyProfile.objects.get(company_name="Tech Solutions")
+        self.assertEqual(cp1.company_size, "51-200")
+        self.assertIn("India", cp1.location)
+        self.assertFalse(cp1.user.has_usable_password())
+        self.assertEqual(cp1.verification_record.status, CompanyVerificationRecord.STATUS_PENDING)
+
+        cp2 = CompanyProfile.objects.get(company_name="Global Café & Co.")
+        self.assertIn("United Kingdom", cp2.location)
+
+        # Pending imported companies do NOT appear publicly yet
+        pub_before = self.client.get(reverse("accountapp:companies"))
+        self.assertNotContains(pub_before, "Tech Solutions")
+
+        # After Admin approves, they appear automatically on /companies/!
+        CompanyVerificationRecord.objects.filter(company_profile=cp1).update(status=CompanyVerificationRecord.STATUS_APPROVED)
+        pub_after = self.client.get(reverse("accountapp:companies"))
+        self.assertContains(pub_after, "Tech Solutions")
+
+        # Error report CSV escapes leading '=' formula injection!
+        err_csv = self.client.get(reverse("adminapp:companies_import_errors_csv"))
+        self.assertEqual(err_csv.status_code, 200)
+        self.assertIn("'=cmd|", err_csv.content.decode("utf-8"))
+
+
+class AdminEditableSmtpConfigTests(TestCase):
+    """Covers editable encrypted Gmail SMTP configuration, validation, test-before-save, history, and RBAC."""
+
+    def setUp(self):
+        self.admin = User.objects.create_superuser("smtp_adm", "smtp_adm@intellicareer.in", "AdminPass!123")
+        UserProfile.objects.create(user=self.admin, role=UserProfile.ROLE_ADMIN, profile_completed=True)
+        self.student = User.objects.create_user("smtp_stu", "smtp_stu@example.com", "StuPass!123")
+        UserProfile.objects.create(user=self.student, role=UserProfile.ROLE_STUDENT, profile_completed=True)
+
+    def test_unauthorized_users_blocked(self):
+        url = reverse("adminapp:email_settings")
+        self.assertEqual(self.client.get(url).status_code, 302)
+        self.assertEqual(self.client.post(url, {"action": "save_config", "sender_email": "hack@evil.com"}).status_code, 302)
+        self.client.force_login(self.student)
+        self.assertEqual(self.client.get(url).status_code, 302)
+        self.assertEqual(self.client.post(url, {"action": "save_config", "sender_email": "hack@evil.com"}).status_code, 302)
+
+    def test_save_valid_config_encrypted_no_leak_and_failed_save_preserves_old(self):
+        from unittest.mock import MagicMock, patch
+        from django.conf import settings
+        from django.core.cache import cache
+        from .email_config_service import decrypt_secret, get_effective_smtp_settings
+        from .models import EmailConfiguration, EmailConfigurationHistory
+
+        cache.clear()
+        self.client.force_login(self.admin)
+        url = reverse("adminapp:email_settings")
+        secret_pw_1 = "abcd efgh ijkl mnop"
+        secret_pw_2 = "wrong-app-password-99"
+
+        # 1. Valid SMTP save succeeds & encrypts password
+        fake_smtp = MagicMock()
+        with patch("adminapp.email_config_service.smtplib.SMTP", return_value=fake_smtp):
+            resp = self.client.post(
+                url,
+                {
+                    "action": "save_config",
+                    "smtp_host": "smtp.gmail.com",
+                    "smtp_port": "587",
+                    "use_tls": "on",
+                    "sender_email": "newalerts@gmail.com",
+                    "app_password": secret_pw_1,
+                },
+                follow=True,
+            )
+        self.assertContains(resp, "newalerts@gmail.com")
+        self.assertNotContains(resp, secret_pw_1)  # NEVER exposed in browser HTML!
+
+        cfg = EmailConfiguration.objects.get(is_active=True)
+        self.assertEqual(cfg.sender_email, "newalerts@gmail.com")
+        self.assertNotEqual(cfg.encrypted_app_password, secret_pw_1)  # NEVER plaintext in DB!
+        self.assertEqual(decrypt_secret(cfg.encrypted_app_password), secret_pw_1)
+        self.assertEqual(settings.EMAIL_HOST_USER, "newalerts@gmail.com")
+        self.assertEqual(settings.DEFAULT_FROM_EMAIL, "newalerts@gmail.com")
+
+        # History records change WITHOUT password
+        hist = EmailConfigurationHistory.objects.first()
+        self.assertEqual(hist.new_sender_email, "newalerts@gmail.com")
+        self.assertEqual(hist.test_status, "Success")
+        self.assertNotIn(secret_pw_1, hist.notes)
+
+        # 2. Incorrect App Password fails and PRESERVES previous active config!
+        import smtplib
+        bad_smtp = MagicMock()
+        bad_smtp.login.side_effect = smtplib.SMTPAuthenticationError(535, b"Bad credentials")
+        with patch("adminapp.email_config_service.smtplib.SMTP", return_value=bad_smtp):
+            bad_resp = self.client.post(
+                url,
+                {
+                    "action": "save_config",
+                    "smtp_host": "smtp.gmail.com",
+                    "smtp_port": "587",
+                    "use_tls": "on",
+                    "sender_email": "broken@gmail.com",
+                    "app_password": secret_pw_2,
+                },
+            )
+        self.assertContains(bad_resp, "Previous active configuration was preserved")
+        self.assertNotContains(bad_resp, secret_pw_2)
+        eff = get_effective_smtp_settings()
+        self.assertEqual(eff["sender_email"], "newalerts@gmail.com")
+        self.assertEqual(eff["password"], secret_pw_1)
+
+        # 3. Changing sender email with BLANK password is rejected cleanly
+        blank_resp = self.client.post(
+            url,
+            {
+                "action": "save_config",
+                "smtp_host": "smtp.gmail.com",
+                "smtp_port": "587",
+                "use_tls": "on",
+                "sender_email": "another@gmail.com",
+                "app_password": "",
+            },
+        )
+        self.assertContains(blank_resp, "Please enter the Gmail App Password")
+
+        # 4. Separate Test SMTP Connection (active config) & Send Test Email
+        with patch("adminapp.email_config_service.smtplib.SMTP", return_value=fake_smtp):
+            tc = self.client.post(url, {"action": "test_connection"}, follow=True)
+            self.assertContains(tc, "authentication succeeded")
+
+        fake_conn = MagicMock()
+        with patch("django.core.mail.get_connection", return_value=fake_conn), patch(
+            "django.core.mail.EmailMultiAlternatives.send", return_value=1
+        ):
+            te = self.client.post(
+                url,
+                {
+                    "action": "send_test",
+                    "recipient_email": "qa@example.com",
+                    "test_subject": "IntelliCareer SMTP Configuration Test",
+                    "test_message": "Your IntelliCareer Gmail SMTP configuration is working successfully.",
+                },
+                follow=True,
+            )
+        self.assertContains(te, "qa@example.com")
+        self.assertNotContains(te, secret_pw_1)
+
+
+

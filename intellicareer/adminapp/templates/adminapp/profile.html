@@ -3,9 +3,12 @@
 {% block title %}Admin Profile &amp; Settings — Admin Console{% endblock %}
 
 {% block content %}
-  <div class="mb-4">
-    <h1 class="h3 fw-bold mb-1">Admin Profile &amp; Security</h1>
-    <p class="text-muted small mb-0">Update permitted account details and change your password securely.</p>
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1">Admin Profile &amp; Security</h1>
+      <p class="text-muted small mb-0">Update permitted account details and change your password securely.</p>
+    </div>
+    <a href="{% url 'accountapp:security_center' %}" class="btn btn-outline-primary btn-sm"><i class="bi bi-shield-check me-1"></i>Active Sessions &amp; Login Activity</a>
   </div>
 
   <div class="row g-3">

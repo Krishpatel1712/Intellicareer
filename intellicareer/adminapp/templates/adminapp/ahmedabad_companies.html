@@ -1,17 +1,16 @@
 {% extends 'adminapp/base.html' %}
 
-{% block title %}Ahmedabad IT Companies Directory — Admin Console{% endblock %}
+{% block title %}Company Directory Management — Admin Console{% endblock %}
 
 {% block content %}
   <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
     <div>
-      <h1 class="h3 fw-bold mb-1">Ahmedabad IT Companies Directory</h1>
+      <h1 class="h3 fw-bold mb-1">Company Directory Management</h1>
       <p class="text-muted small mb-0">
-        Curated, verifiable Ahmedabad IT companies kept separate from registered CompanyApp accounts.
-        This starter directory does not claim completeness across every company in Ahmedabad.
+        Curated company directory records kept separate from registered CompanyApp accounts.
       </p>
     </div>
-    <a href="{% url 'accountapp:ahmedabad_directory' %}" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-box-arrow-up-right me-1"></i> Public Directory</a>
+    <a href="{% url 'accountapp:companies' %}" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-box-arrow-up-right me-1"></i> Public Companies Directory</a>
   </div>
 
   <div class="row g-3 mb-4">
@@ -127,7 +126,7 @@
                     <input type="hidden" name="field" value="is_approved">
                     <button type="submit" class="btn btn-sm {% if c.is_approved %}btn-outline-warning{% else %}btn-success{% endif %}">{% if c.is_approved %}Unapprove{% else %}Approve{% endif %}</button>
                   </form>
-                  <form method="post" action="{% url 'adminapp:ahmedabad_company_delete' c.id %}" data-confirm="Delete {{ c.company_name }} from the Ahmedabad directory?">
+                  <form method="post" action="{% url 'adminapp:ahmedabad_company_delete' c.id %}" data-confirm="Delete {{ c.company_name }} from the company directory?">
                     {% csrf_token %}
                     <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
                   </form>

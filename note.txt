@@ -66,7 +66,7 @@ sqzq zchx dptq rnlg
 
 sqzq zchx dptq rnlg
 
-1.  aa ma su featured use thay che ae check kar vanu che 
+    1.  aa ma su featured use thay che ae check kar vanu che 
 2.  video call thi interview leva ni try kar 
 3.  je company add thay che ae home page ma dekha vi joye 
 4.  ane je company add thay ae student na account ma Notifications aavi joye ane tene dekha vu joye 
@@ -81,4 +81,7 @@ sqzq zchx dptq rnlg
 13. company vada student ne application nakhe to aeni link aavi joye intership ka interview mate ni proper
 14. student ne application proper working thavi joye 
 15. admin na dashboard ma proper navbar ma vastu aavi joye je jarur hoy ae
-16. 
+16. forgot ni system proper kevi rite chale ae working thavu joye 
+    17. home page ma company nu proper page create thavu joye 
+18. company approve made aetle badhay jagi yaye dekha vu joye ane badha na id ma Notifications javi joye 
+    19. Ahmedabad ni IT company ae delete thay javu joye badhi dekha vi joye 

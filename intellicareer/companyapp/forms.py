@@ -12,7 +12,7 @@ class CompanyProfileForm(forms.ModelForm):
         model = CompanyProfile
         fields = [
             "company_name", "logo", "company_email", "contact_number", "website_url",
-            "industry", "description", "location", "city", "state", "company_size", "established_year",
+            "industry", "company_type", "description", "location", "city", "state", "country", "company_size", "established_year",
             "address", "linkedin_url", "twitter_url", "github_url",
         ]
         widgets = {

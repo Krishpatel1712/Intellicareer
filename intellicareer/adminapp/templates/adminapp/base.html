@@ -40,9 +40,6 @@
         <i class="bi bi-building-check"></i> Companies
         {% if pending_companies_count %}<span class="badge rounded-pill bg-warning text-dark ms-auto">{{ pending_companies_count }}</span>{% endif %}
       </a>
-      <a href="{% url 'adminapp:ahmedabad_companies' %}" class="co-nav-link {% if active_menu == 'ahmedabad_companies' %}active{% endif %}">
-        <i class="bi bi-buildings"></i> Ahmedabad IT Companies
-      </a>
       <a href="{% url 'adminapp:internship_companies' %}" class="co-nav-link {% if active_menu == 'internship_companies' %}active{% endif %}">
         <i class="bi bi-award"></i> Internship Companies
       </a>
@@ -122,6 +119,7 @@
     </main>
   </div>
 
+  {% include 'accountapp/_session_expiry_modal.html' %}
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
   <script src="{% static 'companyapp/js/company.js' %}?v=2.0" defer></script>
   <script src="{% static 'adminapp/js/admin.js' %}?v=1.0" defer></script>

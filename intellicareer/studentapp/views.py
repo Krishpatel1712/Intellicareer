@@ -682,6 +682,11 @@ def settings_view(request):
             if pw_form.is_valid():
                 user = pw_form.save()
                 update_session_auth_hash(request, user)
+                from accountapp.auth_tracking import parse_user_agent
+                from accountapp.email_service import send_password_changed_email
+                from accountapp.security import get_client_ip
+                br, dv = parse_user_agent(request.META.get("HTTP_USER_AGENT", ""))
+                send_password_changed_email(user, browser=br, device=dv, ip=get_client_ip(request) or "")
                 messages.success(request, "Password changed successfully!")
                 return redirect("studentapp:settings")
             messages.error(request, "Please fix the password errors below.")
@@ -715,6 +720,8 @@ def settings_view(request):
 # ---------------------------------------------------------------------------
 @require_POST
 def student_logout_view(request):
+    from accountapp.security import deactivate_current_session
+    deactivate_current_session(request, request.user)
     logout(request)
     messages.info(request, "You have been logged out securely.")
     return redirect("accountapp:home")

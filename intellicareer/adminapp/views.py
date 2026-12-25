@@ -124,7 +124,9 @@ def admin_login_view(request):
                         "Access denied: Only authorized Admin or Staff accounts can log in to AdminApp.",
                     )
                 else:
+                    from accountapp.security import register_user_session
                     login(request, user)
+                    register_user_session(request, user, login_method=LoginHistory.METHOD_EMAIL, remember_me=False)
                     record_login_event(request, user, attempted_email=identifier, method=LoginHistory.METHOD_EMAIL, status=LoginHistory.STATUS_SUCCESS)
                     log_admin_action(user, "admin_login", "user", user.id, user.username, "Admin signed in to AdminApp.")
                     if next_url and next_url.startswith("/adminapp/"):
@@ -712,107 +714,281 @@ def notifications_view(request):
 
 @admin_required
 def email_settings_view(request):
-    """Admin-only Gmail SMTP configuration status & live test email dashboard."""
+    """Admin-only editable Gmail SMTP configuration (Fernet-encrypted) & live test email console."""
     import smtplib
 
     from django.conf import settings
     from django.core.cache import cache
+    from django.core.exceptions import ValidationError
     from django.core.mail import EmailMultiAlternatives, get_connection
+    from django.core.validators import validate_email
+    from django.utils.html import escape
+
+    from .email_config_service import (
+        get_effective_smtp_settings,
+        save_verified_smtp_config,
+        test_smtp_connection,
+        validate_smtp_fields,
+    )
+    from .models import EmailConfigurationHistory
 
     ctx = _base_ctx(request, "email_settings")
-    host = getattr(settings, "EMAIL_HOST", "smtp.gmail.com")
-    port = getattr(settings, "EMAIL_PORT", 587)
-    use_tls = getattr(settings, "EMAIL_USE_TLS", True)
-    sender = getattr(settings, "EMAIL_HOST_USER", "") or getattr(settings, "DEFAULT_FROM_EMAIL", "")
-    pw = getattr(settings, "EMAIL_HOST_PASSWORD", "")
-    pw_configured = bool(pw and pw != "YOUR_NEW_GMAIL_APP_PASSWORD")
-    config_status = "Configured" if (getattr(settings, "EMAIL_HOST_USER", "") and pw_configured) else "Missing App Password"
+    eff = get_effective_smtp_settings()
     google_configured = bool(
         getattr(settings, "GOOGLE_CLIENT_ID", "") and getattr(settings, "GOOGLE_CLIENT_SECRET", "")
     )
     last_result = cache.get("ic_admin_smtp_last_test")
+    open_edit_mode = False
+    form_values = {
+        "smtp_host": eff["host"],
+        "smtp_port": eff["port"],
+        "use_tls": eff["use_tls"],
+        "sender_email": eff["sender_email"],
+    }
 
     if request.method == "POST":
-        if not getattr(settings, "EMAIL_HOST_USER", "") or not pw_configured:
-            last_result = {
-                "ok": False,
-                "timestamp": timezone.now().strftime("%d %b %Y, %H:%M UTC"),
-                "message": "EMAIL_HOST_USER or EMAIL_HOST_PASSWORD is missing or still set to a placeholder in .env.",
+        action = (request.POST.get("action") or "send_test").strip().lower()
+
+        if action == "save_config":
+            new_host = (request.POST.get("smtp_host") or "").strip()
+            new_port_raw = (request.POST.get("smtp_port") or "").strip()
+            new_tls = request.POST.get("use_tls") == "on"
+            new_sender = (request.POST.get("sender_email") or "").strip().lower()
+            new_pw = request.POST.get("app_password") or ""
+            # Only allow reusing stored password when keeping the SAME sender email
+            same_sender = (new_sender == (eff["sender_email"] or "").strip().lower())
+            allow_existing_pw = bool(same_sender and eff["password_configured"])
+
+            form_values = {
+                "smtp_host": new_host,
+                "smtp_port": new_port_raw,
+                "use_tls": new_tls,
+                "sender_email": new_sender,
             }
-            cache.set("ic_admin_smtp_last_test", last_result, timeout=86400 * 7)
-            messages.error(request, last_result["message"])
-        else:
-            conn = get_connection(
-                backend="django.core.mail.backends.smtp.EmailBackend",
-                host=host,
-                port=port,
-                username=settings.EMAIL_HOST_USER,
-                password=pw,
-                use_tls=use_tls,
-                timeout=getattr(settings, "EMAIL_TIMEOUT", 15),
+
+            ok_valid, err_msg, parsed_port = validate_smtp_fields(
+                host=new_host,
+                port_raw=new_port_raw,
+                sender_email=new_sender,
+                password=new_pw,
+                allow_existing_password=allow_existing_pw,
             )
-            try:
-                conn.open()
-                msg = EmailMultiAlternatives(
-                    subject="IntelliCareer Admin SMTP Test Email",
-                    body=f"Live Gmail SMTP test succeeded at {timezone.now():%d %b %Y, %H:%M UTC}.",
-                    from_email=settings.DEFAULT_FROM_EMAIL,
-                    to=[sender],
-                    connection=conn,
+            if not ok_valid:
+                messages.error(request, err_msg)
+                open_edit_mode = True
+            else:
+                pw_to_use = new_pw if new_pw else eff["password"]
+                ok_conn, conn_msg = test_smtp_connection(
+                    host=new_host,
+                    port=parsed_port,
+                    use_tls=new_tls,
+                    sender_email=new_sender,
+                    password=pw_to_use,
+                    timeout=getattr(settings, "EMAIL_TIMEOUT", 15),
                 )
-                msg.attach_alternative(
-                    f"<p>Your <strong>IntelliCareer</strong> Gmail SMTP connection succeeded at "
-                    f"<strong>{timezone.now():%d %b %Y, %H:%M UTC}</strong>.</p>",
-                    "text/html",
-                )
-                sent = msg.send(fail_silently=False)
-                if sent:
-                    last_result = {
-                        "ok": True,
-                        "timestamp": timezone.now().strftime("%d %b %Y, %H:%M UTC"),
-                        "message": f"Real test email sent successfully to {sender}.",
-                    }
-                    messages.success(request, last_result["message"])
-                    log_admin_action(request.user, "smtp_test_success", "email", None, sender, "Live SMTP test email succeeded.")
+                now_str = timezone.now().strftime("%d %b %Y, %H:%M UTC")
+                if not ok_conn:
+                    EmailConfigurationHistory.objects.create(
+                        admin_user=request.user,
+                        previous_sender_email=eff["sender_email"] or "",
+                        new_sender_email=new_sender,
+                        smtp_host=new_host,
+                        smtp_port=parsed_port,
+                        use_tls=new_tls,
+                        test_status="Failed",
+                        notes="Save blocked: SMTP test failed; previous config preserved.",
+                    )
+                    last_result = {"ok": False, "timestamp": now_str, "message": conn_msg}
+                    cache.set("ic_admin_smtp_last_test", last_result, timeout=86400 * 7)
+                    messages.error(request, f"{conn_msg} Previous active configuration was preserved.")
+                    open_edit_mode = True
                 else:
+                    save_verified_smtp_config(
+                        admin_user=request.user,
+                        host=new_host,
+                        port=parsed_port,
+                        use_tls=new_tls,
+                        sender_email=new_sender,
+                        password=pw_to_use,
+                        test_message=conn_msg,
+                    )
+                    last_result = {"ok": True, "timestamp": now_str, "message": conn_msg}
+                    cache.set("ic_admin_smtp_last_test", last_result, timeout=86400 * 7)
+                    log_admin_action(
+                        request.user,
+                        "smtp_config_updated",
+                        "email",
+                        None,
+                        new_sender,
+                        f"Updated active SMTP sender from '{eff['sender_email'] or 'env'}' to '{new_sender}'.",
+                    )
+                    messages.success(request, f"SMTP configuration verified, saved, and activated for {new_sender}.")
+                    return redirect("adminapp:email_settings")
+
+        elif action == "test_connection":
+            # Support testing either active saved config OR newly typed form values (never saves invalid settings!)
+            use_form = request.POST.get("from_edit_form") == "1"
+            t_host = (request.POST.get("smtp_host") or eff["host"]).strip() if use_form else eff["host"]
+            t_port_raw = (request.POST.get("smtp_port") or str(eff["port"])).strip() if use_form else str(eff["port"])
+            t_tls = (request.POST.get("use_tls") == "on") if use_form else eff["use_tls"]
+            t_sender = (request.POST.get("sender_email") or eff["sender_email"]).strip().lower() if use_form else eff["sender_email"]
+            t_new_pw = (request.POST.get("app_password") or "") if use_form else ""
+            same_sender = (t_sender == (eff["sender_email"] or "").strip().lower())
+            allow_existing_pw = bool(same_sender and eff["password_configured"])
+
+            if use_form:
+                form_values = {
+                    "smtp_host": t_host,
+                    "smtp_port": t_port_raw,
+                    "use_tls": t_tls,
+                    "sender_email": t_sender,
+                }
+                open_edit_mode = True
+
+            ok_valid, err_msg, parsed_port = validate_smtp_fields(
+                host=t_host,
+                port_raw=t_port_raw,
+                sender_email=t_sender,
+                password=t_new_pw,
+                allow_existing_password=allow_existing_pw,
+            )
+            now_str = timezone.now().strftime("%d %b %Y, %H:%M UTC")
+            if not ok_valid:
+                last_result = {"ok": False, "timestamp": now_str, "message": err_msg}
+                messages.error(request, err_msg)
+            else:
+                pw_to_test = t_new_pw if t_new_pw else eff["password"]
+                ok_conn, conn_msg = test_smtp_connection(
+                    host=t_host,
+                    port=parsed_port,
+                    use_tls=t_tls,
+                    sender_email=t_sender,
+                    password=pw_to_test,
+                    timeout=getattr(settings, "EMAIL_TIMEOUT", 15),
+                )
+                last_result = {"ok": ok_conn, "timestamp": now_str, "message": conn_msg}
+                cache.set("ic_admin_smtp_last_test", last_result, timeout=86400 * 7)
+                if eff["obj"] and not use_form:
+                    eff["obj"].last_test_at = timezone.now()
+                    eff["obj"].last_test_status = "Success" if ok_conn else "Failed"
+                    eff["obj"].last_test_message = conn_msg[:255]
+                    eff["obj"].save(update_fields=["last_test_at", "last_test_status", "last_test_message", "updated_at"])
+                if ok_conn:
+                    messages.success(request, conn_msg)
+                else:
+                    messages.error(request, conn_msg)
+                if not use_form:
+                    return redirect("adminapp:email_settings")
+
+        else:
+            # Send Test Email using active configuration
+            recipient = (request.POST.get("recipient_email") or eff["sender_email"] or "").strip().lower()
+            subject = (request.POST.get("test_subject") or "IntelliCareer SMTP Configuration Test").strip()[:180]
+            body_text = (
+                request.POST.get("test_message")
+                or "Your IntelliCareer Gmail SMTP configuration is working successfully."
+            ).strip()
+            now_str = timezone.now().strftime("%d %b %Y, %H:%M UTC")
+
+            try:
+                validate_email(recipient)
+                recipient_ok = True
+            except ValidationError:
+                recipient_ok = False
+
+            if not recipient_ok:
+                messages.error(request, "Please enter a valid Recipient Email Address.")
+            elif not eff["sender_email"] or not eff["password_configured"]:
+                last_result = {
+                    "ok": False,
+                    "timestamp": now_str,
+                    "message": "SMTP sender email or App Password is missing. Click Edit Email Configuration to set up Gmail SMTP.",
+                }
+                cache.set("ic_admin_smtp_last_test", last_result, timeout=86400 * 7)
+                messages.error(request, last_result["message"])
+            else:
+                conn = get_connection(
+                    backend="django.core.mail.backends.smtp.EmailBackend",
+                    host=eff["host"],
+                    port=eff["port"],
+                    username=eff["sender_email"],
+                    password=eff["password"],
+                    use_tls=eff["use_tls"],
+                    timeout=getattr(settings, "EMAIL_TIMEOUT", 15),
+                )
+                try:
+                    conn.open()
+                    msg = EmailMultiAlternatives(
+                        subject=subject,
+                        body=body_text,
+                        from_email=eff["sender_email"],
+                        to=[recipient],
+                        connection=conn,
+                    )
+                    msg.attach_alternative(
+                        f"<p>{escape(body_text)}</p><p style='color:#64748b;font-size:12px;'>Sent from IntelliCareer Admin at {now_str}.</p>",
+                        "text/html",
+                    )
+                    sent = msg.send(fail_silently=False)
+                    if sent:
+                        last_result = {
+                            "ok": True,
+                            "timestamp": now_str,
+                            "message": f"Real test email sent successfully to {recipient}.",
+                        }
+                        messages.success(request, last_result["message"])
+                        log_admin_action(request.user, "smtp_test_success", "email", None, recipient, "Live SMTP test email succeeded.")
+                    else:
+                        last_result = {"ok": False, "timestamp": now_str, "message": "SMTP server did not confirm email delivery."}
+                        messages.error(request, last_result["message"])
+                except smtplib.SMTPAuthenticationError:
                     last_result = {
                         "ok": False,
-                        "timestamp": timezone.now().strftime("%d %b %Y, %H:%M UTC"),
-                        "message": "SMTP server did not confirm email delivery.",
+                        "timestamp": now_str,
+                        "message": "SMTP authentication failed. Verify 2-Step Verification and your 16-char Google App Password.",
                     }
                     messages.error(request, last_result["message"])
-            except smtplib.SMTPAuthenticationError:
-                last_result = {
-                    "ok": False,
-                    "timestamp": timezone.now().strftime("%d %b %Y, %H:%M UTC"),
-                    "message": "SMTP authentication failed. Verify 2-Step Verification and your 16-char Google App Password in .env.",
-                }
-                messages.error(request, last_result["message"])
-            except (smtplib.SMTPException, OSError) as exc:
-                last_result = {
-                    "ok": False,
-                    "timestamp": timezone.now().strftime("%d %b %Y, %H:%M UTC"),
-                    "message": f"SMTP connection failed ({exc.__class__.__name__}). Check host, port, TLS, and network access.",
-                }
-                messages.error(request, last_result["message"])
-            finally:
-                try:
-                    conn.close()
-                except Exception:
-                    pass
-            cache.set("ic_admin_smtp_last_test", last_result, timeout=86400 * 7)
-        return redirect("adminapp:email_settings")
+                except (smtplib.SMTPException, OSError) as exc:
+                    last_result = {
+                        "ok": False,
+                        "timestamp": now_str,
+                        "message": f"SMTP connection failed ({exc.__class__.__name__}). Check host, port, TLS, and network access.",
+                    }
+                    messages.error(request, last_result["message"])
+                finally:
+                    try:
+                        conn.close()
+                    except Exception:
+                        pass
+                cache.set("ic_admin_smtp_last_test", last_result, timeout=86400 * 7)
+                if eff["obj"]:
+                    eff["obj"].last_test_at = timezone.now()
+                    eff["obj"].last_test_status = "Success" if last_result["ok"] else "Failed"
+                    eff["obj"].last_test_message = last_result["message"][:255]
+                    eff["obj"].save(update_fields=["last_test_at", "last_test_status", "last_test_message", "updated_at"])
+            return redirect("adminapp:email_settings")
+
+    config_status = "Configured" if (eff["sender_email"] and eff["password_configured"]) else "Missing App Password"
+    if last_result and not last_result.get("ok") and config_status == "Configured":
+        config_status = "Error"
 
     ctx.update({
-        "smtp_host": host,
-        "smtp_port": port,
-        "smtp_tls": use_tls,
-        "smtp_sender": sender or "Not configured",
-        "smtp_backend": getattr(settings, "EMAIL_BACKEND", ""),
-        "smtp_configured": config_status == "Configured",
+        "smtp_host": eff["host"],
+        "smtp_port": eff["port"],
+        "smtp_tls": eff["use_tls"],
+        "smtp_sender": eff["sender_email"] or "Not configured",
+        "smtp_sender_raw": eff["sender_email"] or "",
+        "smtp_backend": eff["backend"],
+        "smtp_source": "Encrypted Database" if eff["source"] == "database" else "Environment (.env)",
+        "smtp_configured": bool(eff["sender_email"] and eff["password_configured"]),
         "config_status": config_status,
         "google_configured": google_configured,
         "last_result": last_result,
+        "last_test_at": eff["last_test_at"],
+        "last_test_status": eff["last_test_status"],
+        "open_edit_mode": open_edit_mode,
+        "form_values": form_values,
+        "config_history": EmailConfigurationHistory.objects.select_related("admin_user")[:20],
     })
     return render(request, "adminapp/email_settings.html", ctx)
 
@@ -835,6 +1011,11 @@ def profile_view(request):
             if pw_form.is_valid():
                 user = pw_form.save()
                 update_session_auth_hash(request, user)
+                from accountapp.auth_tracking import parse_user_agent
+                from accountapp.email_service import send_password_changed_email
+                from accountapp.security import get_client_ip
+                br, dv = parse_user_agent(request.META.get("HTTP_USER_AGENT", ""))
+                send_password_changed_email(user, browser=br, device=dv, ip=get_client_ip(request) or "")
                 log_admin_action(request.user, "admin_password_change", "user", request.user.id, request.user.username, "Admin changed account password.")
                 messages.success(request, "Password updated securely.")
                 return redirect("adminapp:profile")
@@ -852,8 +1033,10 @@ def profile_view(request):
 
 @require_POST
 def admin_logout_view(request):
+    from accountapp.security import deactivate_current_session
     if request.user.is_authenticated and is_admin_user(request.user):
         log_admin_action(request.user, "admin_logout", "user", request.user.id, request.user.username, "Admin signed out.")
+    deactivate_current_session(request, request.user)
     logout(request)
     messages.success(request, "You have been logged out safely.")
     return redirect("adminapp:login")
@@ -957,6 +1140,117 @@ def company_delete_view(request, company_id: int):
     return redirect("adminapp:companies")
 
 
+@admin_required
+def companies_import_csv_view(request):
+    """Upload, validate, preview, and confirm CSV bulk import of CompanyProfile records."""
+    import time
+    from .csv_company_import import (
+        build_error_report_csv,
+        execute_companies_import,
+        parse_and_validate_companies_csv,
+    )
+
+    PREVIEW_KEY = "admin_csv_company_preview"
+    ERRORS_KEY = "admin_csv_company_errors_csv"
+    PREVIEW_TTL_SECONDS = 1800  # 30 minutes
+
+    ctx = _base_ctx(request, "companies")
+    stage = "upload"
+
+    if request.method == "POST":
+        action = (request.POST.get("action") or "upload").strip().lower()
+
+        if action == "cancel":
+            request.session.pop(PREVIEW_KEY, None)
+            messages.info(request, "CSV import cancelled. No companies were imported.")
+            return redirect("adminapp:companies_import_csv")
+
+        if action == "confirm":
+            stored = request.session.pop(PREVIEW_KEY, None)
+            if not isinstance(stored, dict) or (time.time() - int(stored.get("created_at") or 0)) > PREVIEW_TTL_SECONDS:
+                messages.error(request, "Your CSV preview session expired. Please upload the file again.")
+                return redirect("adminapp:companies_import_csv")
+            rows = stored.get("rows") or []
+            import_summary, error_rows = execute_companies_import(rows, request.user)
+            if error_rows:
+                request.session[ERRORS_KEY] = build_error_report_csv(error_rows)
+                has_error_report = True
+            else:
+                request.session.pop(ERRORS_KEY, None)
+                has_error_report = False
+
+            log_admin_action(
+                request.user,
+                "companies_csv_import",
+                "company",
+                None,
+                stored.get("filename", "companies.csv"),
+                f"CSV import: {import_summary['imported_count']} imported, {import_summary['skipped_duplicates']} duplicates skipped, {import_summary['failed_count']} failed.",
+            )
+            messages.success(
+                request,
+                f"Import finished: {import_summary['imported_count']} imported, "
+                f"{import_summary['skipped_duplicates']} duplicate(s) skipped, {import_summary['failed_count']} failed.",
+            )
+            ctx.update({
+                "stage": "results",
+                "import_summary": import_summary,
+                "has_error_report": has_error_report,
+            })
+            return render(request, "adminapp/companies_import_csv.html", ctx)
+
+        # Default action: upload -> validate -> preview (NO DB writes!)
+        uploaded = request.FILES.get("csv_file")
+        fatal_err, summary, rows = parse_and_validate_companies_csv(uploaded)
+        if fatal_err:
+            request.session.pop(PREVIEW_KEY, None)
+            messages.error(request, fatal_err)
+            ctx["stage"] = "upload"
+            return render(request, "adminapp/companies_import_csv.html", ctx)
+
+        request.session[PREVIEW_KEY] = {
+            "filename": uploaded.name[:120],
+            "summary": summary,
+            "rows": rows,
+            "created_at": int(time.time()),
+        }
+        request.session.modified = True
+        ctx.update({
+            "stage": "preview",
+            "preview_filename": uploaded.name,
+            "preview_summary": summary,
+            "preview_rows": rows,
+        })
+        return render(request, "adminapp/companies_import_csv.html", ctx)
+
+    # Clear any stale preview on fresh GET
+    request.session.pop(PREVIEW_KEY, None)
+    ctx["stage"] = stage
+    return render(request, "adminapp/companies_import_csv.html", ctx)
+
+
+@admin_required
+def companies_sample_csv_view(request):
+    """Download sample CSV matching the exact supported columns."""
+    from .csv_company_import import build_sample_csv
+
+    resp = HttpResponse(build_sample_csv(), content_type="text/csv; charset=utf-8")
+    resp["Content-Disposition"] = 'attachment; filename="intellicareer_companies_sample.csv"'
+    return resp
+
+
+@admin_required
+def companies_import_errors_csv_view(request):
+    """Download formula-injection-safe error report CSV from the most recent import."""
+    csv_text = request.session.get("admin_csv_company_errors_csv")
+    if not csv_text:
+        messages.info(request, "No error report is available right now.")
+        return redirect("adminapp:companies_import_csv")
+    resp = HttpResponse(csv_text, content_type="text/csv; charset=utf-8")
+    resp["Content-Disposition"] = 'attachment; filename="companies_import_errors.csv"'
+    return resp
+
+
 # ---------------------------------------------------------------------------
 # Ahmedabad IT Company Directory (Separate from Registered CompanyProfiles)
 # ---------------------------------------------------------------------------
@@ -971,7 +1265,7 @@ def ahmedabad_companies_view(request):
         if form.is_valid():
             obj = form.save()
             verb = "updated" if editing_obj else "added"
-            log_admin_action(request.user, f"directory_company_{verb}", "directory_company", obj.id, obj.company_name, f"{verb.title()} Ahmedabad directory record '{obj.company_name}'.")
+            log_admin_action(request.user, f"directory_company_{verb}", "directory_company", obj.id, obj.company_name, f"{verb.title()} directory company record '{obj.company_name}'.")
             messages.success(request, f"Directory company '{obj.company_name}' {verb} successfully.")
             return redirect("adminapp:ahmedabad_companies")
         messages.error(request, "Please correct the highlighted errors in the company directory form.")

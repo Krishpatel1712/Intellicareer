@@ -6,9 +6,12 @@
   <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
     <div>
       <h1 class="h3 fw-bold mb-1">Company Management</h1>
-      <p class="text-muted small mb-0">Review CompanyApp registrations. Approved &amp; active companies appear automatically on the public Home Page.</p>
+      <p class="text-muted small mb-0">Review CompanyApp registrations. Approved &amp; active companies appear automatically in the global Companies Directory.</p>
     </div>
-    <a href="{% url 'adminapp:ahmedabad_companies' %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-buildings me-1"></i> Ahmedabad IT Directory</a>
+    <div class="d-flex gap-2 flex-wrap">
+      <a href="{% url 'adminapp:companies_import_csv' %}" class="btn btn-sm btn-primary"><i class="bi bi-file-earmark-arrow-up me-1"></i> Import Companies (CSV)</a>
+      <a href="{% url 'accountapp:companies' %}" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-box-arrow-up-right me-1"></i> Public Companies Directory</a>
+    </div>
   </div>
 
   <div class="co-card p-3 mb-3">
@@ -16,7 +19,7 @@
       <div class="col-md-3"><label class="form-label small mb-1">Search</label><input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Name, email, city, industry"></div>
       <div class="col-md-2"><label class="form-label small mb-1">Approval Status</label><select name="status" class="form-select form-select-sm"><option value="">All</option>{% for s in statuses %}<option value="{{ s }}" {% if selected_status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></div>
       <div class="col-md-2"><label class="form-label small mb-1">Account State</label><select name="active" class="form-select form-select-sm"><option value="">All</option><option value="1" {% if selected_active == '1' %}selected{% endif %}>Active</option><option value="0" {% if selected_active == '0' %}selected{% endif %}>Inactive</option></select></div>
-      <div class="col-md-2"><label class="form-label small mb-1">City</label><input type="text" name="city" value="{{ selected_city }}" class="form-control form-control-sm" placeholder="Ahmedabad"></div>
+      <div class="col-md-2"><label class="form-label small mb-1">City</label><input type="text" name="city" value="{{ selected_city }}" class="form-control form-control-sm" placeholder="Any city"></div>
       <div class="col-md-3 d-flex gap-1">
         <button type="submit" class="btn btn-primary btn-sm flex-fill">Filter</button>
         {% if q or selected_status or selected_active or selected_city or selected_industry %}<a href="{% url 'adminapp:companies' %}" class="btn btn-outline-secondary btn-sm">Reset</a>{% endif %}

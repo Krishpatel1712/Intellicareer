@@ -308,3 +308,59 @@ class DirectoryCompany(models.Model):
         palette = ["#2563EB", "#7C3AED", "#059669", "#D97706", "#0284C7", "#DB2777", "#4F46E5"]
         return palette[sum(ord(ch) for ch in self.company_name) % len(palette)]
 
+
+class EmailConfiguration(models.Model):
+    """Stores active runtime SMTP configuration with Fernet-encrypted App Password (never plaintext)."""
+
+    smtp_host = models.CharField(max_length=255, default="smtp.gmail.com")
+    smtp_port = models.PositiveIntegerField(default=587)
+    use_tls = models.BooleanField(default=True)
+    sender_email = models.EmailField()
+    encrypted_app_password = models.TextField(blank=True)
+    is_active = models.BooleanField(default=True, db_index=True)
+    last_test_at = models.DateTimeField(null=True, blank=True)
+    last_test_status = models.CharField(max_length=24, blank=True)
+    last_test_message = models.CharField(max_length=255, blank=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="updated_email_configs",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+
+    def __str__(self) -> str:
+        return f"{self.sender_email} ({self.smtp_host}:{self.smtp_port})"
+
+
+class EmailConfigurationHistory(models.Model):
+    """Immutable audit history of SMTP configuration changes & tests (never stores passwords)."""
+
+    admin_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="email_config_history",
+    )
+    previous_sender_email = models.EmailField(blank=True)
+    new_sender_email = models.EmailField(blank=True)
+    smtp_host = models.CharField(max_length=255, blank=True)
+    smtp_port = models.PositiveIntegerField(default=587)
+    use_tls = models.BooleanField(default=True)
+    test_status = models.CharField(max_length=32, default="Success")
+    notes = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        verbose_name_plural = "Email configuration histories"
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.previous_sender_email or 'env'} -> {self.new_sender_email} ({self.test_status})"
+

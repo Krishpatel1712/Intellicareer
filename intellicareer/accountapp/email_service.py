@@ -48,12 +48,39 @@ def _is_valid_email(email: str | None) -> bool:
 
 
 def _deliver(subject: str, text_body: str, html_body: str, recipient: str) -> bool:
+    from django.core.mail import get_connection
+
+    backend = str(getattr(settings, "EMAIL_BACKEND", ""))
+    from_email = getattr(settings, "DEFAULT_FROM_EMAIL", "support@intellicareer.in")
+    connection = None
+
+    # Use active encrypted DB SMTP configuration automatically outside locmem tests
+    if "locmem" not in backend.lower():
+        try:
+            from adminapp.email_config_service import get_effective_smtp_settings
+
+            eff = get_effective_smtp_settings()
+            if eff.get("source") == "database" and eff.get("password_configured"):
+                from_email = eff["sender_email"]
+                connection = get_connection(
+                    backend="django.core.mail.backends.smtp.EmailBackend",
+                    host=eff["host"],
+                    port=eff["port"],
+                    username=eff["sender_email"],
+                    password=eff["password"],
+                    use_tls=eff["use_tls"],
+                    timeout=getattr(settings, "EMAIL_TIMEOUT", 15),
+                )
+        except Exception:
+            connection = None
+
     try:
         msg = EmailMultiAlternatives(
             subject=subject,
             body=text_body,
-            from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "support@intellicareer.in"),
+            from_email=from_email,
             to=[recipient],
+            connection=connection,
         )
         msg.attach_alternative(html_body, "text/html")
         sent = msg.send(fail_silently=False)
@@ -354,7 +381,13 @@ def _hash_otp(user_id: int, code: str, purpose: str) -> str:
     return hmac.new(secret, payload, hashlib.sha256).hexdigest()
 
 
-def send_otp_verification_email(user, purpose: str = "email_verification", *, enforce_cooldown: bool = True) -> tuple[bool, str]:
+def send_otp_verification_email(
+    user,
+    purpose: str = "email_verification",
+    *,
+    enforce_cooldown: bool = True,
+    subject: str = "Your IntelliCareer Verification Code",
+) -> tuple[bool, str]:
     """Generate a 6-digit CSPRNG OTP, store ONLY its HMAC-SHA256 hash, and send via Gmail SMTP."""
     if not user or not _is_valid_email(user.email):
         return False, "A valid email address is required."
@@ -369,7 +402,7 @@ def send_otp_verification_email(user, purpose: str = "email_verification", *, en
     cache.set(cooldown_key, True, timeout=OTP_RESEND_COOLDOWN_SECONDS)
 
     sent = send_templated_email(
-        subject="Your IntelliCareer Verification Code",
+        subject=subject,
         template_name="otp_verification.html",
         recipient=user.email,
         context={
@@ -448,5 +481,103 @@ def send_contact_confirmation_email(contact_msg) -> bool:
             "dashboard_url": _site_url(reverse("accountapp:home")),
         },
         dedup_key=f"contact_confirm:{contact_msg.id}",
+    )
+
+
+def _security_url() -> str:
+    try:
+        return _site_url(reverse("accountapp:security_center"))
+    except Exception:
+        return _site_url("/account/security/")
+
+
+def send_new_device_login_email(user, *, browser: str = "", device: str = "", ip: str = "", location: str = "") -> bool:
+    if not user or not user.email:
+        return False
+    return send_templated_email(
+        subject="Security Alert: New Device Login on IntelliCareer",
+        template_name="security_alert.html",
+        recipient=user.email,
+        context={
+            "user_name": user.get_full_name() or user.username,
+            "alert_title": "New Device Login Detected",
+            "alert_message": "Your IntelliCareer account was signed in from a browser or device we haven't seen before.",
+            "details": [
+                ("Browser", browser or "Unknown"),
+                ("Device", device or "Unknown"),
+                ("Location", location or "Unknown"),
+                ("IP Address", ip or "Unknown"),
+            ],
+            "dashboard_url": _security_url(),
+        },
+        dedup_key=f"new_device:{user.id}:{browser}:{device}:{ip}",
+        dedup_ttl=600,
+    )
+
+
+def send_suspicious_login_email(user, *, reason: str = "", ip: str = "", browser: str = "", device: str = "") -> bool:
+    if not user or not user.email:
+        return False
+    return send_templated_email(
+        subject="Security Alert: Suspicious Login Activity Detected",
+        template_name="security_alert.html",
+        recipient=user.email,
+        context={
+            "user_name": user.get_full_name() or user.username,
+            "alert_title": "Suspicious Login Attempt",
+            "alert_message": reason or "We noticed repeated failed or suspicious login attempts on your account.",
+            "details": [
+                ("Browser", browser or "Unknown"),
+                ("Device", device or "Unknown"),
+                ("IP Address", ip or "Unknown"),
+            ],
+            "dashboard_url": _security_url(),
+        },
+        dedup_key=f"suspicious_login:{user.id}:{ip}",
+        dedup_ttl=900,
+    )
+
+
+def send_password_changed_email(user, *, browser: str = "", device: str = "", ip: str = "") -> bool:
+    if not user or not user.email:
+        return False
+    return send_templated_email(
+        subject="Your IntelliCareer Password Was Changed",
+        template_name="security_alert.html",
+        recipient=user.email,
+        context={
+            "user_name": user.get_full_name() or user.username,
+            "alert_title": "Password Changed Successfully",
+            "alert_message": "Your IntelliCareer account password was just updated.",
+            "details": [
+                ("Browser", browser or "Unknown"),
+                ("Device", device or "Unknown"),
+                ("IP Address", ip or "Unknown"),
+            ],
+            "dashboard_url": _security_url(),
+        },
+        dedup_key=None,
+    )
+
+
+def send_logout_all_email(user, *, sessions_ended: int = 0, browser: str = "", device: str = "", ip: str = "") -> bool:
+    if not user or not user.email:
+        return False
+    return send_templated_email(
+        subject="Signed Out From All Devices — IntelliCareer",
+        template_name="security_alert.html",
+        recipient=user.email,
+        context={
+            "user_name": user.get_full_name() or user.username,
+            "alert_title": "Logged Out From All Devices",
+            "alert_message": f"All active sessions ({sessions_ended}) for your IntelliCareer account were signed out.",
+            "details": [
+                ("Initiated From", f"{browser or 'Unknown'} / {device or 'Unknown'}"),
+                ("IP Address", ip or "Unknown"),
+                ("Sessions Ended", str(sessions_ended)),
+            ],
+            "dashboard_url": _site_url(reverse("accountapp:login")),
+        },
+        dedup_key=None,
     )
 

@@ -34,10 +34,12 @@ class CompanyProfile(models.Model):
     contact_number = models.CharField(max_length=24, blank=True)
     website_url = models.URLField(blank=True)
     industry = models.CharField(max_length=120, blank=True)
+    company_type = models.CharField(max_length=60, blank=True)
     description = models.TextField(blank=True)
     location = models.CharField(max_length=140, blank=True)
     city = models.CharField(max_length=100, blank=True, db_index=True)
     state = models.CharField(max_length=100, blank=True)
+    country = models.CharField(max_length=100, blank=True, db_index=True)
     company_size = models.CharField(max_length=24, choices=SIZE_CHOICES, blank=True)
     established_year = models.PositiveSmallIntegerField(
         blank=True,
@@ -66,12 +68,43 @@ class CompanyProfile(models.Model):
         parts = name.split()
         return ("".join(p[0] for p in parts[:2]).upper() if len(parts) >= 2 else name[:2].upper()) or "CO"
 
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        if self.company_name:
+            self.company_name = self.company_name.strip()
+            qs = CompanyProfile.objects.filter(company_name__iexact=self.company_name)
+            if self.pk:
+                qs = qs.exclude(pk=self.pk)
+            if qs.exists():
+                raise ValidationError({"company_name": "A company with this name already exists."})
+        if self.company_email:
+            self.company_email = self.company_email.strip().lower()
+            qs_e = CompanyProfile.objects.filter(company_email__iexact=self.company_email)
+            if self.pk:
+                qs_e = qs_e.exclude(pk=self.pk)
+            if qs_e.exists():
+                raise ValidationError({"company_email": "A company with this email address already exists."})
+
+    @property
+    def jobs(self):
+        return self.opportunities.filter(opportunity_type=Opportunity.TYPE_JOB)
+
+    @property
+    def internships(self):
+        return self.opportunities.filter(opportunity_type=Opportunity.TYPE_INTERNSHIP)
+
+    @property
+    def verification_status(self) -> str:
+        rec = getattr(self, "verification_record", None)
+        return rec.status if rec else "Pending"
+
     @property
     def display_location(self) -> str:
-        parts = [p.strip() for p in (self.city, self.state) if p and p.strip()]
+        parts = [p.strip() for p in (self.city, self.state, self.country) if p and p.strip()]
         if parts:
             return ", ".join(parts)
-        return self.location or "India"
+        return self.location or "Global"
 
     @property
     def logo_bg(self) -> str:

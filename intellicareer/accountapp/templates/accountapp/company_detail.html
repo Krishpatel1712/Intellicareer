@@ -3,50 +3,68 @@
 {% block title %}{{ company.company_name }} — Company Profile | IntelliCareer{% endblock %}
 
 {% block content %}
-  <section class="section" style="padding-top: 2.5rem;">
-    <div class="container">
-      <div style="margin-bottom: 1.2rem;">
-        <a href="{% url 'accountapp:home' %}#featured-companies" class="card-link">&larr; Back to Featured Companies</a>
-      </div>
+  <!-- Cover Banner -->
+  <div class="ic-cd-cover" style="background: linear-gradient(135deg, #0f172a 0%, {{ company.logo_bg }} 100%);"></div>
 
-      <div class="company-detail-hero">
-        <div class="company-detail-top">
-          <div class="opp-company-wrap" style="gap: 1rem;">
-            {% if company.logo %}
-              <img src="{{ company.logo.url }}" alt="{{ company.company_name }} logo" class="company-logo-img" style="width: 68px; height: 68px;">
-            {% else %}
-              <div class="company-logo" style="width: 68px; height: 68px; font-size: 1.35rem; background: {{ company.logo_bg }};">{{ company.initials }}</div>
-            {% endif %}
-            <div>
-              <h1 style="font-size: 1.75rem; margin-bottom: 0.25rem; color: #0f172a;">{{ company.company_name }}</h1>
-              <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
-                <span class="badge badge-blue">{{ company.industry|default:"Technology" }}</span>
-                <span class="badge badge-green">Approved Employer</span>
-                {% if company.company_size %}<span class="badge badge-slate">{{ company.company_size }} employees</span>{% endif %}
+  <section class="section" style="padding-top: 0; padding-bottom: 4rem; background: #f8fafc;">
+    <div class="container">
+      <div style="margin: -3.2rem 0 1.25rem; position: relative; z-index: 2;">
+        <div class="company-detail-hero" style="background:#fff; border:1px solid #e2e8f0; border-radius:18px; padding:1.75rem; box-shadow:0 14px 36px rgba(15,23,42,.08);">
+          <div style="margin-bottom: 1rem;">
+            <a href="{% url 'accountapp:companies' %}" class="card-link">&larr; Back to Companies</a>
+          </div>
+
+          <div class="company-detail-top">
+            <div class="opp-company-wrap" style="gap: 1.1rem; align-items: center;">
+              {% if company.logo %}
+                <img src="{{ company.logo.url }}" alt="{{ company.company_name }} logo" class="company-logo-img" style="width: 78px; height: 78px; border-radius: 16px;">
+              {% else %}
+                <div class="company-logo" style="width: 78px; height: 78px; font-size: 1.5rem; border-radius: 16px; background: {{ company.logo_bg }};">{{ company.initials }}</div>
+              {% endif %}
+              <div>
+                <h1 style="font-size: 1.85rem; margin-bottom: 0.35rem; color: #0f172a;">{{ company.company_name }}</h1>
+                <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
+                  <span class="badge badge-blue">{{ company.industry|default:"Technology" }}</span>
+                  {% if company.verification_record and company.verification_record.status == 'Approved' %}
+                    <span class="badge badge-green">Verified Company</span>
+                  {% endif %}
+                  {% if company.company_size %}<span class="badge badge-slate">{{ company.company_size }} employees</span>{% endif %}
+                </div>
               </div>
+            </div>
+
+            <div style="display:flex; gap:.6rem; flex-wrap:wrap; align-items:center;">
+              {% if company.linkedin_url %}
+                <a href="{{ company.linkedin_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">LinkedIn</a>
+              {% endif %}
+              {% if company.twitter_url %}
+                <a href="{{ company.twitter_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Twitter / X</a>
+              {% endif %}
+              {% if company.github_url %}
+                <a href="{{ company.github_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">GitHub</a>
+              {% endif %}
+              {% if company.website_url %}
+                <a href="{{ company.website_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Visit Official Website &rarr;</a>
+              {% endif %}
             </div>
           </div>
 
-          {% if company.website_url %}
-            <a href="{{ company.website_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Visit Official Website &rarr;</a>
-          {% endif %}
-        </div>
+          <div class="company-detail-meta" style="margin-top: 1.15rem;">
+            <span><strong>Location:</strong> {{ company.display_location }}{% if company.location and company.location != company.display_location %} ({{ company.location }}){% endif %}</span>
+            {% if company.company_email %}<span><strong>Public Email:</strong> <a href="mailto:{{ company.company_email }}" style="color:#2563eb;">{{ company.company_email }}</a></span>{% endif %}
+            {% if company.established_year %}<span><strong>Founded:</strong> {{ company.established_year }}</span>{% endif %}
+          </div>
 
-        <div class="company-detail-meta">
-          <span><strong>Location:</strong> {{ company.display_location }}{% if company.location and company.location != company.display_location %} ({{ company.location }}){% endif %}</span>
-          {% if company.company_email %}<span><strong>Email:</strong> {{ company.company_email }}</span>{% endif %}
-          {% if company.contact_number %}<span><strong>Contact:</strong> {{ company.contact_number }}</span>{% endif %}
-          {% if company.established_year %}<span><strong>Founded:</strong> {{ company.established_year }}</span>{% endif %}
-        </div>
-
-        <div style="margin-top: 1.35rem; padding-top: 1.15rem; border-top: 1px solid var(--border);">
-          <h2 style="font-size: 1.08rem; margin-bottom: 0.5rem;">About {{ company.company_name }}</h2>
-          <p style="color: var(--text-muted); line-height: 1.68; white-space: pre-line;">{{ company.description|default:"No company description provided yet." }}</p>
+          <div style="margin-top: 1.35rem; padding-top: 1.15rem; border-top: 1px solid var(--border);">
+            <h2 style="font-size: 1.1rem; margin-bottom: 0.5rem; color: #0f172a;">About {{ company.company_name }}</h2>
+            <p style="color: var(--text-muted); line-height: 1.7; white-space: pre-line; margin: 0;">{{ company.description|default:"No company description provided yet." }}</p>
+          </div>
         </div>
       </div>
 
-      <div style="margin-bottom: 2rem;">
-        <h2 style="font-size: 1.35rem; margin-bottom: 1rem;">Open Jobs ({{ jobs|length }})</h2>
+      <!-- Active Job Vacancies -->
+      <div style="margin-bottom: 2.25rem;">
+        <h2 style="font-size: 1.35rem; margin-bottom: 1rem; color:#0f172a;">Available Job Vacancies ({{ jobs|length }})</h2>
         <div class="cards-grid-2">
           {% for job in jobs %}
             <article class="opp-card">
@@ -62,17 +80,18 @@
               </div>
               <div class="opp-footer">
                 <span class="salary-text">{{ job.salary|default:"Negotiable" }}</span>
-                <a href="{% url 'accountapp:job_detail' job.slug %}" class="btn btn-primary btn-sm">View &amp; Apply</a>
+                <a href="{% url 'accountapp:job_detail' job.slug %}" class="btn btn-primary btn-sm">Apply Now</a>
               </div>
             </article>
           {% empty %}
-            <div class="company-empty-card">No active job openings published by this company yet.</div>
+            <div class="company-empty-card">No active job vacancies published by {{ company.company_name }} right now. Check back soon!</div>
           {% endfor %}
         </div>
       </div>
 
+      <!-- Active Internship Opportunities -->
       <div>
-        <h2 style="font-size: 1.35rem; margin-bottom: 1rem;">Open Internships ({{ internships|length }})</h2>
+        <h2 style="font-size: 1.35rem; margin-bottom: 1rem; color:#0f172a;">Active Internship Opportunities ({{ internships|length }})</h2>
         <div class="cards-grid-2">
           {% for intern in internships %}
             <article class="opp-card">
@@ -88,14 +107,21 @@
               </div>
               <div class="opp-footer">
                 <span class="salary-text">{{ intern.stipend|default:"Stipend TBD" }}</span>
-                <a href="{% url 'accountapp:internship_detail' intern.slug %}" class="btn btn-secondary btn-sm">View &amp; Apply</a>
+                <a href="{% url 'accountapp:internship_detail' intern.slug %}" class="btn btn-secondary btn-sm">Apply Now</a>
               </div>
             </article>
           {% empty %}
-            <div class="company-empty-card">No active internship openings published by this company yet.</div>
+            <div class="company-empty-card">No active internship opportunities published by {{ company.company_name }} right now.</div>
           {% endfor %}
         </div>
       </div>
     </div>
   </section>
+
+  <style>
+    .ic-cd-cover { height: 155px; width: 100%; opacity: .92; }
+    @media (max-width: 640px) {
+      .ic-cd-cover { height: 110px; }
+    }
+  </style>
 {% endblock %}

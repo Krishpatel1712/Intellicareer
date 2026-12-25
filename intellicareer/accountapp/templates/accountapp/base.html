@@ -60,7 +60,7 @@
               <li><a href="{% url 'adminapp:reports' %}" class="nav-link">Reports</a></li>
             {% else %}
               <li><a href="{% url 'accountapp:about' %}" class="nav-link {% if active_nav == 'about' %}active{% endif %}">About Us</a></li>
-              <li><a href="{% url 'accountapp:home' %}#featured-companies" class="nav-link">Companies</a></li>
+              <li><a href="{% url 'accountapp:companies' %}" class="nav-link {% if active_nav == 'companies' %}active{% endif %}">Companies</a></li>
               <li><a href="{% url 'accountapp:jobs' %}" class="nav-link {% if active_nav == 'jobs' %}active{% endif %}">Jobs</a></li>
               <li><a href="{% url 'accountapp:internships' %}" class="nav-link {% if active_nav == 'internships' %}active{% endif %}">Internships</a></li>
               <li><a href="{% url 'accountapp:career_guidance' %}" class="nav-link {% if active_nav == 'guidance' %}active{% endif %}">Services</a></li>
@@ -125,7 +125,7 @@
             <li><a href="{% url 'adminapp:reports' %}">Reports</a></li>
           {% else %}
             <li><a href="{% url 'accountapp:about' %}">About Us</a></li>
-            <li><a href="{% url 'accountapp:home' %}#featured-companies">Companies</a></li>
+            <li><a href="{% url 'accountapp:companies' %}">Companies</a></li>
             <li><a href="{% url 'accountapp:jobs' %}">Jobs</a></li>
             <li><a href="{% url 'accountapp:internships' %}">Internships</a></li>
             <li><a href="{% url 'accountapp:career_guidance' %}">Services</a></li>
@@ -202,6 +202,7 @@
             <li><a href="{% url 'accountapp:home' %}">Home</a></li>
             <li><a href="{% url 'accountapp:jobs' %}">Find Jobs</a></li>
             <li><a href="{% url 'accountapp:internships' %}">Internships</a></li>
+            <li><a href="{% url 'accountapp:companies' %}">Companies</a></li>
             <li><a href="{% url 'accountapp:career_guidance' %}">Career Guidance</a></li>
             <li><a href="{% url 'accountapp:resume_builder' %}">Resume Builder</a></li>
             <li><a href="{% url 'accountapp:about' %}">About Us</a></li>

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>{{ subject }}</title>
+</head>
+<body style="margin:0; padding:0; background:#f1f5f9; font-family:Inter,Arial,sans-serif; color:#0f172a;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:28px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:580px; background:#ffffff; border-radius:16px; border:1px solid #e2e8f0; overflow:hidden;">
+          <tr>
+            <td style="background:#0f172a; padding:22px 28px; color:#ffffff;">
+              <strong style="font-size:19px;">Intelli<span style="color:#60a5fa;">Career</span></strong>
+              <span style="float:right; font-size:12px; color:#94a3b8; margin-top:4px;">Security Alert</span>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px;">
+              <h1 style="font-size:20px; margin:0 0 12px; color:#0f172a;">{{ alert_title }}</h1>
+              <p style="font-size:14px; line-height:1.6; color:#334155; margin:0 0 16px;">Hi {{ user_name }},</p>
+              <p style="font-size:14px; line-height:1.6; color:#334155; margin:0 0 18px;">{{ alert_message }}</p>
+
+              {% if details %}
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; margin-bottom:20px;">
+                  {% for label, value in details %}
+                    <tr>
+                      <td style="padding:8px 14px; font-size:13px; color:#64748b; width:36%; border-bottom:1px solid #e2e8f0;">{{ label }}</td>
+                      <td style="padding:8px 14px; font-size:13px; color:#0f172a; font-weight:600; border-bottom:1px solid #e2e8f0;">{{ value }}</td>
+                    </tr>
+                  {% endfor %}
+                </table>
+              {% endif %}
+
+              <p style="font-size:13px; color:#64748b; line-height:1.5; margin:0 0 22px;">
+                If this was you, no further action is needed. If you do not recognize this activity, please review your active sessions and change your password immediately.
+              </p>
+
+              {% if dashboard_url %}
+                <a href="{{ dashboard_url }}" style="display:inline-block; background:#2563eb; color:#ffffff; text-decoration:none; font-size:14px; font-weight:600; padding:11px 22px; border-radius:10px;">
+                  Review Account Security
+                </a>
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <td style="background:#f8fafc; padding:14px 28px; font-size:12px; color:#64748b; border-top:1px solid #e2e8f0;">
+              This is an automated security notification from IntelliCareer. Never share passwords or OTP codes with anyone.
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

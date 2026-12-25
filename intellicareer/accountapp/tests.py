@@ -923,6 +923,550 @@ class UserDatabaseAndTrackingTests(TestCase):
         self.assertNotContains(detail_g, u_google.password)
 
 
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    EMAIL_ASYNC=False,
+)
+class AdvancedAuthAndSessionTests(TestCase):
+    """Covers 30-day Remember Me, UserSession remote revoke, Logout All, CAPTCHA, Lockout, Suspicious OTP, Forgot PW OTP, Session Expiry, and Security Emails."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        from django.core import mail
+
+        cache.clear()
+        self.student = User.objects.create_user(
+            "adv_stu", "adv_stu@example.com", "StrongPass!123", first_name="Aarav", last_name="Shah"
+        )
+        UserProfile.objects.create(
+            user=self.student,
+            role=UserProfile.ROLE_STUDENT,
+            email_verified=True,
+            profile_completed=True,
+        )
+        mail.outbox.clear()
+
+    def test_remember_me_30_days_and_browser_session(self):
+        from accountapp.models import UserSession
+        from accountapp.security import REMEMBER_ME_SECONDS
+
+        # Checked -> 30 days
+        r1 = self.client.post(
+            reverse("accountapp:login"),
+            {"email": "adv_stu@example.com", "password": "StrongPass!123", "remember_me": "on"},
+            HTTP_USER_AGENT="Mozilla/5.0 (Windows NT 10.0) Chrome/125.0 Safari/537.36",
+        )
+        self.assertRedirects(r1, reverse("studentapp:dashboard"))
+        self.assertEqual(self.client.session.get_expiry_age(), REMEMBER_ME_SECONDS)
+        self.assertFalse(self.client.session.get_expire_at_browser_close())
+        sess = UserSession.objects.get(user=self.student, is_active=True)
+        self.assertTrue(sess.is_remembered)
+        self.assertNotEqual(sess.session_key_hash, self.client.session.session_key)  # hashed, never raw!
+        self.assertEqual(sess.browser_info, "Google Chrome")
+        self.assertEqual(sess.device_info, "Windows PC")
+
+        # Unchecked -> browser session only
+        self.client.logout()
+        r2 = self.client.post(
+            reverse("accountapp:login"),
+            {"email": "adv_stu@example.com", "password": "StrongPass!123"},
+            HTTP_USER_AGENT="Mozilla/5.0 (Windows NT 10.0) Chrome/125.0 Safari/537.36",
+        )
+        self.assertRedirects(r2, reverse("studentapp:dashboard"))
+        self.assertTrue(self.client.session.get_expire_at_browser_close())
+
+    def test_multi_device_new_device_email_terminate_and_logout_all(self):
+        from django.core import mail
+        from django.test import Client
+        from accountapp.models import LoginHistory, UserSession
+
+        c_laptop = Client()
+        c_phone = Client()
+
+        # Device 1 login (Chrome / Windows) — very first login, no new-device alert
+        c_laptop.post(
+            reverse("accountapp:login"),
+            {"email": "adv_stu@example.com", "password": "StrongPass!123", "remember_me": "on"},
+            HTTP_USER_AGENT="Mozilla/5.0 (Windows NT 10.0) Chrome/125.0 Safari/537.36",
+        )
+        self.assertEqual(len(mail.outbox), 0)
+
+        # Device 2 login (Safari / iOS) — NEW device triggers security email!
+        c_phone.post(
+            reverse("accountapp:login"),
+            {"email": "adv_stu@example.com", "password": "StrongPass!123"},
+            HTTP_USER_AGENT="Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) Safari/604.1",
+        )
+        self.assertTrue(any("New Device Login" in m.subject for m in mail.outbox))
+        self.assertEqual(UserSession.objects.filter(user=self.student, is_active=True).count(), 2)
+
+        # Security center shows both devices & blocks anonymous visitors
+        self.assertEqual(Client().get(reverse("accountapp:security_center")).status_code, 302)
+        sec_resp = c_laptop.get(reverse("accountapp:security_center"))
+        self.assertEqual(sec_resp.status_code, 200)
+        self.assertContains(sec_resp, "Google Chrome")
+        self.assertContains(sec_resp, "Safari")
+
+        # Terminate ONLY the phone session from the laptop
+        phone_sess = UserSession.objects.get(user=self.student, device_info="iOS", is_active=True)
+        term = c_laptop.post(reverse("accountapp:terminate_session", args=[phone_sess.id]))
+        self.assertRedirects(term, reverse("accountapp:security_center"))
+        # Phone is now logged out on next request, laptop stays active!
+        phone_check = c_phone.get(reverse("studentapp:dashboard"))
+        self.assertEqual(phone_check.status_code, 302)
+        self.assertEqual(c_laptop.get(reverse("studentapp:dashboard")).status_code, 200)
+
+        # Re-login phone, then Logout From All Devices
+        c_phone.post(
+            reverse("accountapp:login"),
+            {"email": "adv_stu@example.com", "password": "StrongPass!123"},
+            HTTP_USER_AGENT="Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) Safari/604.1",
+        )
+        mail.outbox.clear()
+        la = c_laptop.post(reverse("accountapp:logout_all_devices"))
+        self.assertRedirects(la, reverse("accountapp:login"))
+        self.assertEqual(UserSession.objects.filter(user=self.student, is_active=True).count(), 0)
+        self.assertTrue(LoginHistory.objects.filter(user=self.student, status=LoginHistory.STATUS_LOGOUT).exists())
+        self.assertTrue(any("Logged Out From All Devices" in m.subject or "Signed Out From All Devices" in m.subject for m in mail.outbox))
+        self.assertEqual(c_phone.get(reverse("studentapp:dashboard")).status_code, 302)
+
+    def test_captcha_lockout_and_suspicious_login_otp(self):
+        import re
+        from django.core import mail
+        from django.core.cache import cache
+        from accountapp.models import LoginHistory
+
+        # 3 failed attempts -> CAPTCHA appears
+        for _ in range(3):
+            resp = self.client.post(
+                reverse("accountapp:login"),
+                {"email": "adv_stu@example.com", "password": "Wrong!Password"},
+            )
+        self.assertContains(resp, "Security Verification:")
+        # Extract the math question from rendered HTML and solve it
+        m = re.search(r"What is (\d+) \+ (\d+)\?", resp.content.decode("utf-8"))
+        self.assertIsNotNone(m)
+        answer = int(m.group(1)) + int(m.group(2))
+
+        # Valid password + valid CAPTCHA after 3 failures triggers Suspicious Login OTP!
+        r_susp = self.client.post(
+            reverse("accountapp:login"),
+            {"email": "adv_stu@example.com", "password": "StrongPass!123", "captcha_answer": str(answer)},
+        )
+        self.assertRedirects(r_susp, reverse("accountapp:login_otp_verify"))
+        # User is NOT authenticated yet until OTP is verified
+        self.assertFalse(r_susp.wsgi_request.user.is_authenticated)
+        otp_mail = next(msg for msg in reversed(mail.outbox) if "Verification Code" in msg.subject)
+        code_match = re.search(r"\b(\d{6})\b", otp_mail.body)
+        self.assertIsNotNone(code_match)
+        r_ok = self.client.post(reverse("accountapp:login_otp_verify"), {"otp_code": code_match.group(1)})
+        self.assertRedirects(r_ok, reverse("studentapp:dashboard"))
+
+        # Now test temporary lockout after 5 failures
+        self.client.logout()
+        cache.clear()
+        mail.outbox.clear()
+        for i in range(5):
+            r = self.client.post(
+                reverse("accountapp:login"),
+                {"email": "adv_stu@example.com", "password": "Wrong!Password"},
+            )
+            if i >= 2 and i < 4:
+                m2 = re.search(r"What is (\d+) \+ (\d+)\?", r.content.decode("utf-8"))
+                # On 4th fail, supply right CAPTCHA with wrong password so failure increments to 5
+                if m2:
+                    ans2 = int(m2.group(1)) + int(m2.group(2))
+                    r_next = self.client.post(
+                        reverse("accountapp:login"),
+                        {"email": "adv_stu@example.com", "password": "Wrong!Password", "captcha_answer": str(ans2)},
+                    )
+                    if "locked" in r_next.content.decode("utf-8").lower():
+                        break
+        self.assertTrue(LoginHistory.objects.filter(user=self.student, status=LoginHistory.STATUS_LOCKED).exists())
+        self.assertTrue(any("Suspicious Login" in m.subject for m in mail.outbox))
+
+    def test_forgot_password_otp_and_session_expiry_extend(self):
+        import re
+        import time
+        from django.core import mail
+        from accountapp.security import SESSION_IDLE_TIMEOUT_SECONDS, SESSION_LAST_ACTIVITY_KEY
+
+        # 1. Forgot Password via Email OTP
+        self.client.post(reverse("accountapp:forgot_password_otp"), {"action": "request", "email": "adv_stu@example.com"})
+        otp_mail = next(msg for msg in reversed(mail.outbox) if "Password Reset" in msg.subject)
+        code = re.search(r"\b(\d{6})\b", otp_mail.body).group(1)
+        mail.outbox.clear()
+        r_reset = self.client.post(
+            reverse("accountapp:forgot_password_otp"),
+            {"action": "reset", "otp_code": code, "new_password": "BrandNewPass!456", "confirm_password": "BrandNewPass!456"},
+        )
+        self.assertRedirects(r_reset, reverse("accountapp:login"))
+        self.assertTrue(any("Password Was Changed" in m.subject for m in mail.outbox))
+
+        # Log in with new password
+        r_in = self.client.post(reverse("accountapp:login"), {"email": "adv_stu@example.com", "password": "BrandNewPass!456"})
+        self.assertRedirects(r_in, reverse("studentapp:dashboard"))
+
+        # 2. Change password from Student Settings sends email notification
+        mail.outbox.clear()
+        r_chg = self.client.post(
+            reverse("studentapp:settings"),
+            {
+                "action": "password",
+                "old_password": "BrandNewPass!456",
+                "new_password1": "FinalPass!789",
+                "new_password2": "FinalPass!789",
+            },
+        )
+        self.assertRedirects(r_chg, reverse("studentapp:settings"))
+        self.assertTrue(any("Password Was Changed" in m.subject for m in mail.outbox))
+
+        # 3. Session Status & Continue Session Extend
+        st = self.client.get(reverse("accountapp:session_status")).json()
+        self.assertTrue(st["authenticated"])
+        self.assertGreater(st["expires_in_seconds"], 0)
+        ext = self.client.post(reverse("accountapp:session_extend")).json()
+        self.assertTrue(ext["ok"])
+
+        # 4. Simulated idle expiration logs user out and redirects to login
+        sess = self.client.session
+        sess[SESSION_LAST_ACTIVITY_KEY] = int(time.time()) - (SESSION_IDLE_TIMEOUT_SECONDS + 120)
+        sess.save()
+        r_exp = self.client.get(reverse("studentapp:dashboard"))
+        self.assertEqual(r_exp.status_code, 302)
+        self.assertIn(reverse("accountapp:login"), r_exp["Location"])
+
+
+class DedicatedCompaniesPageTests(TestCase):
+    """Tests all 10 requirements for the separate /companies/ directory & /companies/<id>/ profile pages."""
+
+    def setUp(self):
+        from adminapp.models import CompanyVerificationRecord
+        from companyapp.models import CompanyProfile
+
+        # Approved company with active job
+        self.u_app = User.objects.create_user("co_app", "co_app@example.com", "Pass!12345")
+        UserProfile.objects.create(user=self.u_app, role=UserProfile.ROLE_RECRUITER, profile_completed=True)
+        self.c_app = CompanyProfile.objects.create(
+            user=self.u_app,
+            company_name="AlphaCloud Systems",
+            company_email="careers@alphacloud.example",
+            contact_number="9999900001",
+            website_url="https://alphacloud.example",
+            industry="Cloud Computing",
+            city="Ahmedabad",
+            state="Gujarat",
+            company_size="51-200",
+            established_year=2019,
+            linkedin_url="https://linkedin.com/company/alphacloud",
+            description="Cloud native infrastructure and DevOps.",
+            profile_completed=True,
+            is_active=True,
+        )
+        CompanyVerificationRecord.objects.create(
+            company_profile=self.c_app,
+            status=CompanyVerificationRecord.STATUS_APPROVED,
+        )
+        self.job = Opportunity.objects.create(
+            opportunity_type=Opportunity.TYPE_JOB,
+            title="Senior Cloud Engineer",
+            company=self.c_app.company_name,
+            posted_by=self.u_app,
+            location="Ahmedabad",
+            skills="AWS, Docker",
+            description="Build cloud platforms.",
+            is_active=True,
+            listing_status=Opportunity.STATUS_ACTIVE,
+        )
+
+        # Approved company with NO active jobs
+        self.u_nojob = User.objects.create_user("co_nojob", "co_nojob@example.com", "Pass!12345")
+        UserProfile.objects.create(user=self.u_nojob, role=UserProfile.ROLE_RECRUITER, profile_completed=True)
+        self.c_nojob = CompanyProfile.objects.create(
+            user=self.u_nojob,
+            company_name="BetaData Analytics",
+            company_email="hr@betadata.example",
+            industry="Data Analytics",
+            city="Pune",
+            state="Maharashtra",
+            company_size="11-50",
+            description="Enterprise analytics solutions.",
+            profile_completed=True,
+            is_active=True,
+        )
+        CompanyVerificationRecord.objects.create(
+            company_profile=self.c_nojob,
+            status=CompanyVerificationRecord.STATUS_APPROVED,
+        )
+
+        # Pending (unapproved) company -> MUST NOT appear publicly
+        self.u_pend = User.objects.create_user("co_pend", "co_pend@example.com", "Pass!12345")
+        UserProfile.objects.create(user=self.u_pend, role=UserProfile.ROLE_RECRUITER, profile_completed=True)
+        self.c_pend = CompanyProfile.objects.create(
+            user=self.u_pend,
+            company_name="HiddenPendingCorp",
+            company_email="pending@hidden.example",
+            industry="Cybersecurity",
+            city="Ahmedabad",
+            profile_completed=True,
+            is_active=True,
+        )
+        CompanyVerificationRecord.objects.create(
+            company_profile=self.c_pend,
+            status=CompanyVerificationRecord.STATUS_PENDING,
+        )
+
+    def test_navbar_links_to_separate_companies_page_and_home_unchanged(self):
+        home = self.client.get(reverse("accountapp:home"))
+        self.assertEqual(home.status_code, 200)
+        self.assertContains(home, f'href="{reverse("accountapp:companies")}"')
+        self.assertNotContains(home, '#featured-companies" class="nav-link"')
+        self.assertNotContains(home, "Ahmedabad IT Directory")
+
+        # Old /companies/ahmedabad/ redirects safely to universal /companies/
+        old = self.client.get(reverse("accountapp:ahmedabad_directory"))
+        self.assertRedirects(old, reverse("accountapp:companies"))
+
+        page = self.client.get(reverse("accountapp:companies"))
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, "Explore All Companies")
+        self.assertNotContains(page, "Ahmedabad IT Directory")
+        self.assertContains(page, "AlphaCloud Systems")
+        self.assertContains(page, "BetaData Analytics")
+        # Unapproved company excluded
+        self.assertNotContains(page, "HiddenPendingCorp")
+
+    def test_global_companies_multi_city_and_country_filters(self):
+        from adminapp.models import CompanyVerificationRecord
+        from companyapp.models import CompanyProfile
+
+        extras = [
+            ("MumbaiFinTech", "Mumbai", "Maharashtra", "Mumbai, India"),
+            ("BangaloreAI", "Bangalore", "Karnataka", "Bangalore, India"),
+            ("DelhiCloud", "Delhi", "Delhi", "New Delhi, India"),
+            ("LondonSoft", "London", "", "London, United Kingdom"),
+        ]
+        for idx, (name, city, state, loc) in enumerate(extras):
+            u = User.objects.create_user(f"g_co_{idx}", f"g_co_{idx}@example.com", "Pass!12345")
+            UserProfile.objects.create(user=u, role=UserProfile.ROLE_RECRUITER, profile_completed=True)
+            cp = CompanyProfile.objects.create(
+                user=u,
+                company_name=name,
+                company_email=f"hr@g{idx}.example",
+                city=city,
+                state=state,
+                location=loc,
+                industry="IT Services",
+                is_active=True,
+                profile_completed=True,
+            )
+            CompanyVerificationRecord.objects.create(company_profile=cp, status=CompanyVerificationRecord.STATUS_APPROVED)
+
+        all_resp = self.client.get(reverse("accountapp:companies"))
+        for expected in ("AlphaCloud Systems", "BetaData Analytics", "MumbaiFinTech", "BangaloreAI", "DelhiCloud", "LondonSoft"):
+            self.assertContains(all_resp, expected)
+
+        # Optional City, State, and Country filters
+        self.assertContains(self.client.get(reverse("accountapp:companies"), {"city": "Mumbai"}), "MumbaiFinTech")
+        self.assertNotContains(self.client.get(reverse("accountapp:companies"), {"city": "Mumbai"}), "BangaloreAI")
+        self.assertContains(self.client.get(reverse("accountapp:companies"), {"state": "Karnataka"}), "BangaloreAI")
+        self.assertContains(self.client.get(reverse("accountapp:companies"), {"country": "United Kingdom"}), "LondonSoft")
+        self.assertNotContains(self.client.get(reverse("accountapp:companies"), {"country": "United Kingdom"}), "MumbaiFinTech")
+
+    def test_search_filters_sorting_and_active_nav(self):
+        # Search by name
+        r_q = self.client.get(reverse("accountapp:companies"), {"q": "AlphaCloud"})
+        self.assertContains(r_q, "AlphaCloud Systems")
+        self.assertNotContains(r_q, "BetaData Analytics")
+
+        # Filter by industry + location + size
+        r_f = self.client.get(
+            reverse("accountapp:companies"),
+            {"industry": "Data Analytics", "location": "Pune", "size": "11-50"},
+        )
+        self.assertContains(r_f, "BetaData Analytics")
+        self.assertNotContains(r_f, "AlphaCloud Systems")
+
+        # Filter by hiring_jobs
+        r_jobs = self.client.get(reverse("accountapp:companies"), {"type": "hiring_jobs"})
+        self.assertContains(r_jobs, "AlphaCloud Systems")
+        self.assertNotContains(r_jobs, "BetaData Analytics")
+
+        # Sort A-Z & Z-A
+        r_az = self.client.get(reverse("accountapp:companies"), {"sort": "az"})
+        self.assertEqual([c.company_name for c in r_az.context["companies"]], ["AlphaCloud Systems", "BetaData Analytics"])
+        r_za = self.client.get(reverse("accountapp:companies"), {"sort": "za"})
+        self.assertEqual([c.company_name for c in r_za.context["companies"]], ["BetaData Analytics", "AlphaCloud Systems"])
+
+        # Empty search result
+        r_empty = self.client.get(reverse("accountapp:companies"), {"q": "NoSuchCompanyXYZ"})
+        self.assertContains(r_empty, "No Companies Found")
+
+    def test_company_detail_profile_updates_empty_jobs_and_404s(self):
+        # Approved company detail shows jobs, socials, NO personal contact number
+        d = self.client.get(reverse("accountapp:company_detail", args=[self.c_app.id]))
+        self.assertEqual(d.status_code, 200)
+        self.assertContains(d, "Senior Cloud Engineer")
+        self.assertContains(d, "Apply Now")
+        self.assertContains(d, "LinkedIn")
+        self.assertContains(d, "2019")
+        self.assertNotContains(d, "9999900001")  # private contact number not leaked
+        self.assertContains(d, f'href="{reverse("accountapp:companies")}"')
+
+        # Profile update automatically reflects on public page
+        self.c_app.description = "Updated live cloud engineering description."
+        self.c_app.save(update_fields=["description"])
+        d_upd = self.client.get(reverse("accountapp:company_detail", args=[self.c_app.id]))
+        self.assertContains(d_upd, "Updated live cloud engineering description.")
+
+        # Company with no active jobs shows clean empty state
+        d_nj = self.client.get(reverse("accountapp:company_detail", args=[self.c_nojob.id]))
+        self.assertEqual(d_nj.status_code, 200)
+        self.assertContains(d_nj, "No active job vacancies published")
+
+        # Unapproved & invalid company IDs return 404
+        self.assertEqual(self.client.get(reverse("accountapp:company_detail", args=[self.c_pend.id])).status_code, 404)
+        self.assertEqual(self.client.get(reverse("accountapp:company_detail", args=[999999])).status_code, 404)
+
+
+class CentralizedCompanyRelationshipTests(TestCase):
+    """Verifies ONE CompanyProfile -> MANY Jobs & MANY Internships via ForeignKey, isolation, approval, and sync."""
+
+    def test_one_company_many_jobs_internships_sync_approval_and_isolation(self):
+        from django.core.exceptions import ValidationError
+        from adminapp.models import CompanyVerificationRecord, JobModerationRecord
+        from companyapp.models import CompanyProfile
+
+        # 1. Register Company A & create ONE centralized profile
+        u_a = User.objects.create_user("cent_a", "cent_a@example.com", "Pass!12345")
+        UserProfile.objects.create(user=u_a, role=UserProfile.ROLE_RECRUITER, profile_completed=True)
+        cp_a = CompanyProfile.objects.create(
+            user=u_a,
+            company_name="UniCore Systems",
+            company_email="hr@unicore.example",
+            industry="Software Development",
+            company_type="Private",
+            city="Mumbai",
+            state="Maharashtra",
+            country="India",
+            company_size="51-200",
+            description="Centralized tech company.",
+            profile_completed=True,
+            is_active=True,
+        )
+        ver_a = CompanyVerificationRecord.objects.create(
+            company_profile=cp_a,
+            status=CompanyVerificationRecord.STATUS_APPROVED,
+        )
+
+        # Duplicate company prevention via model.clean()
+        dup = CompanyProfile(user=User.objects.create_user("dup_u", "dup_u@example.com", "Pass!12345"), company_name="unicore systems", company_email="other@dup.example")
+        with self.assertRaises(ValidationError):
+            dup.clean()
+
+        # 2. Post 3 Jobs and 2 Internships through CompanyApp views
+        self.client.force_login(u_a)
+        for i in range(1, 4):
+            self.client.post(
+                reverse("companyapp:post_job"),
+                {
+                    "title": f"Backend Engineer {i}",
+                    "description": f"Role description {i}",
+                    "skills": "Python, Django",
+                    "qualification": "B.Tech",
+                    "experience": "1-2 Years",
+                    "salary": "8 LPA",
+                    "job_type": "Full-Time",
+                    "work_mode": "Hybrid",
+                    "location": "Mumbai",
+                    "vacancies": 2,
+                    "listing_status": "Active",
+                },
+            )
+        for j in range(1, 3):
+            self.client.post(
+                reverse("companyapp:post_internship"),
+                {
+                    "title": f"Django Intern {j}",
+                    "description": f"Internship desc {j}",
+                    "skills": "Python, SQL",
+                    "qualification": "Pursuing B.Tech",
+                    "duration": "6 Months",
+                    "stipend": "15,000/month",
+                    "work_mode": "Remote",
+                    "location": "Remote",
+                    "vacancies": 3,
+                    "listing_status": "Active",
+                },
+            )
+
+        # Verify ONE company record and ALL 5 opportunities reference the SAME company_profile FK!
+        self.assertEqual(CompanyProfile.objects.filter(company_name__icontains="UniCore").count(), 1)
+        self.assertEqual(cp_a.opportunities.count(), 5)
+        self.assertEqual(cp_a.jobs.count(), 3)
+        self.assertEqual(cp_a.internships.count(), 2)
+        for opp in cp_a.opportunities.all():
+            self.assertEqual(opp.company_profile_id, cp_a.id)
+
+        # 3. Update company name & email -> changes reflect everywhere automatically!
+        self.client.post(
+            reverse("companyapp:edit_company_profile"),
+            {
+                "company_name": "UniCore Global Technologies",
+                "company_email": "talent@unicoreglobal.example",
+                "industry": "Software Development",
+                "company_type": "Private",
+                "city": "Mumbai",
+                "state": "Maharashtra",
+                "country": "India",
+                "company_size": "201-500",
+                "description": "Updated global tech company.",
+            },
+        )
+        cp_a.refresh_from_db()
+        self.assertEqual(cp_a.company_email, "talent@unicoreglobal.example")
+        for opp in cp_a.opportunities.all():
+            self.assertEqual(opp.company, "UniCore Global Technologies")
+
+        # Job detail page shows centralized company email & profile link!
+        one_job = cp_a.jobs.first()
+        jd = self.client.get(reverse("accountapp:job_detail", args=[one_job.slug]))
+        self.assertContains(jd, "UniCore Global Technologies")
+        self.assertContains(jd, "talent@unicoreglobal.example")
+
+        # 4. Moderation gate: pending job is hidden publicly until Approved
+        JobModerationRecord.objects.create(opportunity=one_job, status=JobModerationRecord.STATUS_PENDING)
+        self.assertEqual(self.client.get(reverse("accountapp:job_detail", args=[one_job.slug])).status_code, 404)
+        JobModerationRecord.objects.filter(opportunity=one_job).update(status=JobModerationRecord.STATUS_APPROVED)
+        self.assertEqual(self.client.get(reverse("accountapp:job_detail", args=[one_job.slug])).status_code, 200)
+
+        # 5. Student applies & duplicate application is blocked
+        stu = User.objects.create_user("cent_stu", "cent_stu@example.com", "Pass!12345")
+        UserProfile.objects.create(user=stu, role=UserProfile.ROLE_STUDENT, profile_completed=True)
+        self.client.force_login(stu)
+        self.client.post(
+            reverse("accountapp:job_detail", args=[one_job.slug]),
+            {"full_name": "Test Student", "email": "cent_stu@example.com", "note": "Applying"},
+        )
+        self.client.post(
+            reverse("accountapp:job_detail", args=[one_job.slug]),
+            {"full_name": "Test Student", "email": "cent_stu@example.com", "note": "Duplicate"},
+        )
+        self.assertEqual(Application.objects.filter(opportunity=one_job, applicant=stu).count(), 1)
+
+        # 6. Company B data isolation: cannot edit Company A's job
+        u_b = User.objects.create_user("cent_b", "cent_b@example.com", "Pass!12345")
+        UserProfile.objects.create(user=u_b, role=UserProfile.ROLE_RECRUITER, profile_completed=True)
+        cp_b = CompanyProfile.objects.create(user=u_b, company_name="OtherCo", company_email="hr@other.example", is_active=True, profile_completed=True)
+        CompanyVerificationRecord.objects.create(company_profile=cp_b, status=CompanyVerificationRecord.STATUS_APPROVED)
+        self.client.force_login(u_b)
+        self.assertEqual(self.client.get(reverse("companyapp:edit_job", args=[one_job.slug])).status_code, 404)
+        self.assertTrue(ver_a.status == CompanyVerificationRecord.STATUS_APPROVED)
+
+
+
+
+
 
 
 

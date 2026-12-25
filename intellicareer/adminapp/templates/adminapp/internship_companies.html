@@ -7,7 +7,7 @@
     <div>
       <h1 class="h3 fw-bold mb-1">Internship Companies</h1>
       <p class="text-muted small mb-0">
-        Active &amp; approved internship listings plus verified Ahmedabad directory companies offering internship tracks.
+        Active &amp; approved internship listings plus verified companies offering internship tracks.
         No fabricated vacancies or misleading stipends are shown.
       </p>
     </div>
@@ -76,11 +76,11 @@
     </div>
   </div>
 
-  <!-- Ahmedabad Directory Companies Offering Internship Tracks -->
+  <!-- Companies Offering Internship Tracks -->
   <div class="co-card p-3">
     <div class="d-flex justify-content-between align-items-center mb-3">
-      <h2 class="h6 fw-bold mb-0">Ahmedabad Directory Companies Offering Internship Tracks ({{ directory_intern_companies|length }})</h2>
-      <a href="{% url 'adminapp:ahmedabad_companies' %}?has_internships=1" class="small">Manage Directory &rarr;</a>
+      <h2 class="h6 fw-bold mb-0">Companies Offering Internship Tracks ({{ directory_intern_companies|length }})</h2>
+      <a href="{% url 'adminapp:companies' %}" class="small">Manage Companies &rarr;</a>
     </div>
     <div class="row g-3">
       {% for c in directory_intern_companies %}

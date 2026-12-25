@@ -100,8 +100,37 @@ def _generate_unique_username(email: str) -> str:
     return candidate
 
 
-def _query_opportunities(opp_type: str, query: str, location: str, category: str, work_mode: str):
-    qs = Opportunity.objects.filter(is_active=True, opportunity_type=opp_type).select_related("category")
+def _query_opportunities(
+    opp_type: str,
+    query: str,
+    location: str,
+    category: str,
+    work_mode: str,
+    *,
+    company: str = "",
+    industry: str = "",
+    job_type: str = "",
+    duration: str = "",
+    skills: str = "",
+):
+    from adminapp.models import JobModerationRecord
+
+    qs = (
+        Opportunity.objects.filter(
+            is_active=True,
+            listing_status=Opportunity.STATUS_ACTIVE,
+            opportunity_type=opp_type,
+        )
+        .exclude(
+            moderation_record__status__in=[
+                JobModerationRecord.STATUS_PENDING,
+                JobModerationRecord.STATUS_REJECTED,
+                JobModerationRecord.STATUS_DEACTIVATED,
+                JobModerationRecord.STATUS_CLOSED,
+            ]
+        )
+        .select_related("category", "company_profile")
+    )
     q = query.strip()
     loc = location.strip()
     cat = category.strip()
@@ -111,6 +140,7 @@ def _query_opportunities(opp_type: str, query: str, location: str, category: str
         qs = qs.filter(
             Q(title__icontains=q)
             | Q(company__icontains=q)
+            | Q(company_profile__company_name__icontains=q)
             | Q(description__icontains=q)
             | Q(skills__icontains=q)
         )
@@ -120,6 +150,19 @@ def _query_opportunities(opp_type: str, query: str, location: str, category: str
         qs = qs.filter(category__slug=cat)
     if wm:
         qs = qs.filter(work_mode__iexact=wm)
+    if company.strip():
+        qs = qs.filter(
+            Q(company__icontains=company.strip())
+            | Q(company_profile__company_name__icontains=company.strip())
+        )
+    if industry.strip():
+        qs = qs.filter(company_profile__industry__icontains=industry.strip())
+    if job_type.strip():
+        qs = qs.filter(job_type__iexact=job_type.strip())
+    if duration.strip():
+        qs = qs.filter(duration__icontains=duration.strip())
+    if skills.strip():
+        qs = qs.filter(skills__icontains=skills.strip())
     return qs
 
 
@@ -210,8 +253,6 @@ def _featured_companies_queryset(request):
 
 def home_view(request):
     """Render the IntelliCareer Home Page (index.html) using live DB records."""
-    from adminapp.models import DirectoryCompany
-
     categories = JobCategory.objects.all()
     featured_jobs = Opportunity.objects.filter(
         is_active=True, opportunity_type=Opportunity.TYPE_JOB, is_featured=True
@@ -224,7 +265,6 @@ def home_view(request):
         is_active=True, opportunity_type=Opportunity.TYPE_INTERNSHIP
     )[:4]
     featured_companies, company_filters = _featured_companies_queryset(request)
-    directory_count = DirectoryCompany.objects.filter(is_approved=True, is_active=True).count()
 
     return render(
         request,
@@ -235,12 +275,180 @@ def home_view(request):
             "featured_jobs": featured_jobs,
             "internships": internships,
             "featured_companies": featured_companies,
-            "directory_count": directory_count,
             "steps": HOW_IT_WORKS_STEPS,
             "features": WHY_CHOOSE_FEATURES,
             "guidance_cards": CAREER_GUIDANCE_CARDS,
             "saved_ids": _saved_ids_for_user(request.user),
             **company_filters,
+        },
+    )
+
+
+def companies_list_view(request):
+    """Universal public Companies Directory (/companies/) displaying ALL approved & active companies globally."""
+    from django.core.paginator import Paginator
+    from adminapp.models import CompanyVerificationRecord
+    from companyapp.models import CompanyProfile
+
+    approved_qs = (
+        CompanyProfile.objects.filter(
+            is_active=True,
+            user__is_active=True,
+            verification_record__status=CompanyVerificationRecord.STATUS_APPROVED,
+        )
+        .select_related("user", "verification_record")
+        .annotate(
+            active_jobs_count=Count(
+                "user__posted_opportunities",
+                filter=Q(
+                    user__posted_opportunities__opportunity_type=Opportunity.TYPE_JOB,
+                    user__posted_opportunities__is_active=True,
+                    user__posted_opportunities__listing_status=Opportunity.STATUS_ACTIVE,
+                ),
+                distinct=True,
+            ),
+            active_internships_count=Count(
+                "user__posted_opportunities",
+                filter=Q(
+                    user__posted_opportunities__opportunity_type=Opportunity.TYPE_INTERNSHIP,
+                    user__posted_opportunities__is_active=True,
+                    user__posted_opportunities__listing_status=Opportunity.STATUS_ACTIVE,
+                ),
+                distinct=True,
+            ),
+        )
+        .distinct()
+    )
+
+    # Summary stats across all approved & active companies
+    total_approved = approved_qs.count()
+    total_open_jobs = Opportunity.objects.filter(
+        opportunity_type=Opportunity.TYPE_JOB,
+        is_active=True,
+        listing_status=Opportunity.STATUS_ACTIVE,
+        posted_by__company_profile__is_active=True,
+        posted_by__company_profile__verification_record__status=CompanyVerificationRecord.STATUS_APPROVED,
+    ).count()
+    total_open_internships = Opportunity.objects.filter(
+        opportunity_type=Opportunity.TYPE_INTERNSHIP,
+        is_active=True,
+        listing_status=Opportunity.STATUS_ACTIVE,
+        posted_by__company_profile__is_active=True,
+        posted_by__company_profile__verification_record__status=CompanyVerificationRecord.STATUS_APPROVED,
+    ).count()
+
+    # Dynamic filter option lists from ALL approved & active companies (no city restriction)
+    base_approved = CompanyProfile.objects.filter(
+        is_active=True,
+        user__is_active=True,
+        verification_record__status=CompanyVerificationRecord.STATUS_APPROVED,
+    )
+    industries = sorted(
+        {i.strip() for i in base_approved.exclude(industry="").values_list("industry", flat=True) if i.strip()}
+    )
+    cities = sorted(
+        {c.strip() for c in base_approved.exclude(city="").values_list("city", flat=True) if c.strip()}
+    )
+    states = sorted(
+        {s.strip() for s in base_approved.exclude(state="").values_list("state", flat=True) if s.strip()}
+    )
+    size_choices = [(val, lbl) for val, lbl in CompanyProfile.SIZE_CHOICES if val]
+
+    # GET parameters (none restricted or pre-selected by default)
+    q = request.GET.get("q", "").strip()
+    industry = request.GET.get("industry", "").strip()
+    city = request.GET.get("city", "").strip()
+    state = request.GET.get("state", "").strip()
+    country = request.GET.get("country", "").strip()
+    location = request.GET.get("location", "").strip()
+    size = request.GET.get("size", "").strip()
+    company_type = request.GET.get("type", "").strip().lower()
+    sort = request.GET.get("sort", "newest").strip().lower()
+
+    qs = approved_qs
+    if q:
+        qs = qs.filter(
+            Q(company_name__icontains=q)
+            | Q(description__icontains=q)
+            | Q(industry__icontains=q)
+        )
+    if industry:
+        qs = qs.filter(industry__iexact=industry)
+    if city:
+        qs = qs.filter(Q(city__icontains=city) | Q(location__icontains=city))
+    if state:
+        qs = qs.filter(Q(state__icontains=state) | Q(location__icontains=state))
+    if country:
+        qs = qs.filter(
+            Q(country__icontains=country)
+            | Q(location__icontains=country)
+            | Q(address__icontains=country)
+            | Q(state__icontains=country)
+        )
+    if location:
+        qs = qs.filter(
+            Q(city__icontains=location)
+            | Q(state__icontains=location)
+            | Q(location__icontains=location)
+            | Q(address__icontains=location)
+        )
+    if size:
+        qs = qs.filter(company_size=size)
+    if company_type == "hiring_jobs":
+        qs = qs.filter(active_jobs_count__gt=0)
+    elif company_type == "hiring_internships":
+        qs = qs.filter(active_internships_count__gt=0)
+    elif company_type == "hiring_any":
+        qs = qs.filter(Q(active_jobs_count__gt=0) | Q(active_internships_count__gt=0))
+
+    if sort == "az":
+        qs = qs.order_by("company_name")
+    elif sort == "za":
+        qs = qs.order_by("-company_name")
+    elif sort == "jobs":
+        qs = qs.order_by("-active_jobs_count", "company_name")
+    else:
+        sort = "newest"
+        qs = qs.order_by("-created_at", "company_name")
+
+    paginator = Paginator(qs, 9)
+    page_obj = paginator.get_page(request.GET.get("page"))
+
+    # Preserve active filter params on pagination links
+    params = request.GET.copy()
+    params.pop("page", None)
+    querystring = params.urlencode()
+
+    has_active_filters = bool(
+        q or industry or city or state or country or location or size or company_type or (sort and sort != "newest")
+    )
+
+    return render(
+        request,
+        "accountapp/companies.html",
+        {
+            "active_nav": "companies",
+            "page_obj": page_obj,
+            "companies": page_obj.object_list,
+            "total_results": paginator.count,
+            "total_approved": total_approved,
+            "total_open_jobs": total_open_jobs,
+            "total_open_internships": total_open_internships,
+            "industries": industries,
+            "cities": cities,
+            "states": states,
+            "size_choices": size_choices,
+            "q": q,
+            "selected_industry": industry,
+            "selected_city": city,
+            "selected_state": state,
+            "selected_country": country,
+            "selected_location": location,
+            "selected_size": size,
+            "selected_type": company_type,
+            "selected_sort": sort,
+            "has_active_filters": has_active_filters,
+            "querystring": querystring,
         },
     )
 
@@ -258,22 +466,22 @@ def company_public_detail_view(request, company_id: int):
         verification_record__status=CompanyVerificationRecord.STATUS_APPROVED,
     )
     jobs = Opportunity.objects.filter(
-        posted_by=company.user,
+        Q(company_profile=company) | Q(posted_by=company.user),
         opportunity_type=Opportunity.TYPE_JOB,
         is_active=True,
         listing_status=Opportunity.STATUS_ACTIVE,
-    ).order_by("-created_at")
+    ).distinct().order_by("-created_at")
     internships = Opportunity.objects.filter(
-        posted_by=company.user,
+        Q(company_profile=company) | Q(posted_by=company.user),
         opportunity_type=Opportunity.TYPE_INTERNSHIP,
         is_active=True,
         listing_status=Opportunity.STATUS_ACTIVE,
-    ).order_by("-created_at")
+    ).distinct().order_by("-created_at")
     return render(
         request,
         "accountapp/company_detail.html",
         {
-            "active_nav": "jobs",
+            "active_nav": "companies",
             "company": company,
             "jobs": jobs,
             "internships": internships,
@@ -282,37 +490,8 @@ def company_public_detail_view(request, company_id: int):
 
 
 def ahmedabad_directory_public_view(request):
-    """Public curated directory of verified Ahmedabad IT companies."""
-    from adminapp.models import DirectoryCompany
-
-    qs = DirectoryCompany.objects.filter(is_approved=True, is_active=True)
-    q = request.GET.get("q", "").strip()
-    industry = request.GET.get("industry", "").strip()
-    has_jobs = request.GET.get("has_jobs", "").strip()
-    has_internships = request.GET.get("has_internships", "").strip()
-
-    if q:
-        qs = qs.filter(Q(company_name__icontains=q) | Q(location__icontains=q) | Q(description__icontains=q))
-    if industry:
-        qs = qs.filter(industry__iexact=industry)
-    if has_jobs == "1":
-        qs = qs.filter(has_jobs=True)
-    if has_internships == "1":
-        qs = qs.filter(has_internships=True)
-
-    return render(
-        request,
-        "accountapp/ahmedabad_directory.html",
-        {
-            "active_nav": "jobs",
-            "companies": qs,
-            "industries": [c[0] for c in DirectoryCompany.INDUSTRY_CHOICES if c[0] != "Other"],
-            "q": q,
-            "selected_industry": industry,
-            "has_jobs": has_jobs,
-            "has_internships": has_internships,
-        },
-    )
+    """Legacy /companies/ahmedabad/ route safely redirected to the universal Companies Directory."""
+    return redirect("accountapp:companies")
 
 
 def jobs_view(request):
@@ -320,8 +499,15 @@ def jobs_view(request):
     location = request.GET.get("location", "")
     category = request.GET.get("category", "")
     work_mode = request.GET.get("mode", "")
+    company = request.GET.get("company", "")
+    industry = request.GET.get("industry", "")
+    job_type = request.GET.get("job_type", "")
+    skills = request.GET.get("skills", "")
 
-    jobs = _query_opportunities(Opportunity.TYPE_JOB, query, location, category, work_mode)
+    jobs = _query_opportunities(
+        Opportunity.TYPE_JOB, query, location, category, work_mode,
+        company=company, industry=industry, job_type=job_type, skills=skills,
+    )
     return render(
         request,
         "accountapp/jobs.html",
@@ -334,6 +520,10 @@ def jobs_view(request):
             "location": location,
             "selected_category": category,
             "selected_mode": work_mode,
+            "company_filter": company,
+            "industry_filter": industry,
+            "job_type_filter": job_type,
+            "skills_filter": skills,
             "saved_ids": _saved_ids_for_user(request.user),
         },
     )
@@ -344,8 +534,15 @@ def internships_view(request):
     location = request.GET.get("location", "")
     category = request.GET.get("category", "")
     work_mode = request.GET.get("mode", "")
+    company = request.GET.get("company", "")
+    industry = request.GET.get("industry", "")
+    duration = request.GET.get("duration", "")
+    skills = request.GET.get("skills", "")
 
-    internships = _query_opportunities(Opportunity.TYPE_INTERNSHIP, query, location, category, work_mode)
+    internships = _query_opportunities(
+        Opportunity.TYPE_INTERNSHIP, query, location, category, work_mode,
+        company=company, industry=industry, duration=duration, skills=skills,
+    )
     return render(
         request,
         "accountapp/internships.html",
@@ -358,18 +555,33 @@ def internships_view(request):
             "location": location,
             "selected_category": category,
             "selected_mode": work_mode,
+            "company_filter": company,
+            "industry_filter": industry,
+            "duration_filter": duration,
+            "skills_filter": skills,
             "saved_ids": _saved_ids_for_user(request.user),
         },
     )
 
 
 def _handle_opportunity_detail(request, slug: str, opp_type: str):
+    from adminapp.models import JobModerationRecord
+    from companyapp.models import CompanyProfile
+
     opportunity = get_object_or_404(
-        Opportunity.objects.select_related("category"),
+        Opportunity.objects.select_related("category", "company_profile", "posted_by"),
         slug=slug,
         opportunity_type=opp_type,
         is_active=True,
     )
+    mod_rec = JobModerationRecord.objects.filter(opportunity=opportunity).first()
+    if mod_rec and mod_rec.status != JobModerationRecord.STATUS_APPROVED:
+        from django.http import Http404
+        raise Http404("This listing is not publicly available.")
+
+    central_company = opportunity.company_profile
+    if not central_company and opportunity.posted_by_id:
+        central_company = CompanyProfile.objects.filter(user_id=opportunity.posted_by_id).first()
     user_role = "anonymous"
     if request.user.is_authenticated:
         profile = _get_or_create_profile(request.user)
@@ -443,6 +655,7 @@ def _handle_opportunity_detail(request, slug: str, opp_type: str):
         {
             "active_nav": "jobs" if opp_type == Opportunity.TYPE_JOB else "internships",
             "opportunity": opportunity,
+            "company_profile": central_company,
             "kind": opp_type,
             "applied": applied,
             "already_applied": already_applied,
@@ -912,37 +1125,149 @@ def csrf_failure_view(request, reason=""):
 
 @never_cache
 def login_view(request):
-    """Always render the Login page on GET — never auto-redirect already-signed-in tabs."""
+    """Always render the Login page on GET — never auto-redirect already-signed-in tabs.
+
+    Security: tracks failed attempts, shows Math CAPTCHA after 3 failures, locks temporarily
+    after 5 failures, supports 30-day Remember Me, new-device email alerts, and suspicious-login OTP.
+    """
+    from .auth_tracking import parse_user_agent, record_login_event
+    from .email_service import (
+        send_new_device_login_email,
+        send_otp_verification_email,
+        send_suspicious_login_email,
+    )
+    from .models import LoginHistory
+    from .security import (
+        CAPTCHA_AFTER_FAILURES,
+        PENDING_LOGIN_OTP_KEY,
+        approximate_location,
+        clear_failed_logins,
+        generate_math_captcha,
+        get_client_ip,
+        get_failed_attempts,
+        is_login_locked,
+        is_new_device_for_user,
+        needs_captcha,
+        record_failed_login,
+        register_user_session,
+        verify_math_captcha,
+    )
+    import time
+
     form_email = ""
+    ip_addr = get_client_ip(request)
+    show_captcha = False
+    captcha_prompt = ""
+    locked_minutes = 0
+    remember_checked = False
+
     if request.method == "POST":
         identifier = request.POST.get("email", "").strip()
         form_email = identifier
         password = request.POST.get("password", "")
         remember_me = request.POST.get("remember_me") == "on"
+        remember_checked = remember_me
+        next_url = (request.GET.get("next") or request.POST.get("next") or "").strip()
 
         if not identifier or not password:
             messages.error(request, "Please enter both your email address and password.")
         else:
-            username_to_auth = identifier
             matched_user = User.objects.filter(email__iexact=identifier).first()
-            if matched_user:
-                username_to_auth = matched_user.username
+            locked, rem_secs = is_login_locked(identifier, ip_addr)
+            if locked:
+                locked_minutes = max(1, (rem_secs + 59) // 60)
+                record_login_event(request, matched_user, attempted_email=identifier, method=LoginHistory.METHOD_EMAIL, status=LoginHistory.STATUS_LOCKED)
+                messages.error(
+                    request,
+                    f"Too many failed login attempts. This account is temporarily locked for {locked_minutes} minute(s).",
+                )
+                show_captcha = True
+            else:
+                prev_failures = get_failed_attempts(identifier, ip_addr)
+                captcha_ok = True
+                if needs_captcha(identifier, ip_addr):
+                    show_captcha = True
+                    captcha_ans = request.POST.get("captcha_answer", "")
+                    if not verify_math_captcha(request, captcha_ans):
+                        captcha_ok = False
+                        messages.error(request, "Please solve the security verification challenge correctly.")
 
-            user = authenticate(request, username=username_to_auth, password=password)
-            from .auth_tracking import record_login_event
-            from .models import LoginHistory
-            if user is not None:
-                login(request, user)
-                request.session.set_expiry(14 * 24 * 60 * 60 if remember_me else 0)
-                record_login_event(request, user, attempted_email=identifier, method=LoginHistory.METHOD_EMAIL, status=LoginHistory.STATUS_SUCCESS)
-                messages.success(request, f"Welcome back, {user.first_name or user.username}!")
-                next_url = request.GET.get("next") or request.POST.get("next")
-                safe_next = _safe_next_url_for_role(request, user, next_url)
-                if safe_next:
-                    return redirect(safe_next)
-                return _redirect_for_role(user)
-            record_login_event(request, matched_user, attempted_email=identifier, method=LoginHistory.METHOD_EMAIL, status=LoginHistory.STATUS_FAILED)
-            messages.error(request, "Invalid email address or password. Please try again.")
+                if captcha_ok:
+                    username_to_auth = matched_user.username if matched_user else identifier
+                    user = authenticate(request, username=username_to_auth, password=password)
+                    if user is not None:
+                        clear_failed_logins(identifier, ip_addr)
+                        profile = UserProfile.objects.filter(user=user).first()
+                        # Suspicious login check: require Email OTP if user had >=3 failures before succeeding
+                        if prev_failures >= CAPTCHA_AFTER_FAILURES and profile and profile.email_verified and user.email:
+                            request.session[PENDING_LOGIN_OTP_KEY] = {
+                                "user_id": user.id,
+                                "remember_me": remember_me,
+                                "next": next_url,
+                                "created_at": int(time.time()),
+                            }
+                            ok_otp, _ = send_otp_verification_email(
+                                user,
+                                purpose="suspicious_login",
+                                enforce_cooldown=False,
+                                subject="IntelliCareer Suspicious Login Verification Code",
+                            )
+                            if ok_otp:
+                                messages.info(
+                                    request,
+                                    "Unusual login activity detected. Please enter the 6-digit verification code sent to your email.",
+                                )
+                                return redirect("accountapp:login_otp_verify")
+                            # If email delivery failed, fail safely back to normal login error
+                            request.session.pop(PENDING_LOGIN_OTP_KEY, None)
+
+                        is_new_dev = is_new_device_for_user(user, request)
+                        login(request, user)
+                        register_user_session(request, user, login_method=LoginHistory.METHOD_EMAIL, remember_me=remember_me)
+                        record_login_event(request, user, attempted_email=identifier, method=LoginHistory.METHOD_EMAIL, status=LoginHistory.STATUS_SUCCESS)
+                        if is_new_dev:
+                            br, dv = parse_user_agent(request.META.get("HTTP_USER_AGENT", ""))
+                            send_new_device_login_email(
+                                user,
+                                browser=br,
+                                device=dv,
+                                ip=ip_addr or "",
+                                location=approximate_location(ip_addr),
+                            )
+                        messages.success(request, f"Welcome back, {user.first_name or user.username}!")
+                        safe_next = _safe_next_url_for_role(request, user, next_url)
+                        if safe_next:
+                            return redirect(safe_next)
+                        return _redirect_for_role(user)
+
+                    # Failed authentication
+                    fail_count, locked_now = record_failed_login(identifier, ip_addr)
+                    br, dv = parse_user_agent(request.META.get("HTTP_USER_AGENT", ""))
+                    if locked_now:
+                        locked_minutes = 15
+                        record_login_event(request, matched_user, attempted_email=identifier, method=LoginHistory.METHOD_EMAIL, status=LoginHistory.STATUS_LOCKED)
+                        if matched_user:
+                            send_suspicious_login_email(
+                                matched_user,
+                                reason="Your account was temporarily locked for 15 minutes after 5 consecutive failed login attempts.",
+                                ip=ip_addr or "",
+                                browser=br,
+                                device=dv,
+                            )
+                        messages.error(
+                            request,
+                            "Too many failed login attempts. Your account is temporarily locked for 15 minutes.",
+                        )
+                    else:
+                        record_login_event(request, matched_user, attempted_email=identifier, method=LoginHistory.METHOD_EMAIL, status=LoginHistory.STATUS_FAILED)
+                        if fail_count >= CAPTCHA_AFTER_FAILURES:
+                            show_captcha = True
+                            messages.error(request, "Invalid email address or password. Please complete the security challenge below.")
+                        else:
+                            messages.error(request, "Invalid email address or password. Please try again.")
+
+    if show_captcha:
+        captcha_prompt = generate_math_captcha(request)
 
     resp = render(
         request,
@@ -950,6 +1275,10 @@ def login_view(request):
         {
             "active_nav": "login",
             "form_email": form_email,
+            "remember_checked": remember_checked,
+            "show_captcha": show_captcha,
+            "captcha_prompt": captcha_prompt,
+            "locked_minutes": locked_minutes,
             "already_signed_in": request.user.is_authenticated,
             **_clerk_context(),
         },
@@ -1117,6 +1446,8 @@ def signup_view(request):
             login(request, user)
             from .auth_tracking import record_login_event, record_registration_event
             from .models import LoginHistory
+            from .security import register_user_session
+            register_user_session(request, user, login_method=LoginHistory.METHOD_EMAIL, remember_me=False)
             record_registration_event(user, method=UserProfile.METHOD_EMAIL, verified=False)
             record_login_event(request, user, attempted_email=email, method=LoginHistory.METHOD_EMAIL, status=LoginHistory.STATUS_SUCCESS)
             from .email_service import send_otp_verification_email, send_welcome_email
@@ -1354,8 +1685,17 @@ def google_oauth_callback_view(request):
         # Link/update SocialAccount without modifying role!
         upsert_google_social_account(existing_user, info)
         record_registration_event(existing_user, method=UserProfile.METHOD_GOOGLE, verified=True)
+        from .auth_tracking import parse_user_agent
+        from .email_service import send_new_device_login_email
+        from .security import approximate_location, get_client_ip, is_new_device_for_user, register_user_session
+        is_new_dev = is_new_device_for_user(existing_user, request)
         login(request, existing_user)
+        register_user_session(request, existing_user, login_method=LoginHistory.METHOD_GOOGLE, remember_me=True)
         record_login_event(request, existing_user, attempted_email=email, method=LoginHistory.METHOD_GOOGLE, status=LoginHistory.STATUS_SUCCESS)
+        if is_new_dev:
+            br, dv = parse_user_agent(request.META.get("HTTP_USER_AGENT", ""))
+            ip_addr = get_client_ip(request)
+            send_new_device_login_email(existing_user, browser=br, device=dv, ip=ip_addr or "", location=approximate_location(ip_addr))
         if safe_picture:
             request.session["google_avatar_url"] = safe_picture
         request.session.pop(PENDING_GOOGLE_SESSION_KEY, None)
@@ -1572,7 +1912,9 @@ def google_register_student_view(request):
 
             pending_next = pending.get("next", "")
             request.session.pop(PENDING_GOOGLE_SESSION_KEY, None)
+            from .security import register_user_session
             login(request, user)
+            register_user_session(request, user, login_method=LoginHistory.METHOD_GOOGLE, remember_me=True)
             record_login_event(request, user, attempted_email=email, method=LoginHistory.METHOD_GOOGLE, status=LoginHistory.STATUS_SUCCESS)
             if picture_url:
                 request.session["google_avatar_url"] = picture_url
@@ -1765,7 +2107,9 @@ def google_register_company_view(request):
                 return redirect("accountapp:google_register_company")
 
             request.session.pop(PENDING_GOOGLE_SESSION_KEY, None)
+            from .security import register_user_session
             login(request, user)
+            register_user_session(request, user, login_method=LoginHistory.METHOD_GOOGLE, remember_me=True)
             record_login_event(request, user, attempted_email=google_email, method=LoginHistory.METHOD_GOOGLE, status=LoginHistory.STATUS_SUCCESS)
             if picture_url:
                 request.session["google_avatar_url"] = picture_url
@@ -1790,9 +2134,317 @@ def google_register_company_view(request):
 
 
 def logout_view(request):
+    from .security import deactivate_current_session
+    deactivate_current_session(request, request.user)
     logout(request)
     messages.info(request, "You have been signed out.")
     return redirect("accountapp:home")
+
+
+# ---------------------------------------------------------------------------
+# Advanced Security: Suspicious Login OTP, Forgot Password OTP, Sessions & Activity
+# ---------------------------------------------------------------------------
+@never_cache
+def login_otp_verify_view(request):
+    """Complete a flagged login after verifying a single-use 6-digit hashed email OTP."""
+    import time
+    from .auth_tracking import parse_user_agent, record_login_event
+    from .email_service import send_new_device_login_email, verify_otp_code
+    from .models import LoginHistory
+    from .security import (
+        PENDING_LOGIN_OTP_KEY,
+        PENDING_LOGIN_OTP_TTL,
+        approximate_location,
+        get_client_ip,
+        is_new_device_for_user,
+        register_user_session,
+    )
+
+    pending = request.session.get(PENDING_LOGIN_OTP_KEY)
+    if not isinstance(pending, dict) or (time.time() - int(pending.get("created_at") or 0)) > PENDING_LOGIN_OTP_TTL:
+        request.session.pop(PENDING_LOGIN_OTP_KEY, None)
+        messages.error(request, "Your login verification session expired. Please sign in again.")
+        return redirect("accountapp:login")
+
+    target_user = User.objects.filter(pk=pending.get("user_id"), is_active=True).first()
+    if not target_user:
+        request.session.pop(PENDING_LOGIN_OTP_KEY, None)
+        return redirect("accountapp:login")
+
+    if request.method == "POST":
+        ok, msg = verify_otp_code(target_user, request.POST.get("otp_code", ""), purpose="suspicious_login")
+        if ok:
+            remember_me = bool(pending.get("remember_me"))
+            next_url = pending.get("next", "")
+            request.session.pop(PENDING_LOGIN_OTP_KEY, None)
+            is_new_dev = is_new_device_for_user(target_user, request)
+            login(request, target_user)
+            register_user_session(request, target_user, login_method=LoginHistory.METHOD_OTP, remember_me=remember_me)
+            record_login_event(request, target_user, attempted_email=target_user.email, method=LoginHistory.METHOD_OTP, status=LoginHistory.STATUS_SUCCESS)
+            if is_new_dev:
+                br, dv = parse_user_agent(request.META.get("HTTP_USER_AGENT", ""))
+                ip_addr = get_client_ip(request)
+                send_new_device_login_email(target_user, browser=br, device=dv, ip=ip_addr or "", location=approximate_location(ip_addr))
+            messages.success(request, "Identity verified! Welcome back.")
+            safe_next = _safe_next_url_for_role(request, target_user, next_url)
+            if safe_next:
+                return redirect(safe_next)
+            return _redirect_for_role(target_user)
+        messages.error(request, msg)
+
+    masked_email = target_user.email
+    if "@" in masked_email:
+        local, domain = masked_email.split("@", 1)
+        masked_email = f"{local[:2]}***@{domain}"
+    return render(
+        request,
+        "accountapp/login_otp_verify.html",
+        {"active_nav": "login", "masked_email": masked_email},
+    )
+
+
+@require_POST
+def login_otp_resend_view(request):
+    import time
+    from .email_service import send_otp_verification_email
+    from .security import PENDING_LOGIN_OTP_KEY, PENDING_LOGIN_OTP_TTL
+
+    pending = request.session.get(PENDING_LOGIN_OTP_KEY)
+    if not isinstance(pending, dict) or (time.time() - int(pending.get("created_at") or 0)) > PENDING_LOGIN_OTP_TTL:
+        request.session.pop(PENDING_LOGIN_OTP_KEY, None)
+        messages.error(request, "Your login verification session expired. Please sign in again.")
+        return redirect("accountapp:login")
+
+    target_user = User.objects.filter(pk=pending.get("user_id"), is_active=True).first()
+    if not target_user:
+        return redirect("accountapp:login")
+    ok, msg = send_otp_verification_email(
+        target_user,
+        purpose="suspicious_login",
+        enforce_cooldown=True,
+        subject="IntelliCareer Suspicious Login Verification Code",
+    )
+    if ok:
+        messages.success(request, msg)
+    else:
+        messages.error(request, msg)
+    return redirect("accountapp:login_otp_verify")
+
+
+@never_cache
+def forgot_password_otp_view(request):
+    """Reset password via 6-digit hashed Email OTP (complements Django's reset-link flow)."""
+    from django.contrib.auth.password_validation import validate_password
+    from .auth_tracking import parse_user_agent
+    from .email_service import send_otp_verification_email, send_password_changed_email, verify_otp_code
+    from .security import get_client_ip
+
+    step = request.session.get("ic_fp_otp_step", "request")
+    fp_email = request.session.get("ic_fp_otp_email", "")
+
+    if request.method == "POST":
+        action = request.POST.get("action", "request")
+        if action == "cancel":
+            request.session.pop("ic_fp_otp_step", None)
+            request.session.pop("ic_fp_otp_email", None)
+            return redirect("accountapp:login")
+
+        if action == "request":
+            email = (request.POST.get("email") or "").strip().lower()
+            try:
+                validate_email(email)
+            except ValidationError:
+                messages.error(request, "Please enter a valid email address.")
+                return render(request, "accountapp/forgot_password_otp.html", {"active_nav": "login", "step": "request", "fp_email": email})
+            target = User.objects.filter(email__iexact=email, is_active=True).first()
+            if target:
+                send_otp_verification_email(
+                    target,
+                    purpose="password_reset",
+                    enforce_cooldown=True,
+                    subject="IntelliCareer Password Reset Verification Code",
+                )
+            # Avoid email enumeration: always show generic success and move to verify step
+            request.session["ic_fp_otp_step"] = "reset"
+            request.session["ic_fp_otp_email"] = email
+            messages.info(request, "If an active account matches that email, a 6-digit reset code has been sent.")
+            return redirect("accountapp:forgot_password_otp")
+
+        if action == "resend" and fp_email:
+            target = User.objects.filter(email__iexact=fp_email, is_active=True).first()
+            if target:
+                ok, msg = send_otp_verification_email(
+                    target,
+                    purpose="password_reset",
+                    enforce_cooldown=True,
+                    subject="IntelliCareer Password Reset Verification Code",
+                )
+                if not ok:
+                    messages.error(request, msg)
+                else:
+                    messages.success(request, msg)
+            else:
+                messages.info(request, "If an active account matches that email, a new code has been sent.")
+            return redirect("accountapp:forgot_password_otp")
+
+        if action == "reset":
+            otp_code = (request.POST.get("otp_code") or "").strip()
+            new_pw = request.POST.get("new_password", "")
+            confirm_pw = request.POST.get("confirm_password", "")
+            target = User.objects.filter(email__iexact=fp_email, is_active=True).first()
+            if new_pw != confirm_pw:
+                messages.error(request, "Passwords do not match.")
+            elif not target:
+                messages.error(request, "Invalid or expired verification code.")
+            else:
+                ok, msg = verify_otp_code(target, otp_code, purpose="password_reset")
+                if not ok:
+                    messages.error(request, msg)
+                else:
+                    try:
+                        validate_password(new_pw, user=target)
+                    except ValidationError as exc:
+                        messages.error(request, " ".join(exc.messages))
+                    else:
+                        target.set_password(new_pw)
+                        target.save(update_fields=["password"])
+                        br, dv = parse_user_agent(request.META.get("HTTP_USER_AGENT", ""))
+                        send_password_changed_email(target, browser=br, device=dv, ip=get_client_ip(request) or "")
+                        request.session.pop("ic_fp_otp_step", None)
+                        request.session.pop("ic_fp_otp_email", None)
+                        messages.success(request, "Your password has been reset successfully! Please log in.")
+                        return redirect("accountapp:login")
+
+    return render(
+        request,
+        "accountapp/forgot_password_otp.html",
+        {"active_nav": "login", "step": step, "fp_email": fp_email},
+    )
+
+
+@login_required
+@never_cache
+def security_center_view(request):
+    """Unified Account Security, Active Sessions, and Login Activity Dashboard."""
+    from .models import LoginHistory, UserSession
+    from .security import hash_session_key
+
+    current_hash = hash_session_key(request.session.session_key or "")
+    sessions = list(UserSession.objects.filter(user=request.user, is_active=True).order_by("-last_active_at"))
+    for s in sessions:
+        s.is_current = (s.session_key_hash == current_hash)
+
+    history = LoginHistory.objects.filter(user=request.user).order_by("-created_at")[:50]
+    profile = _get_or_create_profile(request.user)
+    if profile.role == UserProfile.ROLE_ADMIN or request.user.is_staff or request.user.is_superuser:
+        back_url = reverse("adminapp:dashboard")
+        back_label = "Back to Admin Dashboard"
+    elif profile.role == UserProfile.ROLE_RECRUITER:
+        back_url = reverse("companyapp:settings")
+        back_label = "Back to Company Settings"
+    else:
+        back_url = reverse("studentapp:settings")
+        back_label = "Back to Student Settings"
+
+    return render(
+        request,
+        "accountapp/security_center.html",
+        {
+            "active_nav": "dashboard",
+            "sessions": sessions,
+            "login_history": history,
+            "back_url": back_url,
+            "back_label": back_label,
+            "profile": profile,
+        },
+    )
+
+
+@login_required
+@require_POST
+def terminate_session_view(request, session_id: int):
+    from .security import hash_session_key, terminate_user_session
+
+    current_hash = hash_session_key(request.session.session_key or "")
+    from .models import UserSession
+    target = UserSession.objects.filter(pk=session_id, user=request.user).first()
+    is_current = bool(target and target.session_key_hash == current_hash)
+    ok = terminate_user_session(request.user, session_id)
+    if not ok:
+        messages.error(request, "Session not found or already ended.")
+        return redirect("accountapp:security_center")
+    if is_current:
+        logout(request)
+        messages.info(request, "Your current session was terminated. Please sign in again.")
+        return redirect("accountapp:login")
+    messages.success(request, "Selected session has been terminated securely.")
+    return redirect("accountapp:security_center")
+
+
+@login_required
+@require_POST
+def logout_all_devices_view(request):
+    from .auth_tracking import parse_user_agent, record_login_event
+    from .email_service import send_logout_all_email
+    from .models import LoginHistory
+    from .security import get_client_ip, logout_all_user_sessions
+
+    user = request.user
+    br, dv = parse_user_agent(request.META.get("HTTP_USER_AGENT", ""))
+    ip_addr = get_client_ip(request) or ""
+    ended = logout_all_user_sessions(user)
+    record_login_event(request, user, attempted_email=user.email, method=LoginHistory.METHOD_EMAIL, status=LoginHistory.STATUS_LOGOUT)
+    send_logout_all_email(user, sessions_ended=ended, browser=br, device=dv, ip=ip_addr)
+    logout(request)
+    messages.success(request, f"Logged out from all devices ({ended} session(s) ended).")
+    return redirect("accountapp:login")
+
+
+@never_cache
+def session_status_view(request):
+    """Lightweight JSON endpoint powering the session-expiry warning modal."""
+    from django.http import JsonResponse
+    from .security import SESSION_WARNING_WINDOW_SECONDS, get_session_remaining_seconds
+
+    if not request.user.is_authenticated:
+        return JsonResponse({"authenticated": False, "expires_in_seconds": 0, "warn_seconds": SESSION_WARNING_WINDOW_SECONDS})
+    remaining, remembered = get_session_remaining_seconds(request)
+    return JsonResponse({
+        "authenticated": True,
+        "expires_in_seconds": remaining,
+        "warn_seconds": SESSION_WARNING_WINDOW_SECONDS,
+        "remembered": remembered,
+    })
+
+
+@login_required
+@require_POST
+def session_extend_view(request):
+    """Extend the active session when the user clicks 'Continue Session'."""
+    import time
+    from datetime import timedelta
+    from django.http import JsonResponse
+    from django.utils import timezone
+    from .models import UserSession
+    from .security import (
+        REMEMBER_ME_SECONDS,
+        SESSION_IDLE_TIMEOUT_SECONDS,
+        SESSION_LAST_ACTIVITY_KEY,
+        SESSION_REMEMBERED_KEY,
+        hash_session_key,
+    )
+
+    now_ts = int(time.time())
+    remembered = bool(request.session.get(SESSION_REMEMBERED_KEY, False))
+    ttl = REMEMBER_ME_SECONDS if remembered else SESSION_IDLE_TIMEOUT_SECONDS
+    request.session[SESSION_LAST_ACTIVITY_KEY] = now_ts
+    request.session.set_expiry(REMEMBER_ME_SECONDS if remembered else 0)
+    if request.session.session_key:
+        UserSession.objects.filter(session_key_hash=hash_session_key(request.session.session_key), is_active=True).update(
+            last_active_at=timezone.now(),
+            expires_at=timezone.now() + timedelta(seconds=ttl),
+        )
+    return JsonResponse({"ok": True, "expires_in_seconds": ttl})
 
 
 @login_required

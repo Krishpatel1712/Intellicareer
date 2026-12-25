@@ -11,7 +11,16 @@ from .models import (
     SavedOpportunity,
     SocialAccount,
     UserProfile,
+    UserSession,
 )
+
+
+@admin.register(UserSession)
+class UserSessionAdmin(admin.ModelAdmin):
+    list_display = ("user", "browser_info", "device_info", "location", "login_method", "is_remembered", "is_active", "last_active_at")
+    list_filter = ("is_active", "is_remembered", "login_method")
+    search_fields = ("user__username", "user__email", "browser_info", "device_info", "location")
+    readonly_fields = ("session_key_hash", "session_key_prefix")
 
 
 @admin.register(SocialAccount)

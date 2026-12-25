@@ -401,7 +401,7 @@
           <p class="section-subtitle">Approved and active companies hiring talent through IntelliCareer.</p>
         </div>
         <div style="display:flex;gap:0.65rem;flex-wrap:wrap;">
-          <a href="{% url 'accountapp:ahmedabad_directory' %}" class="btn btn-outline btn-sm">Ahmedabad IT Directory{% if directory_count %} ({{ directory_count }}){% endif %}</a>
+          <a href="{% url 'accountapp:companies' %}" class="btn btn-outline btn-sm">View All Companies</a>
           <a href="{% url 'accountapp:signup' %}" class="btn btn-primary btn-sm">Register Your Company</a>
         </div>
       </div>
@@ -479,7 +479,7 @@
             <h3 style="margin-bottom:0.4rem;color:#0f172a;">No Approved Companies Match Right Now</h3>
             <p style="margin-bottom:1rem;">Newly registered companies appear here automatically once approved by an administrator.</p>
             <div style="display:flex;gap:0.65rem;justify-content:center;flex-wrap:wrap;">
-              <a href="{% url 'accountapp:ahmedabad_directory' %}" class="btn btn-outline btn-sm">Explore Ahmedabad IT Directory</a>
+              <a href="{% url 'accountapp:companies' %}" class="btn btn-outline btn-sm">Explore All Companies</a>
               <a href="{% url 'accountapp:signup' %}" class="btn btn-primary btn-sm">Register a Company</a>
             </div>
           </div>

@@ -202,7 +202,9 @@ def dashboard_view(request):
         {
             "total_jobs": my_jobs.count(),
             "active_jobs": my_jobs.filter(listing_status=Opportunity.STATUS_ACTIVE, is_active=True).count(),
+            "draft_jobs": my_jobs.filter(listing_status=Opportunity.STATUS_DRAFT).count(),
             "total_internships": my_interns.count(),
+            "active_internships": my_interns.filter(listing_status=Opportunity.STATUS_ACTIVE, is_active=True).count(),
             "total_applications": my_apps.count(),
             "pending_applications": my_apps.filter(status__in=["Pending", "Applied", "Submitted", "Under Review"]).count(),
             "shortlisted_candidates": my_apps.filter(status__in=["Shortlisted", "Interview Scheduled"]).count(),
@@ -239,11 +241,15 @@ def edit_company_profile_view(request):
             saved = form.save(commit=False)
             saved.profile_completed = True
             saved.save()
-            # Keep UserProfile summary fields in sync
+            # Keep UserProfile summary & all linked Opportunity company names in sync automatically
             profile.company_name = saved.company_name
             profile.location = saved.location
             profile.profile_completed = True
             profile.save(update_fields=["company_name", "location", "profile_completed", "updated_at"])
+            Opportunity.objects.filter(Q(company_profile=saved) | Q(posted_by=request.user)).update(
+                company_profile=saved,
+                company=saved.company_name,
+            )
             messages.success(request, "Company profile saved successfully!")
             return redirect("companyapp:dashboard")
         messages.error(request, "Please correct the highlighted errors.")
@@ -274,6 +280,7 @@ def post_job_view(request):
         if form.is_valid():
             opp = form.save(commit=False)
             opp.opportunity_type = Opportunity.TYPE_JOB
+            opp.company_profile = company
             opp.company = company.company_name
             opp.posted_by = request.user
             opp.is_sample = False
@@ -329,6 +336,7 @@ def post_internship_view(request):
         if form.is_valid():
             opp = form.save(commit=False)
             opp.opportunity_type = Opportunity.TYPE_INTERNSHIP
+            opp.company_profile = company
             opp.company = company.company_name
             opp.posted_by = request.user
             opp.is_sample = False
@@ -856,6 +864,11 @@ def settings_view(request):
             if pw_form.is_valid():
                 user = pw_form.save()
                 update_session_auth_hash(request, user)
+                from accountapp.auth_tracking import parse_user_agent
+                from accountapp.email_service import send_password_changed_email
+                from accountapp.security import get_client_ip
+                br, dv = parse_user_agent(request.META.get("HTTP_USER_AGENT", ""))
+                send_password_changed_email(user, browser=br, device=dv, ip=get_client_ip(request) or "")
                 messages.success(request, "Password changed successfully!")
                 return redirect("companyapp:settings")
             messages.error(request, "Please fix the password errors below.")
@@ -873,6 +886,8 @@ def settings_view(request):
 
 @require_POST
 def company_logout_view(request):
+    from accountapp.security import deactivate_current_session
+    deactivate_current_session(request, request.user)
     logout(request)
     messages.info(request, "You have been logged out securely.")
     return redirect("accountapp:home")

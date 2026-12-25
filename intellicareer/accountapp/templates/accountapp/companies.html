@@ -1,0 +1,283 @@
+{% extends 'accountapp/base.html' %}
+
+{% block title %}Explore All Companies — IntelliCareer{% endblock %}
+
+{% block content %}
+  <!-- Hero Banner -->
+  <section class="ic-co-hero">
+    <div class="container">
+      <div class="ic-co-hero-inner">
+        <div>
+          <span class="ic-co-eyebrow">Global Employer Directory</span>
+          <h1>Explore All Companies</h1>
+          <p>Discover leading companies, explore their profiles, and find exciting career opportunities.</p>
+          <div class="ic-co-stats">
+            <div class="ic-co-stat">
+              <strong>{{ total_approved }}</strong>
+              <span>Verified Companies</span>
+            </div>
+            <div class="ic-co-stat">
+              <strong>{{ total_open_jobs }}</strong>
+              <span>Active Jobs</span>
+            </div>
+            <div class="ic-co-stat">
+              <strong>{{ total_open_internships }}</strong>
+              <span>Active Internships</span>
+            </div>
+          </div>
+        </div>
+        <div class="ic-co-hero-actions">
+          <a href="{% url 'accountapp:jobs' %}" class="btn btn-primary" style="background:#fff; color:#1d4ed8; border-color:#fff;">
+            Browse All Jobs
+          </a>
+          <a href="{% url 'accountapp:signup' %}" class="btn btn-outline" style="background:rgba(255,255,255,.12); color:#fff; border-color:rgba(255,255,255,.35);">
+            Register Your Company
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Search & Filters -->
+  <section class="section" style="padding-top: 2rem; padding-bottom: 4rem; background: #f8fafc;">
+    <div class="container">
+      <form method="get" action="{% url 'accountapp:companies' %}" class="ic-co-filter-card" id="companiesFilterForm">
+        <div class="ic-co-filter-grid">
+          <div class="ic-co-field ic-co-field-search">
+            <label for="coSearch">Search Company Name</label>
+            <input id="coSearch" type="text" name="q" value="{{ q }}" class="form-control" placeholder="Search by company name, industry, or keyword...">
+          </div>
+
+          <div class="ic-co-field">
+            <label for="coCity">City</label>
+            <input id="coCity" type="text" name="city" value="{{ selected_city }}" list="coCitySuggestions" class="form-control" placeholder="Any city">
+            <datalist id="coCitySuggestions">
+              {% for c in cities %}
+                <option value="{{ c }}"></option>
+              {% endfor %}
+            </datalist>
+          </div>
+
+          <div class="ic-co-field">
+            <label for="coState">State</label>
+            <input id="coState" type="text" name="state" value="{{ selected_state }}" list="coStateSuggestions" class="form-control" placeholder="Any state">
+            <datalist id="coStateSuggestions">
+              {% for s in states %}
+                <option value="{{ s }}"></option>
+              {% endfor %}
+            </datalist>
+          </div>
+
+          <div class="ic-co-field">
+            <label for="coCountry">Country</label>
+            <input id="coCountry" type="text" name="country" value="{{ selected_country }}" class="form-control" placeholder="Any country">
+          </div>
+
+          <div class="ic-co-field">
+            <label for="coIndustry">Industry</label>
+            <select id="coIndustry" name="industry" class="form-control">
+              <option value="">All Industries</option>
+              {% for ind in industries %}
+                <option value="{{ ind }}" {% if selected_industry == ind %}selected{% endif %}>{{ ind }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="ic-co-field">
+            <label for="coSize">Company Size</label>
+            <select id="coSize" name="size" class="form-control">
+              <option value="">All Sizes</option>
+              {% for val, lbl in size_choices %}
+                <option value="{{ val }}" {% if selected_size == val %}selected{% endif %}>{{ lbl }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="ic-co-field">
+            <label for="coType">Company Type</label>
+            <select id="coType" name="type" class="form-control">
+              <option value="">All Verified Companies</option>
+              <option value="hiring_any" {% if selected_type == 'hiring_any' %}selected{% endif %}>Actively Hiring</option>
+              <option value="hiring_jobs" {% if selected_type == 'hiring_jobs' %}selected{% endif %}>Has Open Jobs</option>
+              <option value="hiring_internships" {% if selected_type == 'hiring_internships' %}selected{% endif %}>Has Internships</option>
+            </select>
+          </div>
+
+          <div class="ic-co-field">
+            <label for="coSort">Sort By</label>
+            <select id="coSort" name="sort" class="form-control">
+              <option value="newest" {% if selected_sort == 'newest' %}selected{% endif %}>Newest Companies</option>
+              <option value="az" {% if selected_sort == 'az' %}selected{% endif %}>Alphabetical (A–Z)</option>
+              <option value="za" {% if selected_sort == 'za' %}selected{% endif %}>Alphabetical (Z–A)</option>
+              <option value="jobs" {% if selected_sort == 'jobs' %}selected{% endif %}>Most Active Jobs</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="ic-co-filter-footer">
+          <span class="ic-co-count">Showing <strong>{{ total_results }}</strong> approved compan{{ total_results|pluralize:"y,ies" }}</span>
+          <div style="display:flex; gap:.65rem; flex-wrap:wrap;">
+            <a href="{% url 'accountapp:companies' %}" class="btn btn-ghost btn-sm">Clear Filters</a>
+            <button type="submit" class="btn btn-primary btn-sm">Apply Filters</button>
+          </div>
+        </div>
+      </form>
+
+      <!-- Company Cards Grid -->
+      {% if companies %}
+        <div class="ic-co-grid">
+          {% for comp in companies %}
+            <article class="ic-co-card">
+              <div class="ic-co-card-head">
+                {% if comp.logo %}
+                  <img src="{{ comp.logo.url }}" alt="{{ comp.company_name }} logo" class="ic-co-logo-img">
+                {% else %}
+                  <div class="ic-co-logo-fallback" style="background: {{ comp.logo_bg }};">{{ comp.initials }}</div>
+                {% endif %}
+                <div class="ic-co-card-title-wrap">
+                  <h2>
+                    <a href="{% url 'accountapp:company_detail' comp.id %}">{{ comp.company_name }}</a>
+                  </h2>
+                  <div class="ic-co-badges">
+                    {% if comp.verification_record and comp.verification_record.status == 'Approved' %}
+                      <span class="ic-co-verified" title="Admin-verified company">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg>
+                        Verified
+                      </span>
+                    {% endif %}
+                    <span class="badge badge-blue">{{ comp.industry|default:"Technology" }}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="ic-co-meta">
+                <span>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                  {{ comp.display_location }}
+                </span>
+                {% if comp.company_size %}
+                  <span>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    {{ comp.company_size }} employees
+                  </span>
+                {% endif %}
+              </div>
+
+              <p class="ic-co-desc">{{ comp.description|default:"Approved employer hiring talent through IntelliCareer."|truncatewords:22 }}</p>
+
+              {% if comp.website_url %}
+                <a href="{{ comp.website_url }}" target="_blank" rel="noopener noreferrer" class="ic-co-website">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                  {{ comp.website_url|cut:"https://"|cut:"http://"|truncatechars:34 }}
+                </a>
+              {% endif %}
+
+              <div class="ic-co-card-foot">
+                <div class="ic-co-counts">
+                  <span class="ic-co-pill-blue">{{ comp.active_jobs_count }} Job{{ comp.active_jobs_count|pluralize }}</span>
+                  <span class="ic-co-pill-purple">{{ comp.active_internships_count }} Internship{{ comp.active_internships_count|pluralize }}</span>
+                </div>
+                <a href="{% url 'accountapp:company_detail' comp.id %}" class="btn btn-primary btn-sm">View Company Profile</a>
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+
+        <!-- Pagination -->
+        {% if page_obj.has_other_pages %}
+          <nav class="ic-co-pagination" aria-label="Companies pagination">
+            {% if page_obj.has_previous %}
+              <a href="?page={{ page_obj.previous_page_number }}{% if querystring %}&{{ querystring }}{% endif %}" class="btn btn-outline btn-sm">&larr; Previous</a>
+            {% endif %}
+            <span class="ic-co-page-info">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+            {% if page_obj.has_next %}
+              <a href="?page={{ page_obj.next_page_number }}{% if querystring %}&{{ querystring }}{% endif %}" class="btn btn-outline btn-sm">Next &rarr;</a>
+            {% endif %}
+          </nav>
+        {% endif %}
+      {% else %}
+        <div class="ic-co-empty">
+          <div class="ic-co-empty-icon" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+          </div>
+          <h2>No Companies Found</h2>
+          <p>
+            {% if has_active_filters %}
+              No approved companies match your current search or filter criteria. Try adjusting or clearing filters.
+            {% else %}
+              Approved and active company profiles will appear here automatically once verified by an administrator.
+            {% endif %}
+          </p>
+          <div style="display:flex; gap:.75rem; justify-content:center; flex-wrap:wrap;">
+            <a href="{% url 'accountapp:companies' %}" class="btn btn-primary btn-sm">Clear Filters</a>
+            <a href="{% url 'accountapp:signup' %}" class="btn btn-outline btn-sm">Register Your Company</a>
+          </div>
+        </div>
+      {% endif %}
+    </div>
+  </section>
+
+  <style>
+    .ic-co-hero { background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 60%, #2563eb 100%); color:#fff; padding: 3.25rem 0 2.75rem; }
+    .ic-co-hero-inner { display:flex; align-items:flex-end; justify-content:space-between; gap:1.5rem; flex-wrap:wrap; }
+    .ic-co-eyebrow { display:inline-block; font-size:.76rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:#bfdbfe; background:rgba(255,255,255,.12); padding:.28rem .75rem; border-radius:999px; margin-bottom:.75rem; }
+    .ic-co-hero h1 { font-family:'Poppins',sans-serif; font-size:2.25rem; font-weight:700; margin:0 0 .45rem; color:#fff; }
+    .ic-co-hero p { font-size:1.02rem; color:#dbeafe; margin:0 0 1.35rem; max-width:600px; }
+    .ic-co-stats { display:flex; gap:1.5rem; flex-wrap:wrap; }
+    .ic-co-stat { display:flex; flex-direction:column; }
+    .ic-co-stat strong { font-size:1.45rem; font-weight:700; color:#fff; line-height:1.1; }
+    .ic-co-stat span { font-size:.78rem; color:#bfdbfe; margin-top:.15rem; }
+    .ic-co-hero-actions { display:flex; gap:.75rem; flex-wrap:wrap; }
+
+    .ic-co-filter-card { background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:1.25rem 1.35rem; margin-bottom:1.75rem; box-shadow:0 6px 20px rgba(15,23,42,.04); }
+    .ic-co-filter-grid { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:.85rem; }
+    .ic-co-field-search { grid-column: span 2; }
+    .ic-co-field label { display:block; font-size:.78rem; font-weight:600; color:#475569; margin-bottom:.32rem; }
+    .ic-co-filter-footer { display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap; margin-top:1rem; padding-top:.85rem; border-top:1px solid #f1f5f9; }
+    .ic-co-count { font-size:.86rem; color:#475569; }
+
+    .ic-co-grid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:1.25rem; }
+    .ic-co-card { background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:1.35rem; display:flex; flex-direction:column; gap:.8rem; transition:transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
+    .ic-co-card:hover { transform:translateY(-3px); box-shadow:0 14px 30px rgba(15,23,42,.08); border-color:#bfdbfe; }
+    .ic-co-card-head { display:flex; align-items:flex-start; gap:.85rem; }
+    .ic-co-logo-img { width:54px; height:54px; border-radius:12px; object-fit:cover; border:1px solid #e2e8f0; background:#fff; flex-shrink:0; }
+    .ic-co-logo-fallback { width:54px; height:54px; border-radius:12px; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:700; font-size:1.05rem; flex-shrink:0; }
+    .ic-co-card-title-wrap { min-width:0; flex:1; }
+    .ic-co-card h2 { font-size:1.06rem; font-weight:700; margin:0 0 .35rem; line-height:1.25; }
+    .ic-co-card h2 a { color:#0f172a; text-decoration:none; }
+    .ic-co-card h2 a:hover { color:#2563eb; }
+    .ic-co-badges { display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; }
+    .ic-co-verified { display:inline-flex; align-items:center; gap:.25rem; font-size:.72rem; font-weight:700; color:#047857; background:#ecfdf5; border:1px solid #a7f3d0; padding:.18rem .52rem; border-radius:999px; }
+    .ic-co-meta { display:flex; flex-wrap:wrap; gap:.75rem; font-size:.82rem; color:#64748b; }
+    .ic-co-meta span { display:inline-flex; align-items:center; gap:.3rem; }
+    .ic-co-desc { font-size:.89rem; color:#475569; line-height:1.55; margin:0; flex:1; }
+    .ic-co-website { display:inline-flex; align-items:center; gap:.35rem; font-size:.82rem; color:#2563eb; text-decoration:none; font-weight:500; word-break:break-all; }
+    .ic-co-website:hover { text-decoration:underline; }
+    .ic-co-card-foot { display:flex; align-items:center; justify-content:space-between; gap:.65rem; flex-wrap:wrap; padding-top:.8rem; border-top:1px solid #f1f5f9; }
+    .ic-co-counts { display:flex; gap:.4rem; flex-wrap:wrap; }
+    .ic-co-pill-blue { font-size:.75rem; font-weight:700; color:#1d4ed8; background:#eff6ff; padding:.22rem .55rem; border-radius:999px; }
+    .ic-co-pill-purple { font-size:.75rem; font-weight:700; color:#6d28d9; background:#f5f3ff; padding:.22rem .55rem; border-radius:999px; }
+
+    .ic-co-pagination { display:flex; justify-content:center; align-items:center; gap:1rem; margin-top:2.25rem; }
+    .ic-co-page-info { font-size:.88rem; color:#475569; font-weight:600; }
+
+    .ic-co-empty { background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:3rem 1.5rem; text-align:center; }
+    .ic-co-empty-icon { width:56px; height:56px; margin:0 auto 1rem; border-radius:14px; background:#eff6ff; color:#2563eb; display:flex; align-items:center; justify-content:center; }
+    .ic-co-empty h2 { font-size:1.25rem; color:#0f172a; margin:0 0 .45rem; }
+    .ic-co-empty p { color:#64748b; max-width:520px; margin:0 auto 1.25rem; }
+
+    @media (max-width: 1100px) {
+      .ic-co-filter-grid { grid-template-columns:repeat(3, minmax(0, 1fr)); }
+      .ic-co-field-search { grid-column: span 3; }
+      .ic-co-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 680px) {
+      .ic-co-hero h1 { font-size:1.75rem; }
+      .ic-co-filter-grid { grid-template-columns:1fr; }
+      .ic-co-field-search { grid-column: span 1; }
+      .ic-co-grid { grid-template-columns:1fr; }
+      .ic-co-card-foot { flex-direction:column; align-items:stretch; }
+      .ic-co-card-foot .btn { text-align:center; }
+    }
+  </style>
+{% endblock %}

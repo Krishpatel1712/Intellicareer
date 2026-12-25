@@ -1,0 +1,90 @@
+{% if request.user.is_authenticated %}
+<div id="icSessionWarnModal" hidden role="dialog" aria-modal="true" aria-labelledby="icSessionWarnTitle" style="position:fixed; inset:0; background:rgba(15,23,42,.55); z-index:9999; display:flex; align-items:center; justify-content:center; padding:1rem;">
+  <div style="background:#fff; border-radius:16px; max-width:420px; width:100%; padding:1.6rem; box-shadow:0 24px 60px rgba(15,23,42,.25); font-family:Inter,system-ui,sans-serif;">
+    <h2 id="icSessionWarnTitle" style="font-size:1.15rem; font-weight:700; margin:0 0 .5rem; color:#0f172a;">Session Expiring Soon</h2>
+    <p style="font-size:.9rem; color:#475569; margin:0 0 1rem; line-height:1.5;">
+      For your security, your session will expire in <strong id="icSessionCountdown">120</strong> seconds due to inactivity.
+    </p>
+    <div style="display:flex; justify-content:flex-end; gap:.65rem; flex-wrap:wrap;">
+      <a href="{% url 'accountapp:logout' %}" style="padding:.5rem 1rem; border:1px solid #cbd5e1; border-radius:8px; color:#334155; text-decoration:none; font-size:.88rem; font-weight:600;">Logout</a>
+      <button type="button" id="icContinueSessionBtn" style="padding:.5rem 1.1rem; border:none; border-radius:8px; background:#2563eb; color:#fff; font-size:.88rem; font-weight:600; cursor:pointer;">Continue Session</button>
+    </div>
+  </div>
+</div>
+<script>
+  (function () {
+    const modal = document.getElementById("icSessionWarnModal");
+    const countdownEl = document.getElementById("icSessionCountdown");
+    const continueBtn = document.getElementById("icContinueSessionBtn");
+    if (!modal || !countdownEl || !continueBtn) return;
+    modal.style.display = "none";
+
+    const STATUS_URL = "{% url 'accountapp:session_status' %}";
+    const EXTEND_URL = "{% url 'accountapp:session_extend' %}";
+    let countdownTimer = null;
+
+    function getCookie(name) {
+      const match = document.cookie.match(new RegExp("(^| )" + name + "=([^;]+)"));
+      return match ? decodeURIComponent(match[2]) : "";
+    }
+
+    function showWarning(secondsLeft) {
+      modal.hidden = false;
+      modal.style.display = "flex";
+      let rem = Math.max(1, Math.floor(secondsLeft));
+      countdownEl.textContent = String(rem);
+      if (countdownTimer) clearInterval(countdownTimer);
+      countdownTimer = setInterval(() => {
+        rem -= 1;
+        if (rem <= 0) {
+          clearInterval(countdownTimer);
+          window.location.href = "{% url 'accountapp:login' %}?next=" + encodeURIComponent(window.location.pathname);
+          return;
+        }
+        countdownEl.textContent = String(rem);
+      }, 1000);
+    }
+
+    function hideWarning() {
+      modal.hidden = true;
+      modal.style.display = "none";
+      if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+    }
+
+    async function checkSession() {
+      if (document.visibilityState === "hidden") return;
+      try {
+        const res = await fetch(STATUS_URL, { credentials: "same-origin" });
+        if (res.status === 401) {
+          window.location.href = "{% url 'accountapp:login' %}?next=" + encodeURIComponent(window.location.pathname);
+          return;
+        }
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data.authenticated) return;
+        if (data.expires_in_seconds <= data.warn_seconds && data.expires_in_seconds > 0) {
+          showWarning(data.expires_in_seconds);
+        } else if (!modal.hidden) {
+          hideWarning();
+        }
+      } catch (e) {}
+    }
+
+    continueBtn.addEventListener("click", async () => {
+      continueBtn.disabled = true;
+      try {
+        const res = await fetch(EXTEND_URL, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "X-CSRFToken": getCookie("intellicareer_csrftoken") },
+        });
+        if (res.ok) hideWarning();
+      } finally {
+        continueBtn.disabled = false;
+      }
+    });
+
+    setInterval(checkSession, 60000);
+  })();
+</script>
+{% endif %}

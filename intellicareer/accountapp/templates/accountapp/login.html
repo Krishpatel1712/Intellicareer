@@ -78,7 +78,7 @@
             </div>
           {% endif %}
 
-          <form method="post" novalidate>
+          <form method="post" novalidate id="icLoginForm">
             {% csrf_token %}
             <input type="hidden" name="next" value="{{ request.GET.next|default:'' }}">
 
@@ -112,15 +112,25 @@
               </div>
             </div>
 
+            {% if show_captcha %}
+              <div class="form-group" style="background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:.75rem .9rem;">
+                <label for="loginCaptcha" style="color:#92400e; font-weight:600;">Security Verification: {{ captcha_prompt }}</label>
+                <input id="loginCaptcha" name="captcha_answer" type="number" class="form-control" required placeholder="Enter the answer" autocomplete="off">
+              </div>
+            {% endif %}
+
             <div class="auth-form-row">
               <label class="checkbox-label">
-                <input type="checkbox" name="remember_me">
-                <span>Remember Me</span>
+                <input type="checkbox" name="remember_me" {% if remember_checked %}checked{% endif %}>
+                <span>Remember me (30 days)</span>
               </label>
-              <a href="{% url 'accountapp:forgot_password' %}" class="auth-link">Forgot Password?</a>
+              <span style="display:inline-flex; gap:.65rem; flex-wrap:wrap; font-size:.86rem;">
+                <a href="{% url 'accountapp:forgot_password' %}" class="auth-link">Forgot Password?</a>
+                <a href="{% url 'accountapp:forgot_password_otp' %}" class="auth-link" style="color:#64748b;">Via OTP</a>
+              </span>
             </div>
 
-            <button type="submit" class="btn btn-primary btn-lg" style="width: 100%;">Login</button>
+            <button type="submit" class="btn btn-primary btn-lg" style="width: 100%;" id="loginSubmitBtn">Login</button>
           </form>
 
           <div class="auth-divider">OR</div>
@@ -153,6 +163,16 @@
 {% block extra_js %}
 <script>
   document.addEventListener("DOMContentLoaded", () => {
+    const loginForm = document.getElementById("icLoginForm");
+    const loginBtn = document.getElementById("loginSubmitBtn");
+    if (loginForm && loginBtn) {
+      loginForm.addEventListener("submit", () => {
+        if (loginBtn.dataset.submitting === "1") return;
+        loginBtn.dataset.submitting = "1";
+        loginBtn.disabled = true;
+        loginBtn.textContent = "Signing in...";
+      });
+    }
     const gBtn = document.getElementById("googleLoginBtn");
     if (gBtn) {
       gBtn.addEventListener("click", () => {
