@@ -18,8 +18,9 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.http import FileResponse, Http404
-from django.urls import include, path
+from django.urls import include, path, re_path
 from django.views.generic import RedirectView
+from django.views.static import serve
 
 from .media_views import protected_media_view
 
@@ -39,8 +40,9 @@ urlpatterns = [
     path('company/', include('companyapp.urls')),
     path('companyapp/', RedirectView.as_view(url='/company/dashboard/', permanent=False)),
     path('ai/', include('ai_engine.urls')),
-    # RBAC-protected private media (checked before static() in dev)
+    # RBAC-protected private media (MUST stay before any public media serving route)
     path('media/resumes/<path:rel_path>', protected_media_view, {'category': 'resumes'}, name='protected_resume_media'),
+    path('media/application_resumes/<path:rel_path>', protected_media_view, {'category': 'application_resumes'}, name='protected_application_resume_media'),
     path('media/certificates/<path:rel_path>', protected_media_view, {'category': 'certificates'}, name='protected_certificate_media'),
     path('media/mock_interviews/<path:rel_path>', protected_media_view, {'category': 'mock_interviews'}, name='protected_mock_media'),
     path('', include('accountapp.urls')),
@@ -48,3 +50,7 @@ urlpatterns = [
 
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+elif getattr(settings, 'SERVE_MEDIA', False):
+    urlpatterns += [
+        re_path(r'^media/(?P<path>.*)$', serve, {'document_root': settings.MEDIA_ROOT}),
+    ]

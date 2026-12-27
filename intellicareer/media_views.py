@@ -47,9 +47,18 @@ def protected_media_view(request, category: str, rel_path: str):
 
     full_rel = f"{category}/{rel_path}".replace("\\", "/")
     owner = None
+    app_recruiter_id = None
     if category == "resumes":
         rec = UploadedResume.objects.filter(file=full_rel).select_related("user").first()
         owner = rec.user if rec else None
+    elif category == "application_resumes":
+        rec = (
+            Application.objects.filter(resume_file=full_rel)
+            .select_related("applicant", "opportunity")
+            .first()
+        )
+        owner = rec.applicant if rec else None
+        app_recruiter_id = rec.opportunity.posted_by_id if (rec and rec.opportunity) else None
     elif category == "certificates":
         rec = Certificate.objects.filter(file=full_rel).select_related("user").first()
         owner = rec.user if rec else None
@@ -64,11 +73,13 @@ def protected_media_view(request, category: str, rel_path: str):
         )
         owner = ans.question.session.user if ans else None
 
-    if owner is None and not is_admin_user(request.user):
+    if owner is None and app_recruiter_id is None and not is_admin_user(request.user):
         raise Http404("Document not found.")
 
     allowed = False
     if is_admin_user(request.user) or (owner and owner.id == request.user.id):
+        allowed = True
+    elif category == "application_resumes" and app_recruiter_id and app_recruiter_id == request.user.id:
         allowed = True
     else:
         profile = UserProfile.objects.filter(user=request.user).first()

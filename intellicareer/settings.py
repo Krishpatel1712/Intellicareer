@@ -11,7 +11,9 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
 import os
+import warnings
 from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -32,30 +34,76 @@ def _load_local_env(env_path: Path) -> None:
             os.environ.setdefault(key, value)
 
 
+def _split_csv_env(name: str, default: str = '') -> list[str]:
+    return [item.strip() for item in os.getenv(name, default).split(',') if item.strip()]
+
+
+def _unique_list(items: list[str]) -> list[str]:
+    seen: set[str] = set()
+    result: list[str] = []
+    for item in items:
+        if item and item not in seen:
+            seen.add(item)
+            result.append(item)
+    return result
+
+
 _load_local_env(BASE_DIR / '.env')
+
+# Render platform detection (Render automatically sets RENDER=true & RENDER_EXTERNAL_HOSTNAME)
+RENDER_EXTERNAL_HOSTNAME = os.getenv('RENDER_EXTERNAL_HOSTNAME', '').strip()
+RENDER_EXTERNAL_URL = os.getenv('RENDER_EXTERNAL_URL', '').strip().rstrip('/')
+IS_RENDER = (
+    os.getenv('RENDER', '').lower() in ('1', 'true', 'yes')
+    or bool(RENDER_EXTERNAL_HOSTNAME)
+)
+PRODUCTION_HOST = 'intellicareer-1t2c.onrender.com'
+PRODUCTION_URL = f'https://{PRODUCTION_HOST}'
 
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.getenv(
-    'DJANGO_SECRET_KEY',
-    'django-insecure-4!o02bhe@_%j@v%^ik84ajk&a%y%e7+^a-e&4-y516bsc#5)ni',
-)
-
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.getenv('DJANGO_DEBUG', 'True').lower() in ('1', 'true', 'yes')
+DEBUG = os.getenv('DJANGO_DEBUG', 'False' if IS_RENDER else 'True').lower() in ('1', 'true', 'yes')
 
-ALLOWED_HOSTS = [h.strip() for h in os.getenv('DJANGO_ALLOWED_HOSTS', '127.0.0.1,localhost').split(',') if h.strip()]
-CSRF_TRUSTED_ORIGINS = [
-    o.strip()
-    for o in os.getenv('DJANGO_CSRF_TRUSTED_ORIGINS', 'http://127.0.0.1:8000,http://localhost:8000').split(',')
-    if o.strip()
-]
+# SECURITY WARNING: keep the secret key used in production secret!
+SECRET_KEY = os.getenv('DJANGO_SECRET_KEY') or os.getenv('SECRET_KEY') or ''
+if not SECRET_KEY:
+    if DEBUG:
+        SECRET_KEY = 'django-insecure-4!o02bhe@_%j@v%^ik84ajk&a%y%e7+^a-e&4-y516bsc#5)ni'
+    else:
+        SECRET_KEY = 'django-insecure-change-me-via-django-secret-key-env-var'
+        warnings.warn(
+            'DJANGO_SECRET_KEY is not set in environment variables! Set a strong random '
+            'DJANGO_SECRET_KEY on Render immediately.',
+            RuntimeWarning,
+            stacklevel=1,
+        )
 
-# Security hardening (HTTPS flags automatically activate when DJANGO_DEBUG=False)
+_default_hosts = f'{PRODUCTION_HOST},127.0.0.1,localhost'
+_allowed_hosts = _split_csv_env('DJANGO_ALLOWED_HOSTS', _default_hosts)
+if RENDER_EXTERNAL_HOSTNAME:
+    _allowed_hosts.append(RENDER_EXTERNAL_HOSTNAME)
+if PRODUCTION_HOST not in _allowed_hosts and IS_RENDER:
+    _allowed_hosts.append(PRODUCTION_HOST)
+ALLOWED_HOSTS = _unique_list(_allowed_hosts)
+
+_default_csrf_origins = f'{PRODUCTION_URL},http://127.0.0.1:8000,http://localhost:8000'
+_csrf_origins = [o.rstrip('/') for o in _split_csv_env('DJANGO_CSRF_TRUSTED_ORIGINS', _default_csrf_origins)]
+if RENDER_EXTERNAL_HOSTNAME:
+    _csrf_origins.append(f'https://{RENDER_EXTERNAL_HOSTNAME}')
+if RENDER_EXTERNAL_URL.startswith(('http://', 'https://')):
+    _csrf_origins.append(RENDER_EXTERNAL_URL)
+if IS_RENDER:
+    _csrf_origins.append(PRODUCTION_URL)
+CSRF_TRUSTED_ORIGINS = _unique_list(_csrf_origins)
+
+# Security hardening & Render reverse-proxy HTTPS handling
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+USE_X_FORWARDED_HOST = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
 SESSION_ENGINE = 'django.contrib.sessions.backends.db'
 SESSION_COOKIE_NAME = 'intellicareer_sessionid'
 SESSION_COOKIE_HTTPONLY = True
@@ -69,11 +117,12 @@ CSRF_COOKIE_HTTPONLY = False
 CSRF_FAILURE_VIEW = 'accountapp.views.csrf_failure_view'
 X_FRAME_OPTIONS = 'DENY'
 if not DEBUG:
-    SESSION_COOKIE_SECURE = True
-    CSRF_COOKIE_SECURE = True
+    SESSION_COOKIE_SECURE = os.getenv('DJANGO_SESSION_COOKIE_SECURE', 'True').lower() in ('1', 'true', 'yes')
+    CSRF_COOKIE_SECURE = os.getenv('DJANGO_CSRF_COOKIE_SECURE', 'True').lower() in ('1', 'true', 'yes')
     SECURE_SSL_REDIRECT = os.getenv('DJANGO_SECURE_SSL_REDIRECT', 'True').lower() in ('1', 'true', 'yes')
     SECURE_HSTS_SECONDS = int(os.getenv('DJANGO_SECURE_HSTS_SECONDS', '31536000'))
-    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = os.getenv('DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS', 'True').lower() in ('1', 'true', 'yes')
+    SECURE_HSTS_PRELOAD = os.getenv('DJANGO_SECURE_HSTS_PRELOAD', 'False').lower() in ('1', 'true', 'yes')
 else:
     SESSION_COOKIE_SECURE = False
     CSRF_COOKIE_SECURE = False
@@ -100,6 +149,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -130,18 +180,59 @@ TEMPLATES = [
 WSGI_APPLICATION = 'intellicareer.wsgi.application'
 
 
-# Database
+# Database (MySQL — supports DB_* environment variables or a mysql:// DATABASE_URL)
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
+def _build_mysql_config() -> dict:
+    db_url = os.getenv('DATABASE_URL', '').strip()
+    ssl_enabled = os.getenv('DB_SSL', 'False').lower() in ('1', 'true', 'yes')
+    ssl_ca = os.getenv('DB_SSL_CA', '').strip()
+    options: dict = {'charset': 'utf8mb4'}
 
-DATABASES = {
-    'default': {
+    if db_url:
+        parsed = urlparse(db_url)
+        if parsed.scheme in ('mysql', 'mysql2'):
+            query = parse_qs(parsed.query)
+            ssl_mode = (query.get('ssl-mode') or query.get('sslmode') or [''])[0].lower()
+            if ssl_mode in ('required', 'verify_ca', 'verify_identity', 'true', '1'):
+                ssl_enabled = True
+            cfg = {
+                'ENGINE': 'django.db.backends.mysql',
+                'NAME': unquote(parsed.path.lstrip('/')),
+                'USER': unquote(parsed.username or ''),
+                'PASSWORD': unquote(parsed.password or ''),
+                'HOST': parsed.hostname or 'localhost',
+                'PORT': str(parsed.port or 3306),
+                'CONN_MAX_AGE': int(os.getenv('DB_CONN_MAX_AGE', '60')),
+                'CONN_HEALTH_CHECKS': True,
+            }
+            if ssl_enabled:
+                options['ssl'] = {'ca': ssl_ca} if ssl_ca else {}
+            cfg['OPTIONS'] = options
+            return cfg
+        warnings.warn(
+            f'Unsupported DATABASE_URL scheme {parsed.scheme!r}; keeping MySQL DB_* configuration.',
+            RuntimeWarning,
+            stacklevel=1,
+        )
+
+    if ssl_enabled:
+        options['ssl'] = {'ca': ssl_ca} if ssl_ca else {}
+
+    return {
         'ENGINE': 'django.db.backends.mysql',
         'NAME': os.getenv('DB_NAME', 'intellicareer_db'),
         'USER': os.getenv('DB_USER', 'root'),
         'PASSWORD': os.getenv('DB_PASSWORD', ''),
         'HOST': os.getenv('DB_HOST', 'localhost'),
         'PORT': os.getenv('DB_PORT', '3306'),
+        'CONN_MAX_AGE': int(os.getenv('DB_CONN_MAX_AGE', '60')),
+        'CONN_HEALTH_CHECKS': True,
+        'OPTIONS': options,
     }
+
+
+DATABASES = {
+    'default': _build_mysql_config(),
 }
 
 
@@ -177,7 +268,7 @@ USE_I18N = True
 USE_TZ = True
 
 
-# Static files (CSS, JavaScript, Images)
+# Static files (CSS, JavaScript, Images) — served in production via WhiteNoise
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
 STATIC_URL = '/static/'
@@ -185,23 +276,40 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+SERVE_MEDIA = os.getenv('DJANGO_SERVE_MEDIA', 'True').lower() in ('1', 'true', 'yes')
+
+WHITENOISE_MANIFEST_STRICT = False
+STORAGES = {
+    'default': {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    },
+    'staticfiles': {
+        'BACKEND': (
+            'whitenoise.storage.CompressedManifestStaticFilesStorage'
+            if not DEBUG
+            else 'django.contrib.staticfiles.storage.StaticFilesStorage'
+        ),
+    },
+}
 
 # Authentication & Local Password Reset Settings
 LOGIN_URL = 'accountapp:login'
 LOGIN_REDIRECT_URL = 'accountapp:dashboard_redirect'
 LOGOUT_REDIRECT_URL = 'accountapp:home'
 
-# Gmail SMTP Email Configuration (never hardcode credentials; set in local .env)
+# Gmail SMTP Email Configuration (never hardcode credentials; set in env / Render Dashboard)
 EMAIL_HOST = os.getenv('EMAIL_HOST', 'smtp.gmail.com')
 EMAIL_PORT = int(os.getenv('EMAIL_PORT', '587'))
 EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'True').lower() in ('1', 'true', 'yes')
 EMAIL_USE_SSL = os.getenv('EMAIL_USE_SSL', 'False').lower() in ('1', 'true', 'yes')
 EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
 EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
+EMAIL_CONFIG_ENCRYPTION_KEY = os.getenv('EMAIL_CONFIG_ENCRYPTION_KEY', '')
 EMAIL_TIMEOUT = int(os.getenv('EMAIL_TIMEOUT', '15'))
 EMAIL_ASYNC = os.getenv('EMAIL_ASYNC', 'False').lower() in ('1', 'true', 'yes')
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', EMAIL_HOST_USER or 'support@intellicareer.in')
-SITE_BASE_URL = os.getenv('SITE_BASE_URL', 'http://127.0.0.1:8000').rstrip('/')
+_default_site_url = (RENDER_EXTERNAL_URL or PRODUCTION_URL) if IS_RENDER else 'http://127.0.0.1:8000'
+SITE_BASE_URL = os.getenv('SITE_BASE_URL', _default_site_url).rstrip('/')
 
 _email_password_configured = bool(
     EMAIL_HOST_USER
@@ -252,3 +360,37 @@ EMBEDDING_MODEL = os.getenv('EMBEDDING_MODEL', 'all-MiniLM-L6-v2')
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# Console logging so Render logs capture warnings/errors without exposing secrets or debug pages
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'simple': {
+            'format': '[{levelname}] {asctime} {name}: {message}',
+            'style': '{',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'simple',
+        },
+    },
+    'root': {
+        'handlers': ['console'],
+        'level': os.getenv('DJANGO_LOG_LEVEL', 'WARNING'),
+    },
+    'loggers': {
+        'django.request': {
+            'handlers': ['console'],
+            'level': 'ERROR',
+            'propagate': False,
+        },
+        'intellicareer.email': {
+            'handlers': ['console'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+    },
+}

@@ -1751,7 +1751,7 @@ def google_oauth_view(request):
         messages.error(
             request,
             "Google Login is not configured yet. Add GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and "
-            "GOOGLE_REDIRECT_URI to your local .env file to enable Google OAuth 2.0.",
+            "GOOGLE_REDIRECT_URI to your environment variables (.env) to enable Google OAuth 2.0.",
         )
         return redirect("accountapp:login")
 
