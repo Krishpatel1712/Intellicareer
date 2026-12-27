@@ -218,12 +218,21 @@ def _build_mysql_config() -> dict:
     if ssl_enabled:
         options['ssl'] = {'ca': ssl_ca} if ssl_ca else {}
 
+    host = os.getenv('DB_HOST', 'localhost')
+    if IS_RENDER and host in ('localhost', '127.0.0.1', ''):
+        warnings.warn(
+            'DB_HOST is set to localhost on Render (or unset). Render has no local MySQL server — '
+            'set DATABASE_URL (mysql://...) or DB_HOST/DB_NAME/DB_USER/DB_PASSWORD to a managed MySQL host.',
+            RuntimeWarning,
+            stacklevel=1,
+        )
+
     return {
         'ENGINE': 'django.db.backends.mysql',
         'NAME': os.getenv('DB_NAME', 'intellicareer_db'),
         'USER': os.getenv('DB_USER', 'root'),
         'PASSWORD': os.getenv('DB_PASSWORD', ''),
-        'HOST': os.getenv('DB_HOST', 'localhost'),
+        'HOST': host,
         'PORT': os.getenv('DB_PORT', '3306'),
         'CONN_MAX_AGE': int(os.getenv('DB_CONN_MAX_AGE', '60')),
         'CONN_HEALTH_CHECKS': True,
@@ -279,13 +288,14 @@ MEDIA_ROOT = BASE_DIR / 'media'
 SERVE_MEDIA = os.getenv('DJANGO_SERVE_MEDIA', 'True').lower() in ('1', 'true', 'yes')
 
 WHITENOISE_MANIFEST_STRICT = False
+WHITENOISE_USE_FINDERS = os.getenv('WHITENOISE_USE_FINDERS', 'True').lower() in ('1', 'true', 'yes')
 STORAGES = {
     'default': {
         'BACKEND': 'django.core.files.storage.FileSystemStorage',
     },
     'staticfiles': {
         'BACKEND': (
-            'whitenoise.storage.CompressedManifestStaticFilesStorage'
+            'whitenoise.storage.CompressedStaticFilesStorage'
             if not DEBUG
             else 'django.contrib.staticfiles.storage.StaticFilesStorage'
         ),
