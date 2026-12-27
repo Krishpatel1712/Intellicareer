@@ -345,7 +345,9 @@ def opportunity_detail_view(request, slug: str, opp_type: str):
 @require_POST
 def apply_opportunity_view(request, slug: str):
     opp = get_object_or_404(Opportunity, slug=slug, is_active=True)
-    if Application.objects.filter(opportunity=opp, applicant=request.user).exists():
+    if opp.is_expired:
+        messages.error(request, "This opportunity has expired and is no longer accepting applications.")
+    elif Application.objects.filter(opportunity=opp, applicant=request.user).exists():
         messages.info(request, f"You have already applied for {opp.title}.")
     else:
         note = request.POST.get("note", "").strip()

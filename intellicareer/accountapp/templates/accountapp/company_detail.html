@@ -25,9 +25,12 @@
                 <h1 style="font-size: 1.85rem; margin-bottom: 0.35rem; color: #0f172a;">{{ company.company_name }}</h1>
                 <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
                   <span class="badge badge-blue">{{ company.industry|default:"Technology" }}</span>
-                  {% if company.verification_record and company.verification_record.status == 'Approved' %}
+                  {% if company.verification_record and company.verification_record.status == 'Approved' and not company.is_reference_profile %}
                     <span class="badge badge-green">Verified Company</span>
+                  {% elif company.is_reference_profile %}
+                    <span class="badge badge-slate">Official Reference Profile</span>
                   {% endif %}
+                  {% if company.company_type %}<span class="badge badge-purple">{{ company.company_type }}</span>{% endif %}
                   {% if company.company_size %}<span class="badge badge-slate">{{ company.company_size }} employees</span>{% endif %}
                 </div>
               </div>
@@ -43,8 +46,11 @@
               {% if company.github_url %}
                 <a href="{{ company.github_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">GitHub</a>
               {% endif %}
+              {% if company.careers_url %}
+                <a href="{{ company.careers_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Official Careers Page &rarr;</a>
+              {% endif %}
               {% if company.website_url %}
-                <a href="{{ company.website_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Visit Official Website &rarr;</a>
+                <a href="{{ company.website_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Official Website &rarr;</a>
               {% endif %}
             </div>
           </div>
@@ -53,7 +59,13 @@
             <span><strong>Location:</strong> {{ company.display_location }}{% if company.location and company.location != company.display_location %} ({{ company.location }}){% endif %}</span>
             {% if company.company_email %}<span><strong>Public Email:</strong> <a href="mailto:{{ company.company_email }}" style="color:#2563eb;">{{ company.company_email }}</a></span>{% endif %}
             {% if company.established_year %}<span><strong>Founded:</strong> {{ company.established_year }}</span>{% endif %}
+            {% if company.last_verified_at %}<span><strong>Info Last Checked:</strong> {{ company.last_verified_at|date:"d M Y" }}</span>{% endif %}
           </div>
+          {% if company.is_reference_profile %}
+            <p style="font-size:.82rem; color:#64748b; background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:.55rem .8rem; margin:.9rem 0 0;">
+              <strong>Transparency Notice:</strong> This profile lists publicly verified official website and career portal links for convenience. {{ company.company_name }} has not claimed ownership or partnered with IntelliCareer.
+            </p>
+          {% endif %}
 
           <div style="margin-top: 1.35rem; padding-top: 1.15rem; border-top: 1px solid var(--border);">
             <h2 style="font-size: 1.1rem; margin-bottom: 0.5rem; color: #0f172a;">About {{ company.company_name }}</h2>
@@ -84,7 +96,12 @@
               </div>
             </article>
           {% empty %}
-            <div class="company-empty-card">No active job vacancies published by {{ company.company_name }} right now. Check back soon!</div>
+            <div class="company-empty-card">
+              No currently verified opportunities available on IntelliCareer for {{ company.company_name }}.
+              {% if company.careers_url %}
+                <div style="margin-top:.65rem;"><a href="{{ company.careers_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Check Official Careers Page &rarr;</a></div>
+              {% endif %}
+            </div>
           {% endfor %}
         </div>
       </div>
@@ -111,7 +128,12 @@
               </div>
             </article>
           {% empty %}
-            <div class="company-empty-card">No active internship opportunities published by {{ company.company_name }} right now.</div>
+            <div class="company-empty-card">
+              No currently verified internship opportunities available on IntelliCareer for {{ company.company_name }}.
+              {% if company.careers_url %}
+                <div style="margin-top:.65rem;"><a href="{{ company.careers_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Check Official Careers Page &rarr;</a></div>
+              {% endif %}
+            </div>
           {% endfor %}
         </div>
       </div>

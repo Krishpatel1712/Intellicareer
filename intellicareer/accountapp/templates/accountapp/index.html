@@ -175,30 +175,46 @@
       <div class="section-header reveal">
         <span class="section-kicker">Categories</span>
         <h2 class="section-title">Explore Opportunities</h2>
-        <p class="section-subtitle">Discover opportunities that match your skills and career interests.</p>
+        <p class="section-subtitle">Discover opportunities that match your skills and career interests. Choose your preferred career field and explore relevant jobs and internships.</p>
       </div>
 
-      <div class="categories-grid reveal">
+      <div class="ic-cat-grid-4 reveal">
         {% for cat in categories %}
-          <a href="{% url 'accountapp:jobs' %}?category={{ cat.slug }}" class="category-card">
+          <a href="{% url 'accountapp:jobs' %}?category={{ cat.slug }}" class="category-card ic-cat-card">
             <div class="icon-box accent-{{ cat.accent }}" aria-hidden="true">
-              {% if cat.icon == 'code' %}
+              {% if cat.icon == 'python' %}
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c-2.5 0-4 1-4 3v2h5v1H7c-2.2 0-4 1.3-4 4s1.3 4 3 4h1v-2c0-2 1.5-3 3.5-3h3.5c1.6 0 3-1 3-3V6c0-2-1.5-3-5-3z"/><circle cx="10.2" cy="5.8" r=".7" fill="currentColor"/><path d="M12 21c2.5 0 4-1 4-3v-2h-5v-1h6c2.2 0 4-1.3 4-4s-1.3-4-3-4h-1v2c0 2-1.5 3-3.5 3H10c-1.6 0-3 1-3 3v3c0 2 1.5 3 5 3z"/><circle cx="13.8" cy="18.2" r=".7" fill="currentColor"/></svg>
+              {% elif cat.icon == 'react' %}
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="2.2" fill="currentColor"/><ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(120 12 12)"/></svg>
+              {% elif cat.icon == 'java' %}
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a3 3 0 0 1 0 6h-1"/><path d="M5 8h12v5a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5V8z"/><path d="M4 21h14"/><path d="M9 2s1 1 0 2 0 2 0 2"/><path d="M13 2s1 1 0 2 0 2 0 2"/></svg>
+              {% elif cat.icon == 'code' %}
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
               {% elif cat.icon == 'chart' %}
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
               {% elif cat.icon == 'palette' %}
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2a10 10 0 0 0 0 20c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6h1.9a5.5 5.5 0 0 0 5.5-5.5C21.8 6.1 17.4 2 12 2z"/></svg>
-              {% elif cat.icon == 'shield' %}
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-              {% elif cat.icon == 'cloud' %}
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9z"/></svg>
+              {% elif cat.icon == 'megaphone' %}
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 13v-2z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+              {% elif cat.icon == 'smartphone' %}
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
               {% else %}
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
               {% endif %}
             </div>
             <h3>{{ cat.title }}</h3>
-            <p>{{ cat.description }}</p>
-            <span class="card-link">
+            <p class="ic-cat-desc">{{ cat.description }}</p>
+            {% if cat.skills %}
+              <div class="skills-row ic-cat-skills">
+                {% for sk in cat.skill_list %}
+                  <span class="skill-tag">{{ sk }}</span>
+                {% endfor %}
+              </div>
+            {% endif %}
+            {% if cat.live_count %}
+              <span class="badge badge-blue" style="margin-bottom:.65rem;display:inline-flex;width:fit-content;">{{ cat.live_count }} live listing{{ cat.live_count|pluralize }}</span>
+            {% endif %}
+            <span class="card-link ic-cat-link">
               Explore Opportunities
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
             </span>
@@ -206,6 +222,19 @@
         {% endfor %}
       </div>
     </div>
+
+    <style>
+      .ic-cat-grid-4 { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:1.25rem; }
+      .ic-cat-card { display:flex; flex-direction:column; height:100%; }
+      .ic-cat-desc { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; margin-bottom:.85rem; }
+      .ic-cat-skills { display:flex; flex-wrap:wrap; gap:.35rem; margin-bottom:.95rem; }
+      .ic-cat-skills .skill-tag { font-size:.73rem; padding:.2rem .5rem; }
+      .ic-cat-link { margin-top:auto; }
+      .accent-rose { background:#ffe4e6; color:#e11d48; }
+      .accent-teal { background:#ccfbf1; color:#0f766e; }
+      @media (max-width: 1120px) { .ic-cat-grid-4 { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+      @media (max-width: 620px) { .ic-cat-grid-4 { grid-template-columns:1fr; } }
+    </style>
   </section>
 
   <!-- ========== SECTION 4: FEATURED JOBS ========== -->
@@ -216,7 +245,9 @@
           <span class="section-kicker">Jobs</span>
           <h2 class="section-title">Featured Jobs</h2>
           <p class="section-subtitle">Explore top job opportunities from leading companies.</p>
-          <span class="demo-notice">Demo Content: Sample job listings for demonstration, not live vacancies.</span>
+          {% if has_demo_jobs %}
+            <span class="demo-notice">Sample Opportunity – Demonstration Only: Example cards fill empty slots and are not live vacancies.</span>
+          {% endif %}
         </div>
         <a href="{% url 'accountapp:jobs' %}" class="btn btn-outline">View All Jobs</a>
       </div>
@@ -234,7 +265,7 @@
 
       <div class="cards-grid-2 reveal" data-filter-grid="jobs">
         {% for job in featured_jobs %}
-          <article class="opp-card" data-keywords="{{ job.title }} {{ job.company }} {{ job.location }} {{ job.work_mode }} {{ job.skills }}">
+          <article class="opp-card" style="display:flex;flex-direction:column;height:100%;" data-keywords="{{ job.title }} {{ job.company }} {{ job.location }} {{ job.work_mode }} {{ job.skills }} {% if job.is_demo_only %}{{ job.category_label }}{% elif job.category %}{{ job.category.title }}{% endif %}">
             <div class="opp-card-top">
               <div class="opp-company-wrap">
                 <div class="company-logo" style="background: {{ job.logo_bg }};" aria-hidden="true">{{ job.company_initials }}</div>
@@ -243,26 +274,37 @@
                   <p class="opp-company">{{ job.company }}</p>
                 </div>
               </div>
-              <button
-                type="button"
-                class="save-btn"
-                data-save-id="job-{{ job.slug }}"
-                data-save-title="{{ job.title }}"
-                data-save-company="{{ job.company }}"
-                data-save-kind="job"
-                data-save-url="{% url 'accountapp:job_detail' job.slug %}"
-                aria-label="Save {{ job.title }}"
-                aria-pressed="false"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
-              </button>
+              {% if not job.is_demo_only %}
+                <button
+                  type="button"
+                  class="save-btn"
+                  data-save-id="job-{{ job.slug }}"
+                  data-save-title="{{ job.title }}"
+                  data-save-company="{{ job.company }}"
+                  data-save-kind="job"
+                  data-save-url="{% url 'accountapp:job_detail' job.slug %}"
+                  aria-label="Save {{ job.title }}"
+                  aria-pressed="false"
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+                </button>
+              {% endif %}
             </div>
 
             <div class="badges-row">
+              {% if job.is_demo_only %}
+                <span class="badge badge-slate">{{ job.category_label }}</span>
+              {% elif job.category %}
+                <span class="badge badge-slate">{{ job.category.title }}</span>
+              {% endif %}
               <span class="badge badge-blue">{{ job.job_type }}</span>
               <span class="badge badge-purple">{{ job.work_mode }}</span>
               <span class="badge badge-slate">{{ job.experience }}</span>
-              <span class="badge badge-amber">Sample</span>
+              {% if job.is_demo_only %}
+                <span class="badge badge-amber">Sample Opportunity – Demonstration Only</span>
+              {% else %}
+                <span class="badge badge-green">Live</span>
+              {% endif %}
             </div>
 
             <div class="opp-meta">
@@ -270,10 +312,12 @@
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
                 {{ job.location }}
               </span>
-              <span>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
-                {{ job.posted }}
-              </span>
+              {% if not job.is_demo_only %}
+                <span>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+                  {{ job.posted }}
+                </span>
+              {% endif %}
             </div>
 
             <div class="skills-row">
@@ -282,12 +326,20 @@
               {% endfor %}
             </div>
 
-            <div class="opp-footer">
-              <div>
-                <span class="salary-text">{{ job.salary }}</span>
-                <span class="salary-sub">Estimated package</span>
-              </div>
-              <a href="{% url 'accountapp:job_detail' job.slug %}" class="btn btn-primary btn-sm">Apply Now</a>
+            <div class="opp-footer" style="margin-top:auto;">
+              {% if job.is_demo_only %}
+                <span style="font-size:0.8rem;color:var(--text-muted);font-weight:500;">Example card &middot; not a live vacancy</span>
+                <a href="{% url 'accountapp:jobs' %}" class="btn btn-outline btn-sm">View Details</a>
+              {% else %}
+                <div>
+                  {% if job.salary %}
+                    <span class="salary-text">{{ job.salary }}</span>
+                  {% else %}
+                    <span class="salary-text">Verified Listing</span>
+                  {% endif %}
+                </div>
+                <a href="{% url 'accountapp:job_detail' job.slug %}" class="btn btn-primary btn-sm">View Details</a>
+              {% endif %}
             </div>
           </article>
         {% endfor %}
@@ -308,7 +360,9 @@
           <span class="section-kicker purple">Internships</span>
           <h2 class="section-title">Latest Internship Opportunities</h2>
           <p class="section-subtitle">Kickstart your career with hands-on internship tracks tailored for students and freshers.</p>
-          <span class="demo-notice">Demo Content: Sample internship listings for demonstration, not live vacancies.</span>
+          {% if has_demo_internships %}
+            <span class="demo-notice">Sample Opportunity – Demonstration Only: Example cards fill empty slots and are not live vacancies.</span>
+          {% endif %}
         </div>
         <a href="{% url 'accountapp:internships' %}" class="btn btn-outline">View All Internships</a>
       </div>
@@ -326,7 +380,7 @@
 
       <div class="cards-grid-2 reveal" data-filter-grid="internships">
         {% for intern in internships %}
-          <article class="opp-card" data-keywords="{{ intern.title }} {{ intern.company }} {{ intern.location }} {{ intern.work_mode }} {{ intern.skills }}">
+          <article class="opp-card" style="display:flex;flex-direction:column;height:100%;" data-keywords="{{ intern.title }} {{ intern.company }} {{ intern.location }} {{ intern.work_mode }} {{ intern.skills }} {% if intern.is_demo_only %}{{ intern.category_label }}{% elif intern.category %}{{ intern.category.title }}{% endif %}">
             <div class="opp-card-top">
               <div class="opp-company-wrap">
                 <div class="company-logo" style="background: {{ intern.logo_bg }};" aria-hidden="true">{{ intern.company_initials }}</div>
@@ -335,25 +389,36 @@
                   <p class="opp-company">{{ intern.company }}</p>
                 </div>
               </div>
-              <button
-                type="button"
-                class="save-btn"
-                data-save-id="intern-{{ intern.slug }}"
-                data-save-title="{{ intern.title }}"
-                data-save-company="{{ intern.company }}"
-                data-save-kind="internship"
-                data-save-url="{% url 'accountapp:internship_detail' intern.slug %}"
-                aria-label="Save {{ intern.title }}"
-                aria-pressed="false"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
-              </button>
+              {% if not intern.is_demo_only %}
+                <button
+                  type="button"
+                  class="save-btn"
+                  data-save-id="intern-{{ intern.slug }}"
+                  data-save-title="{{ intern.title }}"
+                  data-save-company="{{ intern.company }}"
+                  data-save-kind="internship"
+                  data-save-url="{% url 'accountapp:internship_detail' intern.slug %}"
+                  aria-label="Save {{ intern.title }}"
+                  aria-pressed="false"
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+                </button>
+              {% endif %}
             </div>
 
             <div class="badges-row">
+              {% if intern.is_demo_only %}
+                <span class="badge badge-slate">{{ intern.category_label }}</span>
+              {% elif intern.category %}
+                <span class="badge badge-slate">{{ intern.category.title }}</span>
+              {% endif %}
               <span class="badge badge-green">{{ intern.work_mode }}</span>
-              <span class="badge badge-purple">{{ intern.duration }}</span>
-              <span class="badge badge-amber">Sample</span>
+              {% if intern.duration %}<span class="badge badge-purple">{{ intern.duration }}</span>{% endif %}
+              {% if intern.is_demo_only %}
+                <span class="badge badge-amber">Sample Opportunity – Demonstration Only</span>
+              {% else %}
+                <span class="badge badge-green">Live</span>
+              {% endif %}
             </div>
 
             <div class="opp-meta">
@@ -361,10 +426,12 @@
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
                 {{ intern.location }}
               </span>
-              <span>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-                Duration: {{ intern.duration }}
-              </span>
+              {% if intern.duration %}
+                <span>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                  Duration: {{ intern.duration }}
+                </span>
+              {% endif %}
             </div>
 
             <div class="skills-row">
@@ -373,12 +440,20 @@
               {% endfor %}
             </div>
 
-            <div class="opp-footer">
-              <div>
-                <span class="salary-text">{{ intern.stipend }}</span>
-                <span class="salary-sub">Monthly stipend</span>
-              </div>
-              <a href="{% url 'accountapp:internship_detail' intern.slug %}" class="btn btn-secondary btn-sm">Apply Now</a>
+            <div class="opp-footer" style="margin-top:auto;">
+              {% if intern.is_demo_only %}
+                <span style="font-size:0.8rem;color:var(--text-muted);font-weight:500;">Example card &middot; not a live vacancy</span>
+                <a href="{% url 'accountapp:internships' %}" class="btn btn-outline btn-sm">View Details</a>
+              {% else %}
+                <div>
+                  {% if intern.stipend %}
+                    <span class="salary-text">{{ intern.stipend }}</span>
+                  {% else %}
+                    <span class="salary-text">Verified Internship</span>
+                  {% endif %}
+                </div>
+                <a href="{% url 'accountapp:internship_detail' intern.slug %}" class="btn btn-secondary btn-sm">View Details</a>
+              {% endif %}
             </div>
           </article>
         {% endfor %}

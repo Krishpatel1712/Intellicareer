@@ -1322,7 +1322,7 @@ class DedicatedCompaniesPageTests(TestCase):
         # Company with no active jobs shows clean empty state
         d_nj = self.client.get(reverse("accountapp:company_detail", args=[self.c_nojob.id]))
         self.assertEqual(d_nj.status_code, 200)
-        self.assertContains(d_nj, "No active job vacancies published")
+        self.assertContains(d_nj, "No currently verified opportunities available")
 
         # Unapproved & invalid company IDs return 404
         self.assertEqual(self.client.get(reverse("accountapp:company_detail", args=[self.c_pend.id])).status_code, 404)
@@ -1462,6 +1462,502 @@ class CentralizedCompanyRelationshipTests(TestCase):
         self.client.force_login(u_b)
         self.assertEqual(self.client.get(reverse("companyapp:edit_job", args=[one_job.slug])).status_code, 404)
         self.assertTrue(ver_a.status == CompanyVerificationRecord.STATUS_APPROVED)
+
+
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    EMAIL_ASYNC=False,
+)
+class RealCompaniesAndApplySystemTests(TestCase):
+    """Covers 10 real IT company reference profiles (zero fake data) and full PDF Apply Now workflow."""
+
+    def test_seed_10_real_it_companies_idempotent_and_honest(self):
+        from django.core.management import call_command
+        from adminapp.models import CompanyVerificationRecord
+        from companyapp.models import CompanyProfile
+
+        call_command("seed_real_it_companies")
+        call_command("seed_real_it_companies")  # idempotent!
+
+        refs = CompanyProfile.objects.filter(is_reference_profile=True)
+        self.assertEqual(refs.count(), 10)
+        for cp in refs:
+            # Zero invented company emails, zero fake vacancies, NOT marked verified owner
+            self.assertEqual(cp.company_email, "")
+            self.assertEqual(cp.user.email, "")
+            self.assertTrue(cp.website_url.startswith("https://"))
+            self.assertTrue(cp.careers_url.startswith("https://"))
+            self.assertEqual(cp.verification_record.status, CompanyVerificationRecord.STATUS_PENDING)
+            self.assertEqual(cp.opportunities.count(), 0)
+
+        # All 10 appear on /companies/ with pagination (page 1 = 9, page 2 = 1)
+        p1 = self.client.get(reverse("accountapp:companies"))
+        p2 = self.client.get(reverse("accountapp:companies"), {"page": 2})
+        self.assertEqual(p1.context["total_results"], 10)
+        self.assertContains(p1, "Official Reference")
+        self.assertEqual(len(p1.context["companies"]) + len(p2.context["companies"]), 10)
+
+        # Detail page shows official careers page + transparent notice + empty verified message
+        tcs = refs.get(company_name__startswith="TCS")
+        detail = self.client.get(reverse("accountapp:company_detail", args=[tcs.id]))
+        self.assertEqual(detail.status_code, 200)
+        self.assertContains(detail, "https://www.tcs.com/careers/india")
+        self.assertContains(detail, "No currently verified opportunities available")
+        self.assertContains(detail, "Transparency Notice")
+
+        # /jobs/ displays EXACTLY 10 distinct real IT companies
+        jobs_page = self.client.get(reverse("accountapp:jobs"))
+        self.assertEqual(jobs_page.status_code, 200)
+        self.assertContains(jobs_page, "Explore Job Opportunities")
+        self.assertEqual(jobs_page.context["job_companies_count"], 10)
+
+        # /internships/ displays EXACTLY 8 distinct real IT internship companies
+        interns_page = self.client.get(reverse("accountapp:internships"))
+        self.assertEqual(interns_page.status_code, 200)
+        self.assertContains(interns_page, "Explore Internship Opportunities")
+        self.assertEqual(interns_page.context["internship_companies_count"], 8)
+        self.assertNotContains(interns_page, "Capgemini")
+        self.assertNotContains(interns_page, "Tech Mahindra")
+
+    def test_full_apply_with_pdf_resume_validation_expiry_and_company_view(self):
+        from datetime import date, timedelta
+        from django.core import mail
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from adminapp.models import CompanyVerificationRecord
+        from companyapp.models import CompanyProfile
+
+        co_user = User.objects.create_user("apply_co", "apply_co@example.com", "Pass!12345")
+        UserProfile.objects.create(user=co_user, role=UserProfile.ROLE_RECRUITER, profile_completed=True)
+        cp = CompanyProfile.objects.create(user=co_user, company_name="ApplyTestCorp", company_email="hr@applytest.example", is_active=True, profile_completed=True)
+        CompanyVerificationRecord.objects.create(company_profile=cp, status=CompanyVerificationRecord.STATUS_APPROVED)
+
+        live_job = Opportunity.objects.create(
+            opportunity_type=Opportunity.TYPE_JOB,
+            title="Python Developer",
+            company=cp.company_name,
+            company_profile=cp,
+            posted_by=co_user,
+            location="Remote",
+            skills="Python, Django",
+            description="Build web apps.",
+            deadline=date.today() + timedelta(days=15),
+            is_active=True,
+            listing_status=Opportunity.STATUS_ACTIVE,
+        )
+        expired_job = Opportunity.objects.create(
+            opportunity_type=Opportunity.TYPE_INTERNSHIP,
+            title="Expired Intern Role",
+            company=cp.company_name,
+            company_profile=cp,
+            posted_by=co_user,
+            location="Remote",
+            skills="SQL",
+            description="Closed role.",
+            deadline=date.today() - timedelta(days=2),
+            is_active=True,
+            listing_status=Opportunity.STATUS_ACTIVE,
+        )
+
+        stu = User.objects.create_user("apply_stu", "apply_stu@example.com", "Pass!12345", first_name="Riya", last_name="Desai")
+        UserProfile.objects.create(user=stu, role=UserProfile.ROLE_STUDENT, phone="9876500000", degree="B.Tech IT", skills="Python, SQL", profile_completed=True)
+
+        # Anonymous redirected to Student Login
+        anon_apply = self.client.get(reverse("accountapp:apply_redirect", args=["job", live_job.slug]))
+        self.assertEqual(anon_apply.status_code, 302)
+        self.assertIn(reverse("accountapp:login"), anon_apply["Location"])
+
+        self.client.force_login(stu)
+        mail.outbox.clear()
+
+        # Expired opportunity blocked!
+        r_exp = self.client.post(
+            reverse("accountapp:internship_detail", args=[expired_job.slug]),
+            {"full_name": "Riya Desai", "email": "apply_stu@example.com"},
+            follow=True,
+        )
+        self.assertContains(r_exp, "expired")
+        self.assertFalse(Application.objects.filter(opportunity=expired_job, applicant=stu).exists())
+
+        # Non-PDF resume rejected!
+        bad_file = SimpleUploadedFile("cv.txt", b"not a pdf", content_type="text/plain")
+        r_bad = self.client.post(
+            reverse("accountapp:job_detail", args=[live_job.slug]),
+            {"full_name": "Riya Desai", "email": "apply_stu@example.com", "resume_file": bad_file},
+        )
+        self.assertContains(r_bad, "PDF file")
+        self.assertFalse(Application.objects.filter(opportunity=live_job, applicant=stu).exists())
+
+        # Valid PDF resume application succeeds + email confirmation + My Applications link
+        pdf = SimpleUploadedFile("riya_cv.pdf", b"%PDF-1.4 sample resume content", content_type="application/pdf")
+        r_ok = self.client.post(
+            reverse("accountapp:job_detail", args=[live_job.slug]),
+            {
+                "full_name": "Riya Desai",
+                "email": "apply_stu@example.com",
+                "phone": "9876500000",
+                "qualification": "B.Tech IT",
+                "skills": "Python, Django, SQL",
+                "cover_letter": "Excited to contribute!",
+                "additional_info": "https://github.com/riya",
+                "resume_file": pdf,
+            },
+        )
+        self.assertContains(r_ok, "Application submitted successfully")
+        app_obj = Application.objects.get(opportunity=live_job, applicant=stu)
+        self.assertTrue(app_obj.application_code.startswith("IC-APP-"))
+        self.assertContains(r_ok, app_obj.application_code)
+        self.assertEqual(app_obj.status, Application.STATUS_APPLIED)
+        self.assertTrue(bool(app_obj.resume_file))
+        self.assertEqual(app_obj.phone, "9876500000")
+        self.assertEqual(app_obj.cover_letter, "Excited to contribute!")
+        self.assertTrue(any("Application Received" in m.subject for m in mail.outbox))
+
+        # My Applications shows PDF link & Application ID
+        my_apps = self.client.get(reverse("studentapp:my_applications"))
+        self.assertContains(my_apps, "Python Developer")
+        self.assertContains(my_apps, app_obj.application_code)
+        self.assertContains(my_apps, "PDF &rarr;")
+
+        # External application mode shows official link & blocks internal submission
+        ext_job = Opportunity.objects.create(
+            opportunity_type=Opportunity.TYPE_JOB,
+            title="External Official Role",
+            company=cp.company_name,
+            company_profile=cp,
+            posted_by=co_user,
+            location="Remote",
+            skills="Python",
+            description="Apply externally.",
+            application_mode=Opportunity.APP_MODE_EXTERNAL,
+            official_source_url="https://www.tcs.com/careers/india",
+            is_active=True,
+            listing_status=Opportunity.STATUS_ACTIVE,
+        )
+        ext_get = self.client.get(reverse("accountapp:job_detail", args=[ext_job.slug]))
+        self.assertContains(ext_get, "Apply on Official Website")
+        self.assertContains(ext_get, "https://www.tcs.com/careers/india")
+        ext_post = self.client.post(
+            reverse("accountapp:job_detail", args=[ext_job.slug]),
+            {"full_name": "Riya Desai", "email": "apply_stu@example.com"},
+            follow=True,
+        )
+        self.assertContains(ext_post, "official website")
+        self.assertFalse(Application.objects.filter(opportunity=ext_job, applicant=stu).exists())
+
+        # Company owner sees uploaded PDF resume and details
+        self.client.force_login(co_user)
+        co_detail = self.client.get(reverse("companyapp:application_detail", args=[app_obj.id]))
+        self.assertContains(co_detail, "Download Uploaded Resume (PDF)")
+        self.assertContains(co_detail, "Excited to contribute!")
+        self.assertContains(co_detail, "https://github.com/riya")
+
+
+class CompanyDashboardCountsIsolationTests(TestCase):
+    """Verifies real-time, non-expired, strictly isolated Job & Internship counts on Company & Admin dashboards."""
+
+    def _mk_company(self, uname, email, cname):
+        from adminapp.models import CompanyVerificationRecord
+        from companyapp.models import CompanyProfile
+
+        u = User.objects.create_user(uname, email, "Pass!12345")
+        UserProfile.objects.create(user=u, role=UserProfile.ROLE_RECRUITER, profile_completed=True)
+        cp = CompanyProfile.objects.create(user=u, company_name=cname, company_email=email, is_active=True, profile_completed=True)
+        CompanyVerificationRecord.objects.create(company_profile=cp, status=CompanyVerificationRecord.STATUS_APPROVED)
+        return u, cp
+
+    def test_zero_counts_isolation_expiry_draft_close_and_admin(self):
+        from datetime import date, timedelta
+
+        u_a, cp_a = self._mk_company("dash_a", "dash_a@example.com", "CompanyAlpha")
+        u_b, cp_b = self._mk_company("dash_b", "dash_b@example.com", "CompanyBeta")
+
+        # 1. Zero counts empty states
+        self.client.force_login(u_a)
+        d0 = self.client.get(reverse("companyapp:dashboard"))
+        self.assertContains(d0, "Available Job Vacancies (0)")
+        self.assertContains(d0, "Active Internship Opportunities (0)")
+        self.assertContains(d0, "You haven&apos;t posted any active job vacancies yet.")
+        self.assertContains(d0, "You haven&apos;t posted any active internship opportunities yet.")
+
+        # 2. Company A: 3 active jobs + 1 draft + 1 expired + 2 active internships + 1 closed internship
+        active_a_jobs = []
+        for i in range(3):
+            active_a_jobs.append(Opportunity.objects.create(
+                opportunity_type=Opportunity.TYPE_JOB, title=f"A-Job-{i}", company=cp_a.company_name,
+                company_profile=cp_a, posted_by=u_a, location="Remote", skills="Python",
+                description="Live job", listing_status=Opportunity.STATUS_ACTIVE, is_active=True,
+                deadline=date.today() + timedelta(days=10),
+            ))
+        Opportunity.objects.create(
+            opportunity_type=Opportunity.TYPE_JOB, title="A-Draft", company=cp_a.company_name,
+            company_profile=cp_a, posted_by=u_a, location="Remote", skills="Python",
+            description="Draft", listing_status=Opportunity.STATUS_DRAFT, is_active=False,
+        )
+        Opportunity.objects.create(
+            opportunity_type=Opportunity.TYPE_JOB, title="A-Expired", company=cp_a.company_name,
+            company_profile=cp_a, posted_by=u_a, location="Remote", skills="Python",
+            description="Expired", listing_status=Opportunity.STATUS_ACTIVE, is_active=True,
+            deadline=date.today() - timedelta(days=1),
+        )
+        for j in range(2):
+            Opportunity.objects.create(
+                opportunity_type=Opportunity.TYPE_INTERNSHIP, title=f"A-Int-{j}", company=cp_a.company_name,
+                company_profile=cp_a, posted_by=u_a, location="Remote", skills="SQL",
+                description="Live intern", listing_status=Opportunity.STATUS_ACTIVE, is_active=True,
+            )
+        Opportunity.objects.create(
+            opportunity_type=Opportunity.TYPE_INTERNSHIP, title="A-Closed-Int", company=cp_a.company_name,
+            company_profile=cp_a, posted_by=u_a, location="Remote", skills="SQL",
+            description="Closed", listing_status=Opportunity.STATUS_CLOSED, is_active=False,
+        )
+
+        # 3. Company B: 5 active jobs + 4 active internships
+        for i in range(5):
+            Opportunity.objects.create(
+                opportunity_type=Opportunity.TYPE_JOB, title=f"B-Job-{i}", company=cp_b.company_name,
+                company_profile=cp_b, posted_by=u_b, location="Mumbai", skills="Java",
+                description="Live B job", listing_status=Opportunity.STATUS_ACTIVE, is_active=True,
+            )
+        for j in range(4):
+            Opportunity.objects.create(
+                opportunity_type=Opportunity.TYPE_INTERNSHIP, title=f"B-Int-{j}", company=cp_b.company_name,
+                company_profile=cp_b, posted_by=u_b, location="Mumbai", skills="React",
+                description="Live B intern", listing_status=Opportunity.STATUS_ACTIVE, is_active=True,
+            )
+
+        # Company A sees ONLY (3) and (2) in active counts & active lists
+        da = self.client.get(reverse("companyapp:dashboard"))
+        self.assertContains(da, "Available Job Vacancies (3)")
+        self.assertContains(da, "Active Internship Opportunities (2)")
+        self.assertNotContains(da, "B-Job-0")
+        active_job_titles = [o.title for o in da.context["active_job_list"]]
+        self.assertNotIn("A-Draft", active_job_titles)
+        self.assertNotIn("A-Expired", active_job_titles)
+
+        # Closing 1 job dynamically decreases Company A count to (2)
+        active_a_jobs[0].listing_status = Opportunity.STATUS_CLOSED
+        active_a_jobs[0].is_active = False
+        active_a_jobs[0].save(update_fields=["listing_status", "is_active"])
+        da2 = self.client.get(reverse("companyapp:dashboard"))
+        self.assertContains(da2, "Available Job Vacancies (2)")
+
+        # Company B sees ONLY (5) and (4)
+        self.client.force_login(u_b)
+        db = self.client.get(reverse("companyapp:dashboard"))
+        self.assertContains(db, "Available Job Vacancies (5)")
+        self.assertContains(db, "Active Internship Opportunities (4)")
+        self.assertNotContains(db, "A-Job-1")
+
+        # Admin sees accurate per-company active non-expired counts
+        adm = User.objects.create_superuser("cnt_adm", "cnt_adm@intellicareer.in", "AdminPass!123")
+        UserProfile.objects.create(user=adm, role=UserProfile.ROLE_ADMIN, profile_completed=True)
+        self.client.force_login(adm)
+        ad_co = self.client.get(reverse("adminapp:companies"))
+        rows = {r["obj"].id: (r["jobs_count"], r["internships_count"]) for r in ad_co.context["companies"]}
+        self.assertEqual(rows[cp_a.id], (2, 2))
+        self.assertEqual(rows[cp_b.id], (5, 4))
+
+
+class HomePageFeaturedSamplesTests(TestCase):
+    """Verifies in-memory Sample Jobs & Internships fill empty Home Page slots without touching DB counts."""
+
+    def test_empty_db_shows_4_sample_jobs_and_4_sample_internships(self):
+        resp = self.client.get(reverse("accountapp:home"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(len(resp.context["featured_jobs"]), 4)
+        self.assertEqual(len(resp.context["internships"]), 4)
+        self.assertEqual(resp.context["live_jobs_count"], 0)
+        self.assertEqual(resp.context["live_internships_count"], 0)
+        # Never persisted into Opportunity table!
+        self.assertEqual(Opportunity.objects.count(), 0)
+        self.assertContains(resp, "Sample Opportunity – Demonstration Only")
+        self.assertContains(resp, "Python Developer")
+        self.assertContains(resp, "React Developer")
+        self.assertContains(resp, "Java Developer")
+        self.assertContains(resp, "Web Developer")
+        self.assertContains(resp, "Python Development Intern")
+        self.assertContains(resp, "Web Development Intern")
+        self.assertContains(resp, "Data Analytics Intern")
+        self.assertContains(resp, "UI/UX Design Intern")
+        # Filter pills & View All buttons intact
+        self.assertContains(resp, reverse("accountapp:jobs"))
+        self.assertContains(resp, reverse("accountapp:internships"))
+        self.assertNotContains(resp, "Apply Now")  # sample cards have NO working Apply button!
+
+    def test_live_opportunities_appear_first_before_samples(self):
+        u = User.objects.create_user("home_co", "home_co@example.com", "Pass!12345")
+        UserProfile.objects.create(user=u, role=UserProfile.ROLE_RECRUITER, profile_completed=True)
+        live_job = Opportunity.objects.create(
+            opportunity_type=Opportunity.TYPE_JOB,
+            title="Live Verified Cloud Architect",
+            company="RealCo",
+            posted_by=u,
+            location="Remote",
+            skills="AWS, Python",
+            description="Actual live role",
+            listing_status=Opportunity.STATUS_ACTIVE,
+            is_active=True,
+            is_sample=False,
+        )
+        resp = self.client.get(reverse("accountapp:home"))
+        self.assertEqual(resp.context["live_jobs_count"], 1)
+        self.assertEqual(len(resp.context["featured_jobs"]), 4)
+        first = resp.context["featured_jobs"][0]
+        self.assertEqual(first.pk, live_job.pk)
+        self.assertContains(resp, "Live Verified Cloud Architect")
+        # Remaining 3 are in-memory samples (DB still has ONLY 1 Opportunity!)
+        self.assertEqual(Opportunity.objects.count(), 1)
+        self.assertTrue(resp.context["featured_jobs"][1]["is_demo_only"])
+
+
+class ExploreCategoriesTests(TestCase):
+    """Tests all 8 Explore Opportunities categories on Home, Jobs, and Internships pages."""
+
+    EXPECTED_CATEGORIES = [
+        ("python", "Python Development", ["Python", "Django", "Flask", "REST API", "SQL"]),
+        ("web-development", "Web Development", ["HTML", "CSS", "JavaScript", "Bootstrap", "PHP"]),
+        ("react", "React Development", ["React.js", "JavaScript", "JSX", "Redux", "API Integration"]),
+        ("java", "Java Development", ["Java", "Spring Boot", "Hibernate", "MySQL", "OOP"]),
+        ("data-analytics", "Data Analytics", ["Python", "SQL", "Excel", "Power BI", "Statistics"]),
+        ("ui-ux-design", "UI/UX Design", ["Figma", "Wireframing", "Prototyping", "UI Design", "UX Research"]),
+        ("digital-marketing", "Digital Marketing", ["SEO", "Social Media Marketing", "Google Ads", "Content Marketing", "Analytics"]),
+        ("mobile-development", "Mobile App Development", ["Flutter", "Dart", "Kotlin", "Android", "Firebase"]),
+    ]
+
+    def test_seed_categories_idempotent_and_homepage_cards(self):
+        from django.core.management import call_command
+
+        call_command("seed_categories")
+        call_command("seed_categories")
+        self.assertEqual(JobCategory.objects.count(), 8)
+
+        home = self.client.get(reverse("accountapp:home"))
+        self.assertEqual(home.status_code, 200)
+        self.assertContains(
+            home,
+            "Discover opportunities that match your skills and career interests. Choose your preferred career field and explore relevant jobs and internships.",
+        )
+        for slug, title, skills in self.EXPECTED_CATEGORIES:
+            self.assertContains(home, title)
+            self.assertContains(home, f'{reverse("accountapp:jobs")}?category={slug}')
+            for skill in skills:
+                self.assertContains(home, skill)
+
+    def test_all_8_categories_filter_jobs_internships_and_empty_state(self):
+        from django.core.management import call_command
+
+        call_command("seed_categories")
+        empty_msg = "No opportunities are currently available in this category. Please explore other categories."
+
+        for slug, title, _skills in self.EXPECTED_CATEGORIES:
+            rj = self.client.get(reverse("accountapp:jobs"), {"category": slug})
+            self.assertEqual(rj.status_code, 200)
+            self.assertContains(rj, title)
+            self.assertContains(rj, f'{reverse("accountapp:internships")}?category={slug}')
+            self.assertContains(rj, "Explore matching Internships")
+            self.assertContains(rj, empty_msg)
+            self.assertEqual(rj.context["total_count"], 0)
+            self.assertContains(rj, f'<option value="{slug}" selected>')
+
+            ri = self.client.get(reverse("accountapp:internships"), {"category": slug})
+            self.assertEqual(ri.status_code, 200)
+            self.assertContains(ri, title)
+            self.assertContains(ri, f'{reverse("accountapp:jobs")}?category={slug}')
+            self.assertContains(ri, "Explore matching Jobs")
+            self.assertContains(ri, empty_msg)
+            self.assertEqual(ri.context["total_count"], 0)
+            self.assertContains(ri, f'<option value="{slug}" selected>')
+
+    def test_live_category_filtering_excludes_samples_and_expired(self):
+        from datetime import date, timedelta
+        from django.core.management import call_command
+
+        call_command("seed_categories")
+        py_cat = JobCategory.objects.get(slug="python")
+        u = User.objects.create_user("cat_co", "cat_co@example.com", "Pass!12345")
+        UserProfile.objects.create(user=u, role=UserProfile.ROLE_RECRUITER, profile_completed=True)
+
+        Opportunity.objects.create(
+            opportunity_type=Opportunity.TYPE_JOB,
+            title="Live Python API Developer",
+            company="PyCorp",
+            posted_by=u,
+            category=py_cat,
+            location="Remote",
+            skills="Python, Django",
+            description="Live role.",
+            deadline=date.today() + timedelta(days=10),
+            is_active=True,
+            listing_status=Opportunity.STATUS_ACTIVE,
+            is_sample=False,
+        )
+        Opportunity.objects.create(
+            opportunity_type=Opportunity.TYPE_JOB,
+            title="Expired Python Role",
+            company="PyCorp",
+            posted_by=u,
+            category=py_cat,
+            location="Remote",
+            skills="Python",
+            description="Expired.",
+            deadline=date.today() - timedelta(days=2),
+            is_active=True,
+            listing_status=Opportunity.STATUS_ACTIVE,
+            is_sample=False,
+        )
+        Opportunity.objects.create(
+            opportunity_type=Opportunity.TYPE_JOB,
+            title="Sample Python Role",
+            company="DemoCo",
+            posted_by=u,
+            category=py_cat,
+            location="Remote",
+            skills="Python",
+            description="Sample.",
+            is_active=True,
+            listing_status=Opportunity.STATUS_ACTIVE,
+            is_sample=True,
+        )
+        Opportunity.objects.create(
+            opportunity_type=Opportunity.TYPE_INTERNSHIP,
+            title="Live Python Backend Intern",
+            company="PyCorp",
+            posted_by=u,
+            category=py_cat,
+            location="Hybrid",
+            duration="6 Months",
+            skills="Python, Flask",
+            description="Live intern.",
+            is_active=True,
+            listing_status=Opportunity.STATUS_ACTIVE,
+            is_sample=False,
+        )
+
+        # Python jobs shows ONLY the 1 live non-expired, non-sample job
+        rj_py = self.client.get(reverse("accountapp:jobs"), {"category": "python"})
+        self.assertEqual(rj_py.context["total_count"], 1)
+        self.assertContains(rj_py, "Live Python API Developer")
+        self.assertNotContains(rj_py, "Expired Python Role")
+        self.assertNotContains(rj_py, "Sample Python Role")
+
+        # Python internships shows ONLY the 1 live internship
+        ri_py = self.client.get(reverse("accountapp:internships"), {"category": "python"})
+        self.assertEqual(ri_py.context["total_count"], 1)
+        self.assertContains(ri_py, "Live Python Backend Intern")
+
+        # Java jobs shows exact empty state
+        rj_java = self.client.get(reverse("accountapp:jobs"), {"category": "java"})
+        self.assertEqual(rj_java.context["total_count"], 0)
+        self.assertContains(rj_java, "No opportunities are currently available in this category. Please explore other categories.")
+
+        # Home page Python card displays real live count (2 = 1 live job + 1 live intern), Java shows no fake count
+        home = self.client.get(reverse("accountapp:home"))
+        cats_by_slug = {c.slug: c.live_count for c in home.context["categories"]}
+        self.assertEqual(cats_by_slug["python"], 2)
+        self.assertEqual(cats_by_slug["java"], 0)
+
+
+
 
 
 

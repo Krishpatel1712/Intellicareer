@@ -114,6 +114,10 @@ class JobCategory(models.Model):
             self.slug = slugify(self.title)[:80]
         super().save(*args, **kwargs)
 
+    @property
+    def skill_list(self) -> list[str]:
+        return [s.strip() for s in self.skills.split(",") if s.strip()]
+
 
 class Opportunity(models.Model):
     """Unified database model for both Job and Internship listings."""
@@ -200,9 +204,22 @@ class Opportunity(models.Model):
         choices=STATUS_CHOICES,
         default=STATUS_ACTIVE,
     )
+    APP_MODE_INTERNAL = "internal"
+    APP_MODE_EXTERNAL = "external"
+    APP_MODE_CHOICES = [
+        (APP_MODE_INTERNAL, "Internal IntelliCareer Application"),
+        (APP_MODE_EXTERNAL, "Official External Website"),
+    ]
     is_featured = models.BooleanField(default=False)
     is_sample = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
+    application_mode = models.CharField(
+        max_length=16,
+        choices=APP_MODE_CHOICES,
+        default=APP_MODE_INTERNAL,
+    )
+    official_source_url = models.URLField(blank=True)
+    last_verified_at = models.DateField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -250,6 +267,11 @@ class Opportunity(models.Model):
         return [ln.strip() for ln in self.requirements.splitlines() if ln.strip()]
 
     @property
+    def is_expired(self) -> bool:
+        from datetime import date
+        return bool(self.deadline and self.deadline < date.today())
+
+    @property
     def posted(self) -> str:
         if self.is_sample:
             return "Sample Internship" if self.opportunity_type == self.TYPE_INTERNSHIP else "Sample Listing"
@@ -278,6 +300,7 @@ class Application(models.Model):
         (STATUS_REJECTED, "Rejected"),
     ]
 
+    application_code = models.CharField(max_length=24, unique=True, blank=True, null=True, db_index=True)
     opportunity = models.ForeignKey(
         Opportunity,
         on_delete=models.CASCADE,
@@ -292,6 +315,12 @@ class Application(models.Model):
     )
     full_name = models.CharField(max_length=150)
     email = models.EmailField()
+    phone = models.CharField(max_length=24, blank=True)
+    qualification = models.CharField(max_length=180, blank=True)
+    skills = models.CharField(max_length=300, blank=True)
+    resume_file = models.FileField(upload_to="application_resumes/", blank=True, null=True)
+    cover_letter = models.TextField(blank=True)
+    additional_info = models.TextField(blank=True)
     note = models.TextField(blank=True)
     status = models.CharField(
         max_length=24,
@@ -313,6 +342,13 @@ class Application(models.Model):
 
     def __str__(self) -> str:
         return f"{self.full_name} → {self.opportunity.title} ({self.status})"
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if not self.application_code:
+            code = f"IC-APP-{self.pk:05d}"
+            Application.objects.filter(pk=self.pk).update(application_code=code)
+            self.application_code = code
 
 
 class SavedOpportunity(models.Model):

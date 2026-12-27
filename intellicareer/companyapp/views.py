@@ -190,21 +190,49 @@ def _chart_data_for_company(user: User) -> dict:
 # ---------------------------------------------------------------------------
 @company_required
 def dashboard_view(request):
+    from adminapp.models import JobModerationRecord
+
     _sync_deadline_notifications(request.user)
     ctx = _base_context(request, "dashboard")
+    company: CompanyProfile = ctx["company"]
+    today = date.today()
 
-    my_opps = Opportunity.objects.filter(posted_by=request.user)
+    # Strictly scoped to the logged-in company's centralized CompanyProfile FK / user
+    my_opps = Opportunity.objects.filter(Q(company_profile=company) | Q(posted_by=request.user)).distinct()
     my_jobs = my_opps.filter(opportunity_type=Opportunity.TYPE_JOB)
     my_interns = my_opps.filter(opportunity_type=Opportunity.TYPE_INTERNSHIP)
-    my_apps = Application.objects.filter(opportunity__posted_by=request.user).select_related("opportunity")
+
+    excluded_mod = [
+        JobModerationRecord.STATUS_PENDING,
+        JobModerationRecord.STATUS_REJECTED,
+        JobModerationRecord.STATUS_DEACTIVATED,
+        JobModerationRecord.STATUS_CLOSED,
+    ]
+    active_job_qs = (
+        my_jobs.filter(listing_status=Opportunity.STATUS_ACTIVE, is_active=True)
+        .filter(Q(deadline__isnull=True) | Q(deadline__gte=today))
+        .exclude(moderation_record__status__in=excluded_mod)
+        .order_by("-created_at")
+    )
+    active_internship_qs = (
+        my_interns.filter(listing_status=Opportunity.STATUS_ACTIVE, is_active=True)
+        .filter(Q(deadline__isnull=True) | Q(deadline__gte=today))
+        .exclude(moderation_record__status__in=excluded_mod)
+        .order_by("-created_at")
+    )
+    my_apps = Application.objects.filter(
+        Q(opportunity__company_profile=company) | Q(opportunity__posted_by=request.user)
+    ).select_related("opportunity").distinct()
 
     ctx.update(
         {
             "total_jobs": my_jobs.count(),
-            "active_jobs": my_jobs.filter(listing_status=Opportunity.STATUS_ACTIVE, is_active=True).count(),
+            "active_jobs": active_job_qs.count(),
+            "active_job_list": active_job_qs[:10],
             "draft_jobs": my_jobs.filter(listing_status=Opportunity.STATUS_DRAFT).count(),
             "total_internships": my_interns.count(),
-            "active_internships": my_interns.filter(listing_status=Opportunity.STATUS_ACTIVE, is_active=True).count(),
+            "active_internships": active_internship_qs.count(),
+            "active_internship_list": active_internship_qs[:10],
             "total_applications": my_apps.count(),
             "pending_applications": my_apps.filter(status__in=["Pending", "Applied", "Submitted", "Under Review"]).count(),
             "shortlisted_candidates": my_apps.filter(status__in=["Shortlisted", "Interview Scheduled"]).count(),

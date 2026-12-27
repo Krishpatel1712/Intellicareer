@@ -248,7 +248,7 @@ LLM_BASE_URL = os.getenv('LLM_BASE_URL', '')
 LLM_MODEL = os.getenv('LLM_MODEL', 'mistral-small-latest')
 EMBEDDING_MODEL = os.getenv('EMBEDDING_MODEL', 'all-MiniLM-L6-v2')
 
-# Default primary key field type
+# Default primary key field type             
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'

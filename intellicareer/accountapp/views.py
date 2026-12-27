@@ -113,14 +113,17 @@ def _query_opportunities(
     duration: str = "",
     skills: str = "",
 ):
+    from datetime import date
     from adminapp.models import JobModerationRecord
 
     qs = (
         Opportunity.objects.filter(
             is_active=True,
             listing_status=Opportunity.STATUS_ACTIVE,
+            is_sample=False,
             opportunity_type=opp_type,
         )
+        .filter(Q(deadline__isnull=True) | Q(deadline__gte=date.today()))
         .exclude(
             moderation_record__status__in=[
                 JobModerationRecord.STATUS_PENDING,
@@ -252,18 +255,62 @@ def _featured_companies_queryset(request):
 
 
 def home_view(request):
-    """Render the IntelliCareer Home Page (index.html) using live DB records."""
-    categories = JobCategory.objects.all()
-    featured_jobs = Opportunity.objects.filter(
-        is_active=True, opportunity_type=Opportunity.TYPE_JOB, is_featured=True
-    )[:4]
-    if not featured_jobs:
-        featured_jobs = Opportunity.objects.filter(
-            is_active=True, opportunity_type=Opportunity.TYPE_JOB
-        )[:4]
-    internships = Opportunity.objects.filter(
-        is_active=True, opportunity_type=Opportunity.TYPE_INTERNSHIP
-    )[:4]
+    """Render the IntelliCareer Home Page showing live approved opportunities first, filled with demo-only samples."""
+    from datetime import date
+    from adminapp.models import JobModerationRecord
+    from .home_samples import SAMPLE_FEATURED_INTERNSHIPS, SAMPLE_FEATURED_JOBS
+
+    today = date.today()
+    excluded_mod = [
+        JobModerationRecord.STATUS_PENDING,
+        JobModerationRecord.STATUS_REJECTED,
+        JobModerationRecord.STATUS_DEACTIVATED,
+        JobModerationRecord.STATUS_CLOSED,
+    ]
+    live_base_q = (
+        Q(is_active=True)
+        & Q(listing_status=Opportunity.STATUS_ACTIVE)
+        & Q(is_sample=False)
+        & (Q(deadline__isnull=True) | Q(deadline__gte=today))
+    )
+
+    categories = (
+        JobCategory.objects.annotate(
+            live_count=Count(
+                "opportunities",
+                filter=Q(
+                    opportunities__is_active=True,
+                    opportunities__listing_status=Opportunity.STATUS_ACTIVE,
+                    opportunities__is_sample=False,
+                )
+                & (Q(opportunities__deadline__isnull=True) | Q(opportunities__deadline__gte=today)),
+                distinct=True,
+            )
+        )
+        .order_by("display_order", "title")
+    )
+
+    live_jobs = list(
+        Opportunity.objects.filter(live_base_q, opportunity_type=Opportunity.TYPE_JOB)
+        .exclude(moderation_record__status__in=excluded_mod)
+        .select_related("category", "company_profile")
+        .order_by("-is_featured", "-created_at")[:4]
+    )
+    live_internships = list(
+        Opportunity.objects.filter(live_base_q, opportunity_type=Opportunity.TYPE_INTERNSHIP)
+        .exclude(moderation_record__status__in=excluded_mod)
+        .select_related("category", "company_profile")
+        .order_by("-is_featured", "-created_at")[:4]
+    )
+
+    featured_jobs = list(live_jobs)
+    if len(featured_jobs) < 4:
+        featured_jobs.extend(SAMPLE_FEATURED_JOBS[: 4 - len(featured_jobs)])
+
+    internships = list(live_internships)
+    if len(internships) < 4:
+        internships.extend(SAMPLE_FEATURED_INTERNSHIPS[: 4 - len(internships)])
+
     featured_companies, company_filters = _featured_companies_queryset(request)
 
     return render(
@@ -274,6 +321,10 @@ def home_view(request):
             "categories": categories,
             "featured_jobs": featured_jobs,
             "internships": internships,
+            "live_jobs_count": len(live_jobs),
+            "live_internships_count": len(live_internships),
+            "has_demo_jobs": len(live_jobs) < 4,
+            "has_demo_internships": len(live_internships) < 4,
             "featured_companies": featured_companies,
             "steps": HOW_IT_WORKS_STEPS,
             "features": WHY_CHOOSE_FEATURES,
@@ -290,11 +341,12 @@ def companies_list_view(request):
     from adminapp.models import CompanyVerificationRecord
     from companyapp.models import CompanyProfile
 
+    public_company_q = Q(verification_record__status=CompanyVerificationRecord.STATUS_APPROVED) | Q(is_reference_profile=True)
     approved_qs = (
         CompanyProfile.objects.filter(
+            public_company_q,
             is_active=True,
             user__is_active=True,
-            verification_record__status=CompanyVerificationRecord.STATUS_APPROVED,
         )
         .select_related("user", "verification_record")
         .annotate(
@@ -337,11 +389,11 @@ def companies_list_view(request):
         posted_by__company_profile__verification_record__status=CompanyVerificationRecord.STATUS_APPROVED,
     ).count()
 
-    # Dynamic filter option lists from ALL approved & active companies (no city restriction)
+    # Dynamic filter option lists from ALL publicly visible companies (no city restriction)
     base_approved = CompanyProfile.objects.filter(
+        public_company_q,
         is_active=True,
         user__is_active=True,
-        verification_record__status=CompanyVerificationRecord.STATUS_APPROVED,
     )
     industries = sorted(
         {i.strip() for i in base_approved.exclude(industry="").values_list("industry", flat=True) if i.strip()}
@@ -460,10 +512,10 @@ def company_public_detail_view(request, company_id: int):
 
     company = get_object_or_404(
         CompanyProfile.objects.select_related("user", "verification_record"),
+        Q(verification_record__status=CompanyVerificationRecord.STATUS_APPROVED) | Q(is_reference_profile=True),
         pk=company_id,
         is_active=True,
         user__is_active=True,
-        verification_record__status=CompanyVerificationRecord.STATUS_APPROVED,
     )
     jobs = Opportunity.objects.filter(
         Q(company_profile=company) | Q(posted_by=company.user),
@@ -495,33 +547,90 @@ def ahmedabad_directory_public_view(request):
 
 
 def jobs_view(request):
+    from adminapp.models import CompanyVerificationRecord
+    from companyapp.models import CompanyProfile
+
     query = request.GET.get("q", "")
     location = request.GET.get("location", "")
     category = request.GET.get("category", "")
     work_mode = request.GET.get("mode", "")
     company = request.GET.get("company", "")
     industry = request.GET.get("industry", "")
+    experience = request.GET.get("experience", "")
     job_type = request.GET.get("job_type", "")
     skills = request.GET.get("skills", "")
+
+    public_q = Q(verification_record__status=CompanyVerificationRecord.STATUS_APPROVED) | Q(is_reference_profile=True)
+    job_companies = (
+        CompanyProfile.objects.filter(public_q, is_active=True, user__is_active=True)
+        .select_related("user", "verification_record")
+        .annotate(
+            active_jobs_count=Count(
+                "opportunities",
+                filter=Q(
+                    opportunities__opportunity_type=Opportunity.TYPE_JOB,
+                    opportunities__is_active=True,
+                    opportunities__listing_status=Opportunity.STATUS_ACTIVE,
+                ),
+                distinct=True,
+            )
+        )
+        .order_by("-is_reference_profile", "company_name")
+        .distinct()
+    )
+    if query.strip():
+        job_companies = job_companies.filter(
+            Q(company_name__icontains=query.strip())
+            | Q(industry__icontains=query.strip())
+            | Q(description__icontains=query.strip())
+        )
+    if location.strip():
+        job_companies = job_companies.filter(
+            Q(city__icontains=location.strip())
+            | Q(state__icontains=location.strip())
+            | Q(country__icontains=location.strip())
+            | Q(location__icontains=location.strip())
+        )
+    if industry.strip():
+        job_companies = job_companies.filter(industry__icontains=industry.strip())
+    if company.strip():
+        job_companies = job_companies.filter(company_name__icontains=company.strip())
+
+    all_industries = sorted({
+        i.strip() for i in CompanyProfile.objects.filter(public_q, is_active=True).exclude(industry="").values_list("industry", flat=True) if i.strip()
+    })
 
     jobs = _query_opportunities(
         Opportunity.TYPE_JOB, query, location, category, work_mode,
         company=company, industry=industry, job_type=job_type, skills=skills,
     )
+    if experience.strip():
+        jobs = jobs.filter(experience__icontains=experience.strip())
+    selected_category_obj = (
+        JobCategory.objects.filter(slug=category.strip()).first()
+        if category.strip()
+        else None
+    )
+
     return render(
         request,
         "accountapp/jobs.html",
         {
             "active_nav": "jobs",
+            "job_companies": job_companies,
+            "job_companies_count": job_companies.count(),
+            "industries": all_industries,
             "jobs": jobs,
             "total_count": jobs.count(),
-            "categories": JobCategory.objects.all(),
+            "categories": JobCategory.objects.all().order_by("display_order", "title"),
             "query": query,
             "location": location,
-            "selected_category": category,
+            "selected_category": category.strip(),
+            "selected_category_obj": selected_category_obj,
             "selected_mode": work_mode,
             "company_filter": company,
             "industry_filter": industry,
+            "experience_filter": experience,
             "job_type_filter": job_type,
             "skills_filter": skills,
             "saved_ids": _saved_ids_for_user(request.user),
@@ -530,6 +639,9 @@ def jobs_view(request):
 
 
 def internships_view(request):
+    from adminapp.models import CompanyVerificationRecord
+    from companyapp.models import CompanyProfile
+
     query = request.GET.get("q", "")
     location = request.GET.get("location", "")
     category = request.GET.get("category", "")
@@ -537,27 +649,77 @@ def internships_view(request):
     company = request.GET.get("company", "")
     industry = request.GET.get("industry", "")
     duration = request.GET.get("duration", "")
+    stipend = request.GET.get("stipend", "")
     skills = request.GET.get("skills", "")
+
+    public_q = Q(verification_record__status=CompanyVerificationRecord.STATUS_APPROVED) | Q(is_reference_profile=True)
+    internship_companies = (
+        CompanyProfile.objects.filter(public_q, is_active=True, user__is_active=True)
+        .select_related("user", "verification_record")
+        .annotate(
+            active_internships_count=Count(
+                "opportunities",
+                filter=Q(
+                    opportunities__opportunity_type=Opportunity.TYPE_INTERNSHIP,
+                    opportunities__is_active=True,
+                    opportunities__listing_status=Opportunity.STATUS_ACTIVE,
+                ),
+                distinct=True,
+            )
+        )
+        .filter(Q(company_type__icontains="Internship") | Q(active_internships_count__gt=0))
+        .order_by("-is_reference_profile", "company_name")
+        .distinct()
+    )
+    if query.strip():
+        internship_companies = internship_companies.filter(
+            Q(company_name__icontains=query.strip())
+            | Q(industry__icontains=query.strip())
+            | Q(description__icontains=query.strip())
+        )
+    if location.strip():
+        internship_companies = internship_companies.filter(
+            Q(city__icontains=location.strip())
+            | Q(state__icontains=location.strip())
+            | Q(country__icontains=location.strip())
+            | Q(location__icontains=location.strip())
+        )
+    if industry.strip():
+        internship_companies = internship_companies.filter(industry__icontains=industry.strip())
+    if company.strip():
+        internship_companies = internship_companies.filter(company_name__icontains=company.strip())
 
     internships = _query_opportunities(
         Opportunity.TYPE_INTERNSHIP, query, location, category, work_mode,
         company=company, industry=industry, duration=duration, skills=skills,
     )
+    if stipend.strip():
+        internships = internships.filter(stipend__icontains=stipend.strip())
+    selected_category_obj = (
+        JobCategory.objects.filter(slug=category.strip()).first()
+        if category.strip()
+        else None
+    )
+
     return render(
         request,
         "accountapp/internships.html",
         {
             "active_nav": "internships",
+            "internship_companies": internship_companies,
+            "internship_companies_count": internship_companies.count(),
             "internships": internships,
             "total_count": internships.count(),
-            "categories": JobCategory.objects.all(),
+            "categories": JobCategory.objects.all().order_by("display_order", "title"),
             "query": query,
             "location": location,
-            "selected_category": category,
+            "selected_category": category.strip(),
+            "selected_category_obj": selected_category_obj,
             "selected_mode": work_mode,
             "company_filter": company,
             "industry_filter": industry,
             "duration_filter": duration,
+            "stipend_filter": stipend,
             "skills_filter": skills,
             "saved_ids": _saved_ids_for_user(request.user),
         },
@@ -583,9 +745,15 @@ def _handle_opportunity_detail(request, slug: str, opp_type: str):
     if not central_company and opportunity.posted_by_id:
         central_company = CompanyProfile.objects.filter(user_id=opportunity.posted_by_id).first()
     user_role = "anonymous"
+    student_profile = None
+    student_details = None
     if request.user.is_authenticated:
         profile = _get_or_create_profile(request.user)
         user_role = profile.role
+        if user_role == UserProfile.ROLE_STUDENT:
+            from studentapp.models import StudentDetails
+            student_profile = profile
+            student_details = StudentDetails.objects.filter(user=request.user).first()
 
     is_student = user_role == UserProfile.ROLE_STUDENT
     already_applied = (
@@ -606,15 +774,31 @@ def _handle_opportunity_detail(request, slug: str, opp_type: str):
         if not is_student:
             messages.error(request, "Only Student accounts can apply for jobs and internships.")
             return redirect(request.path)
+        if opportunity.application_mode == Opportunity.APP_MODE_EXTERNAL:
+            messages.info(request, "This opportunity accepts applications directly on the company's official website.")
+            return redirect(request.path)
+        if opportunity.is_expired:
+            messages.error(request, "This opportunity has expired and is no longer accepting applications.")
+            return redirect(request.path)
 
         full_name = request.POST.get("full_name", "").strip()
         email = request.POST.get("email", "").strip().lower()
-        note = request.POST.get("note", "").strip()
+        phone = request.POST.get("phone", "").strip()[:24]
+        qualification = request.POST.get("qualification", "").strip()[:180]
+        skills = request.POST.get("skills", "").strip()[:300]
+        cover_letter = request.POST.get("cover_letter", "").strip()
+        additional_info = request.POST.get("additional_info", "").strip()
+        note = (request.POST.get("note", "") or cover_letter).strip()
+        resume_file = request.FILES.get("resume_file")
 
         if already_applied:
             messages.info(request, f"You have already applied for {opportunity.title}.")
         elif not full_name or len(full_name) < 2:
             messages.error(request, "Please enter your full name.")
+        elif resume_file and not resume_file.name.lower().endswith(".pdf"):
+            messages.error(request, "Resume upload must be a PDF file (.pdf).")
+        elif resume_file and resume_file.size > 5 * 1024 * 1024:
+            messages.error(request, "Resume PDF must be smaller than 5 MB.")
         else:
             try:
                 validate_email(email)
@@ -626,7 +810,14 @@ def _handle_opportunity_detail(request, slug: str, opp_type: str):
                     applicant=request.user,
                     full_name=full_name,
                     email=email,
+                    phone=phone,
+                    qualification=qualification,
+                    skills=skills,
+                    resume_file=resume_file,
+                    cover_letter=cover_letter,
+                    additional_info=additional_info,
                     note=note,
+                    status=Application.STATUS_APPLIED,
                 )
                 from .email_service import (
                     send_application_confirmation_email,
@@ -634,11 +825,20 @@ def _handle_opportunity_detail(request, slug: str, opp_type: str):
                 )
                 send_application_confirmation_email(app_obj)
                 send_new_application_company_email(app_obj)
+                if opportunity.posted_by_id:
+                    from companyapp.models import CompanyNotification
+                    CompanyNotification.objects.create(
+                        company_id=opportunity.posted_by_id,
+                        title=f"New Application: {opportunity.title}",
+                        message=f"{full_name} applied for {opportunity.title}.",
+                        category=CompanyNotification.CATEGORY_APPLICATION,
+                        link_url=reverse("companyapp:application_detail", args=[app_obj.id]),
+                    )
                 applied = True
                 already_applied = True
                 messages.success(
                     request,
-                    f"Application submitted for {opportunity.title} and saved to the database!",
+                    f"Application submitted successfully for {opportunity.title}! Application ID: {app_obj.application_code}.",
                 )
 
     related = Opportunity.objects.filter(
@@ -663,6 +863,8 @@ def _handle_opportunity_detail(request, slug: str, opp_type: str):
             "user_role": user_role,
             "is_saved": is_saved,
             "related": related,
+            "student_profile": student_profile,
+            "student_details": student_details,
         },
     )
 

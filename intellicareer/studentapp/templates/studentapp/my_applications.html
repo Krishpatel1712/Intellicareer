@@ -32,10 +32,12 @@
         <table class="table">
           <thead>
             <tr>
+              <th>App ID</th>
               <th>Job / Internship Title</th>
               <th>Company</th>
               <th>Type</th>
               <th>Applied Date</th>
+              <th>Resume</th>
               <th>Status</th>
               <th>Action</th>
             </tr>
@@ -43,6 +45,7 @@
           <tbody>
             {% for app in applications %}
               <tr>
+                <td style="font-family:monospace;font-size:.82rem;color:var(--muted);">{{ app.application_code|default:app.pk }}</td>
                 <td>
                   {% if app.opportunity.opportunity_type == 'job' %}
                     <a href="{% url 'studentapp:job_detail' app.opportunity.slug %}" style="color:var(--primary);font-weight:600;">{{ app.opportunity.title }}</a>
@@ -53,6 +56,13 @@
                 <td>{{ app.opportunity.company }}</td>
                 <td><span class="badge {% if app.opportunity.opportunity_type == 'job' %}badge-blue{% else %}badge-purple{% endif %}">{{ app.opportunity.get_opportunity_type_display }}</span></td>
                 <td>{{ app.created_at|date:"d M Y" }}</td>
+                <td>
+                  {% if app.resume_file %}
+                    <a href="{{ app.resume_file.url }}" target="_blank" rel="noopener" style="color:var(--primary);font-weight:600;">PDF &rarr;</a>
+                  {% else %}
+                    <span style="color:var(--muted);">—</span>
+                  {% endif %}
+                </td>
                 <td><span class="badge {% if app.status == 'Selected' or app.status == 'Shortlisted' %}badge-green{% elif app.status == 'Rejected' %}badge-red{% elif 'Interview' in app.status %}badge-amber{% else %}badge-blue{% endif %}">{{ app.status }}</span></td>
                 <td>
                   <form method="post" action="{% url 'studentapp:withdraw_application' app.pk %}">

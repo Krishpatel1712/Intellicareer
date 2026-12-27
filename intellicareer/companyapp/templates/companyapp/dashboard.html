@@ -49,6 +49,69 @@
   </div>
 
   <!-- Charts -->
+  <!-- Dynamic Company-Specific Active Listings Sections -->
+  <div class="row g-3 mb-4">
+    <div class="col-lg-6">
+      <div class="co-card p-3 p-md-4 h-100">
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+          <h2 class="h6 fw-bold mb-0">
+            <i class="bi bi-briefcase-fill text-primary me-1"></i>
+            Available Job Vacancies ({{ active_jobs }})
+          </h2>
+          <a href="{% url 'companyapp:manage_jobs' %}" class="btn btn-sm btn-outline-primary">View All</a>
+        </div>
+        {% if active_job_list %}
+          <div class="d-grid gap-2">
+            {% for job in active_job_list %}
+              <div class="d-flex justify-content-between align-items-center p-2 px-3 rounded-3 border bg-light-subtle">
+                <div>
+                  <a href="{% url 'companyapp:listing_detail' job.slug %}" class="fw-semibold text-decoration-none small">{{ job.title }}</a>
+                  <div class="text-muted" style="font-size:0.78rem;">
+                    {{ job.location }} &middot; {{ job.work_mode }}
+                    {% if job.deadline %}&middot; Closes {{ job.deadline|date:"d M Y" }}{% endif %}
+                  </div>
+                </div>
+                <span class="badge bg-success-subtle text-success">Active</span>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="text-muted small mb-0">You haven&apos;t posted any active job vacancies yet.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="col-lg-6">
+      <div class="co-card p-3 p-md-4 h-100">
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+          <h2 class="h6 fw-bold mb-0">
+            <i class="bi bi-mortarboard-fill text-purple me-1" style="color:#7c3aed;"></i>
+            Active Internship Opportunities ({{ active_internships }})
+          </h2>
+          <a href="{% url 'companyapp:manage_internships' %}" class="btn btn-sm btn-outline-primary">View All</a>
+        </div>
+        {% if active_internship_list %}
+          <div class="d-grid gap-2">
+            {% for intern in active_internship_list %}
+              <div class="d-flex justify-content-between align-items-center p-2 px-3 rounded-3 border bg-light-subtle">
+                <div>
+                  <a href="{% url 'companyapp:listing_detail' intern.slug %}" class="fw-semibold text-decoration-none small">{{ intern.title }}</a>
+                  <div class="text-muted" style="font-size:0.78rem;">
+                    {{ intern.location }} &middot; {{ intern.duration|default:"Internship" }}
+                    {% if intern.deadline %}&middot; Closes {{ intern.deadline|date:"d M Y" }}{% endif %}
+                  </div>
+                </div>
+                <span class="badge bg-success-subtle text-success">Active</span>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="text-muted small mb-0">You haven&apos;t posted any active internship opportunities yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
   <div class="row g-3 mb-4">
     <div class="col-lg-5">
       <div class="co-card p-3 p-md-4 h-100">

@@ -125,8 +125,9 @@ def admin_login_view(request):
                     )
                 else:
                     from accountapp.security import register_user_session
+                    remember_me = request.POST.get("remember_me") == "on"
                     login(request, user)
-                    register_user_session(request, user, login_method=LoginHistory.METHOD_EMAIL, remember_me=False)
+                    register_user_session(request, user, login_method=LoginHistory.METHOD_EMAIL, remember_me=remember_me)
                     record_login_event(request, user, attempted_email=identifier, method=LoginHistory.METHOD_EMAIL, status=LoginHistory.STATUS_SUCCESS)
                     log_admin_action(user, "admin_login", "user", user.id, user.username, "Admin signed in to AdminApp.")
                     if next_url and next_url.startswith("/adminapp/"):
@@ -409,19 +410,24 @@ def companies_view(request):
             messages.success(request, f"Updated '{cp.company_name}' approval status to '{new_status}'.")
         return redirect("adminapp:companies")
 
+    today = timezone.localdate()
+    active_job_filter = (
+        Q(opportunities__opportunity_type=Opportunity.TYPE_JOB)
+        & Q(opportunities__is_active=True)
+        & Q(opportunities__listing_status=Opportunity.STATUS_ACTIVE)
+        & (Q(opportunities__deadline__isnull=True) | Q(opportunities__deadline__gte=today))
+    )
+    active_intern_filter = (
+        Q(opportunities__opportunity_type=Opportunity.TYPE_INTERNSHIP)
+        & Q(opportunities__is_active=True)
+        & Q(opportunities__listing_status=Opportunity.STATUS_ACTIVE)
+        & (Q(opportunities__deadline__isnull=True) | Q(opportunities__deadline__gte=today))
+    )
     companies = (
         CompanyProfile.objects.select_related("user", "verification_record")
         .annotate(
-            jobs_count_annotated=Count(
-                "user__posted_opportunities",
-                filter=Q(user__posted_opportunities__opportunity_type=Opportunity.TYPE_JOB),
-                distinct=True,
-            ),
-            internships_count_annotated=Count(
-                "user__posted_opportunities",
-                filter=Q(user__posted_opportunities__opportunity_type=Opportunity.TYPE_INTERNSHIP),
-                distinct=True,
-            ),
+            jobs_count_annotated=Count("opportunities", filter=active_job_filter, distinct=True),
+            internships_count_annotated=Count("opportunities", filter=active_intern_filter, distinct=True),
         )
         .order_by("-created_at")
     )

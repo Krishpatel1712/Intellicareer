@@ -1,24 +1,25 @@
 {% extends 'accountapp/base.html' %}
 
-{% block title %}Internships — IntelliCareer{% endblock %}
+{% block title %}Explore Internship Opportunities — IntelliCareer{% endblock %}
 
 {% block content %}
   <section class="page-banner">
     <div class="container">
       <span class="section-kicker purple">Internship Directory</span>
-      <h1>Explore Internships</h1>
-      <p>Discover student-friendly sample internships across software development, web, UI/UX design, and analytics.</p>
-      <span class="demo-notice">Demo Content: These internships are sample listings for demonstration, not real vacancies.</span>
+      <h1>Explore Internship Opportunities</h1>
+      <p>Discover real IT companies offering internship programs. Filter by company, location, duration, stipend, or work mode.</p>
 
-      <form action="{% url 'accountapp:internships' %}" method="get" class="filter-bar">
-        <input type="text" name="q" value="{{ query }}" class="form-control" placeholder="Role or skill (Python, Figma, SQL...)">
-        <input type="text" name="location" value="{{ location }}" class="form-control" placeholder="Location (Remote, Surat...)">
+      <form action="{% url 'accountapp:internships' %}" method="get" class="filter-bar filter-bar--wide">
+        <input type="text" name="q" value="{{ query }}" class="form-control" placeholder="Search company, role, or skill...">
         <select name="category" class="filter-select" aria-label="Category">
           <option value="">All Categories</option>
           {% for cat in categories %}
             <option value="{{ cat.slug }}" {% if selected_category == cat.slug %}selected{% endif %}>{{ cat.title }}</option>
           {% endfor %}
         </select>
+        <input type="text" name="location" value="{{ location }}" class="form-control" placeholder="Location (City / Remote)">
+        <input type="text" name="duration" value="{{ duration_filter }}" class="form-control" placeholder="Duration (e.g. 6 Months)">
+        <input type="text" name="stipend" value="{{ stipend_filter }}" class="form-control" placeholder="Stipend">
         <select name="mode" class="filter-select" aria-label="Work Mode">
           <option value="">All Modes</option>
           <option value="Remote" {% if selected_mode == 'Remote' %}selected{% endif %}>Remote</option>
@@ -32,14 +33,137 @@
 
   <section class="section">
     <div class="container">
-      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;margin-bottom:1.5rem;">
-        <p style="margin:0;color:var(--text-muted);font-weight:500;">Showing <strong>{{ total_count }}</strong> sample internship{{ total_count|pluralize }}</p>
-        {% if query or location or selected_category or selected_mode %}
+      {% if selected_category %}
+        <div class="panel" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;padding:1.25rem 1.5rem;margin-bottom:2rem;border-left:4px solid var(--secondary, #7c3aed);">
+          <div>
+            <span class="badge badge-purple" style="margin-bottom:.35rem;">Category Filter Active</span>
+            <h2 style="margin:0;font-size:1.25rem;color:#0f172a;">
+              {% if selected_category_obj %}{{ selected_category_obj.title }}{% else %}{{ selected_category|title }}{% endif %}
+            </h2>
+            {% if selected_category_obj %}
+              <p style="margin:.25rem 0 .45rem;color:var(--text-muted);font-size:.9rem;">{{ selected_category_obj.description }}</p>
+              <div class="skills-row" style="margin:0;">
+                {% for skill in selected_category_obj.skill_list %}
+                  <span class="skill-tag">{{ skill }}</span>
+                {% endfor %}
+              </div>
+            {% endif %}
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;">
+            <a href="{% url 'accountapp:jobs' %}?category={{ selected_category }}" class="btn btn-primary btn-sm">Explore matching Jobs &rarr;</a>
+            <a href="{% url 'accountapp:internships' %}" class="btn btn-ghost btn-sm">Clear Category</a>
+          </div>
+        </div>
+
+        <h2 style="margin:0 0 1rem;font-size:1.35rem;color:#0f172a;">Active Internship Listings ({{ total_count }})</h2>
+        {% if internships %}
+          <div class="cards-grid-2" style="margin-bottom:2.75rem;">
+            {% for intern in internships %}
+              <article class="opp-card">
+                <div class="opp-card-top">
+                  <div class="opp-company-wrap">
+                    <div class="company-logo" style="background: {{ intern.logo_bg }};">{{ intern.company_initials }}</div>
+                    <div>
+                      <h3 class="opp-title">{{ intern.title }}</h3>
+                      <p class="opp-company">{{ intern.company }}</p>
+                    </div>
+                  </div>
+                  <button type="button" class="save-btn" data-save-id="intern-{{ intern.slug }}" data-save-title="{{ intern.title }}" data-save-company="{{ intern.company }}" data-save-kind="internship" data-save-url="{% url 'accountapp:internship_detail' intern.slug %}" aria-label="Save {{ intern.title }}">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+                  </button>
+                </div>
+                <div class="badges-row">
+                  <span class="badge badge-green">{{ intern.work_mode }}</span>
+                  {% if intern.duration %}<span class="badge badge-purple">{{ intern.duration }}</span>{% endif %}
+                  {% if intern.application_mode == 'external' %}<span class="badge badge-slate">External Apply</span>{% endif %}
+                </div>
+                <p style="color:var(--text-muted);font-size:0.91rem;margin:0 0 0.9rem;">{{ intern.description }}</p>
+                <div class="opp-meta"><span>{{ intern.location }}</span><span>{% if intern.duration %}Duration: {{ intern.duration }}{% endif %}</span></div>
+                <div class="skills-row">{% for skill in intern.skill_list %}<span class="skill-tag">{{ skill }}</span>{% endfor %}</div>
+                <div class="opp-footer">
+                  <div><span class="salary-text">{{ intern.stipend|default:"See details" }}</span></div>
+                  <a href="{% url 'accountapp:internship_detail' intern.slug %}" class="btn btn-secondary btn-sm">{% if intern.application_mode == 'external' %}View Official Link{% else %}Apply Now{% endif %}</a>
+                </div>
+              </article>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="panel" style="text-align:center;padding:2.25rem;margin-bottom:2.75rem;">
+            <p style="color:#0f172a;font-weight:600;margin:0 0 .5rem;">No opportunities are currently available in this category. Please explore other categories.</p>
+            <div style="display:flex;justify-content:center;flex-wrap:wrap;gap:.6rem;margin-top:1rem;">
+              <a href="{% url 'accountapp:jobs' %}?category={{ selected_category }}" class="btn btn-primary btn-sm">Explore matching Jobs &rarr;</a>
+              <a href="{% url 'accountapp:internships' %}" class="btn btn-outline btn-sm">View All Internships</a>
+            </div>
+          </div>
+        {% endif %}
+      {% endif %}
+
+      <!-- Real IT Companies (Internships) -->
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;margin-bottom:1.25rem;">
+        <div>
+          <h2 style="margin:0;font-size:1.35rem;color:#0f172a;">Internship Companies ({{ internship_companies_count }})</h2>
+          <p style="margin:.2rem 0 0;color:var(--text-muted);font-size:.9rem;">Click <strong>View Internships</strong> to explore each company&apos;s verified internship tracks and official careers page.</p>
+        </div>
+        {% if query or location or selected_category or selected_mode or duration_filter or stipend_filter %}
           <a href="{% url 'accountapp:internships' %}" class="btn btn-ghost btn-sm">Clear Filters</a>
         {% endif %}
       </div>
 
-      {% if internships %}
+      {% if internship_companies %}
+        <div class="cards-grid-2" style="margin-bottom: 2.75rem;">
+          {% for comp in internship_companies %}
+            <article class="opp-card">
+              <div class="opp-card-top">
+                <div class="opp-company-wrap">
+                  {% if comp.logo %}
+                    <img src="{{ comp.logo.url }}" alt="{{ comp.company_name }} logo" class="company-logo-img">
+                  {% else %}
+                    <div class="company-logo" style="background: {{ comp.logo_bg }};">{{ comp.initials }}</div>
+                  {% endif %}
+                  <div>
+                    <h3 class="opp-title"><a href="{% url 'accountapp:company_detail' comp.id %}" style="color:#0f172a;text-decoration:none;">{{ comp.company_name }}</a></h3>
+                    <p class="opp-company">{{ comp.industry|default:"Information Technology" }}</p>
+                  </div>
+                </div>
+                {% if comp.verification_record and comp.verification_record.status == 'Approved' and not comp.is_reference_profile %}
+                  <span class="badge badge-green">Verified</span>
+                {% elif comp.is_reference_profile %}
+                  <span class="badge badge-slate">Official Reference</span>
+                {% endif %}
+              </div>
+
+              <div class="badges-row">
+                <span class="badge badge-purple">{{ comp.active_internships_count }} Verified Internship{{ comp.active_internships_count|pluralize }}</span>
+                {% if comp.company_size %}<span class="badge badge-slate">{{ comp.company_size }} employees</span>{% endif %}
+              </div>
+
+              <p style="color:var(--text-muted);font-size:0.9rem;margin:0 0 0.85rem;">{{ comp.description|truncatewords:24 }}</p>
+
+              <div class="opp-meta">
+                <span>{{ comp.display_location }}</span>
+                {% if comp.active_internships_count == 0 %}
+                  <span>No currently verified opportunities available</span>
+                {% endif %}
+              </div>
+
+              <div class="opp-footer" style="flex-wrap:wrap;gap:.5rem;">
+                <a href="{% url 'accountapp:company_detail' comp.id %}" class="btn btn-secondary btn-sm">View Internships</a>
+                {% if comp.careers_url %}
+                  <a href="{{ comp.careers_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Official Careers &rarr;</a>
+                {% endif %}
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="panel" style="text-align:center;padding:2rem;margin-bottom:2rem;">
+          <p style="color:var(--text-muted);margin:0;">No internship companies match your current filters.</p>
+        </div>
+      {% endif %}
+
+      <!-- Active Internship Listings Hosted on IntelliCareer -->
+      {% if not selected_category and internships %}
+        <h2 style="margin:0 0 1rem;font-size:1.35rem;color:#0f172a;">Active Internship Listings ({{ total_count }})</h2>
         <div class="cards-grid-2">
           {% for intern in internships %}
             <article class="opp-card">
@@ -51,47 +175,25 @@
                     <p class="opp-company">{{ intern.company }}</p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  class="save-btn"
-                  data-save-id="intern-{{ intern.slug }}"
-                  data-save-title="{{ intern.title }}"
-                  data-save-company="{{ intern.company }}"
-                  data-save-kind="internship"
-                  data-save-url="{% url 'accountapp:internship_detail' intern.slug %}"
-                  aria-label="Save {{ intern.title }}"
-                >
+                <button type="button" class="save-btn" data-save-id="intern-{{ intern.slug }}" data-save-title="{{ intern.title }}" data-save-company="{{ intern.company }}" data-save-kind="internship" data-save-url="{% url 'accountapp:internship_detail' intern.slug %}" aria-label="Save {{ intern.title }}">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
                 </button>
               </div>
               <div class="badges-row">
                 <span class="badge badge-green">{{ intern.work_mode }}</span>
-                <span class="badge badge-purple">{{ intern.duration }}</span>
-                <span class="badge badge-amber">Sample</span>
+                {% if intern.duration %}<span class="badge badge-purple">{{ intern.duration }}</span>{% endif %}
+                {% if intern.is_sample %}<span class="badge badge-amber">Sample</span>{% endif %}
+                {% if intern.application_mode == 'external' %}<span class="badge badge-slate">External Apply</span>{% endif %}
               </div>
               <p style="color:var(--text-muted);font-size:0.91rem;margin:0 0 0.9rem;">{{ intern.description }}</p>
-              <div class="opp-meta">
-                <span>{{ intern.location }}</span>
-                <span>Duration: {{ intern.duration }}</span>
-              </div>
-              <div class="skills-row">
-                {% for skill in intern.skill_list %}<span class="skill-tag">{{ skill }}</span>{% endfor %}
-              </div>
+              <div class="opp-meta"><span>{{ intern.location }}</span><span>{% if intern.duration %}Duration: {{ intern.duration }}{% endif %}</span></div>
+              <div class="skills-row">{% for skill in intern.skill_list %}<span class="skill-tag">{{ skill }}</span>{% endfor %}</div>
               <div class="opp-footer">
-                <div>
-                  <span class="salary-text">{{ intern.stipend }}</span>
-                  <span class="salary-sub">Monthly stipend</span>
-                </div>
-                <a href="{% url 'accountapp:internship_detail' intern.slug %}" class="btn btn-secondary btn-sm">Apply Now</a>
+                <div><span class="salary-text">{{ intern.stipend|default:"See details" }}</span></div>
+                <a href="{% url 'accountapp:internship_detail' intern.slug %}" class="btn btn-secondary btn-sm">{% if intern.application_mode == 'external' %}View Official Link{% else %}Apply Now{% endif %}</a>
               </div>
             </article>
           {% endfor %}
-        </div>
-      {% else %}
-        <div class="panel" style="text-align:center;padding:3rem 1.5rem;">
-          <h3>No matching internships found</h3>
-          <p style="color:var(--text-muted);">Try adjusting your search keywords or work mode filter.</p>
-          <a href="{% url 'accountapp:internships' %}" class="btn btn-secondary">Reset Search</a>
         </div>
       {% endif %}
     </div>

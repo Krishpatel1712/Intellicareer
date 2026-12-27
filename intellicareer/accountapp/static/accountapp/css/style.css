@@ -1359,6 +1359,10 @@ textarea {
   align-items: center;
 }
 
+.filter-bar--wide {
+  grid-template-columns: repeat(6, minmax(0, 1fr)) auto;
+}
+
 .filter-select,
 .form-control {
   width: 100%;

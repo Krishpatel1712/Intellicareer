@@ -100,7 +100,14 @@
           {% endif %}
           <div class="panel">
             <h3>Apply for This {% if kind == 'job' %}Job{% else %}Internship{% endif %}</h3>
-            {% if not user.is_authenticated %}
+            {% if opportunity.application_mode == 'external' and opportunity.official_source_url %}
+              <div class="alert alert-info" style="margin-bottom:0.85rem;font-size:0.88rem;">
+                Applications for this opportunity are accepted directly on the company&apos;s official career portal — not submitted through IntelliCareer.
+              </div>
+              <a href="{{ opportunity.official_source_url }}" target="_blank" rel="noopener noreferrer" class="btn {% if kind == 'job' %}btn-primary{% else %}btn-secondary{% endif %}" style="width:100%;">
+                Apply on Official Website &rarr;
+              </a>
+            {% elif not user.is_authenticated %}
               <p style="color:#475569;margin-top:0;font-size:0.92rem;">
                 You can browse all {% if kind == 'job' %}job{% else %}internship{% endif %} details without logging in.
                 Please sign in with a <strong>Student account</strong> to submit your application.
@@ -112,25 +119,49 @@
               <div class="alert alert-info" style="margin-bottom:0.75rem;">
                 Only Student accounts can apply for jobs and internships. You are currently signed in as <strong>{{ user_role|title }}</strong>.
               </div>
+            {% elif opportunity.is_expired %}
+              <div class="alert alert-error" style="margin-bottom:0.75rem;">
+                This {{ kind }} expired on {{ opportunity.deadline|date:"d M Y" }} and is no longer accepting applications.
+              </div>
             {% elif already_applied %}
               <div class="alert alert-success" style="margin-bottom:1rem;">
                 You have already applied for this {{ kind }}! Your application is saved in the database.
               </div>
               <a href="{% url 'studentapp:my_applications' %}" class="btn btn-soft" style="width:100%;">View My Applications</a>
             {% else %}
-              <form method="post">
+              <form method="post" enctype="multipart/form-data">
                 {% csrf_token %}
                 <div class="form-group">
-                  <label for="appName">Full Name</label>
-                  <input id="appName" name="full_name" type="text" class="form-control" required value="{{ user.get_full_name|default:user.username }}" placeholder="Enter your full name">
+                  <label for="appName">Student Name</label>
+                  <input id="appName" name="full_name" type="text" class="form-control" required value="{{ student_profile.display_full_name|default:user.get_full_name|default:user.username }}" placeholder="Enter your full name">
                 </div>
                 <div class="form-group">
                   <label for="appEmail">Email Address</label>
                   <input id="appEmail" name="email" type="email" class="form-control" required value="{{ user.email }}" placeholder="you@example.com">
                 </div>
                 <div class="form-group">
-                  <label for="appNote">Short Note / Portfolio Link (Optional)</label>
-                  <textarea id="appNote" name="note" rows="3" class="form-control" placeholder="Share a GitHub/portfolio URL or brief introduction..."></textarea>
+                  <label for="appPhone">Phone Number</label>
+                  <input id="appPhone" name="phone" type="tel" class="form-control" value="{{ student_profile.phone|default:'' }}" placeholder="+91 98765 43210">
+                </div>
+                <div class="form-group">
+                  <label for="appQual">Qualification</label>
+                  <input id="appQual" name="qualification" type="text" class="form-control" value="{{ student_profile.degree|default:'' }}" placeholder="e.g., B.Tech Computer Engineering">
+                </div>
+                <div class="form-group">
+                  <label for="appSkills">Skills</label>
+                  <input id="appSkills" name="skills" type="text" class="form-control" value="{{ student_profile.skills|default:'' }}" placeholder="e.g., Python, Django, SQL">
+                </div>
+                <div class="form-group">
+                  <label for="appResume">Resume Upload (PDF, max 5 MB)</label>
+                  <input id="appResume" name="resume_file" type="file" class="form-control" accept=".pdf,application/pdf">
+                </div>
+                <div class="form-group">
+                  <label for="appCover">Cover Letter</label>
+                  <textarea id="appCover" name="cover_letter" rows="3" class="form-control" placeholder="Briefly explain why you are a great fit for this role..."></textarea>
+                </div>
+                <div class="form-group">
+                  <label for="appExtra">Additional Information (Portfolio / GitHub / LinkedIn)</label>
+                  <textarea id="appExtra" name="additional_info" rows="2" class="form-control" placeholder="Optional links or notes..."></textarea>
                 </div>
                 <button type="submit" class="btn {% if kind == 'job' %}btn-primary{% else %}btn-secondary{% endif %}" style="width:100%;">
                   Apply Now

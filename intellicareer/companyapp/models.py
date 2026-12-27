@@ -33,6 +33,7 @@ class CompanyProfile(models.Model):
     company_email = models.EmailField(blank=True)
     contact_number = models.CharField(max_length=24, blank=True)
     website_url = models.URLField(blank=True)
+    careers_url = models.URLField(blank=True)
     industry = models.CharField(max_length=120, blank=True)
     company_type = models.CharField(max_length=60, blank=True)
     description = models.TextField(blank=True)
@@ -52,6 +53,8 @@ class CompanyProfile(models.Model):
     github_url = models.URLField(blank=True)
     profile_completed = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True, db_index=True)
+    is_reference_profile = models.BooleanField(default=False, db_index=True)
+    last_verified_at = models.DateField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

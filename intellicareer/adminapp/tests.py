@@ -246,6 +246,16 @@ class IntelliCareerIntegrationTests(TestCase):
         self.assertRedirects(lo, reverse("adminapp:login"))
         self.assertNotIn("_auth_user_id", self.client.session)
 
+        # Remember Me on AdminApp login sets 30-day persistent expiry
+        from accountapp.security import REMEMBER_ME_SECONDS
+        rem = self.client.post(
+            reverse("adminapp:login"),
+            {"email": self.admin.email, "password": "StrongAdminPassword!123", "remember_me": "on"},
+        )
+        self.assertRedirects(rem, reverse("adminapp:dashboard"))
+        self.assertEqual(self.client.session.get_expiry_age(), REMEMBER_ME_SECONDS)
+        self.assertFalse(self.client.session.get_expire_at_browser_close())
+
     def test_06_07_student_management_and_safe_delete(self):
         self._login_admin()
         # TEST 6: View students & detail

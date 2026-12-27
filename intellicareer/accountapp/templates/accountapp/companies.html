@@ -139,11 +139,13 @@
                     <a href="{% url 'accountapp:company_detail' comp.id %}">{{ comp.company_name }}</a>
                   </h2>
                   <div class="ic-co-badges">
-                    {% if comp.verification_record and comp.verification_record.status == 'Approved' %}
-                      <span class="ic-co-verified" title="Admin-verified company">
+                    {% if comp.verification_record and comp.verification_record.status == 'Approved' and not comp.is_reference_profile %}
+                      <span class="ic-co-verified" title="Ownership verified on IntelliCareer">
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg>
                         Verified
                       </span>
+                    {% elif comp.is_reference_profile %}
+                      <span class="badge badge-slate" title="Official website &amp; careers URL verified; ownership not claimed on IntelliCareer">Official Reference</span>
                     {% endif %}
                     <span class="badge badge-blue">{{ comp.industry|default:"Technology" }}</span>
                   </div>
