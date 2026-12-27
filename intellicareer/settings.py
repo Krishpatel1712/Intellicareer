@@ -182,11 +182,26 @@ WSGI_APPLICATION = 'intellicareer.wsgi.application'
 
 # Database (MySQL — supports DB_* environment variables or a mysql:// DATABASE_URL)
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
+def _mysql_ssl_options(ssl_enabled: bool, ssl_ca: str) -> dict | None:
+    if not ssl_enabled:
+        return None
+    if ssl_ca:
+        return {'ca': ssl_ca}
+    linux_ca = '/etc/ssl/certs/ca-certificates.crt'
+    if Path(linux_ca).is_file():
+        return {'ca': linux_ca}
+    return {}
+
+
 def _build_mysql_config() -> dict:
     db_url = os.getenv('DATABASE_URL', '').strip()
     ssl_enabled = os.getenv('DB_SSL', 'False').lower() in ('1', 'true', 'yes')
     ssl_ca = os.getenv('DB_SSL_CA', '').strip()
-    options: dict = {'charset': 'utf8mb4'}
+    connect_timeout = int(os.getenv('DB_CONNECT_TIMEOUT', '10'))
+    options: dict = {
+        'charset': 'utf8mb4',
+        'connect_timeout': connect_timeout,
+    }
 
     if db_url:
         parsed = urlparse(db_url)
@@ -195,31 +210,40 @@ def _build_mysql_config() -> dict:
             ssl_mode = (query.get('ssl-mode') or query.get('sslmode') or [''])[0].lower()
             if ssl_mode in ('required', 'verify_ca', 'verify_identity', 'true', '1'):
                 ssl_enabled = True
-            cfg = {
+            host = parsed.hostname or 'localhost'
+            if IS_RENDER and host in ('localhost', '127.0.0.1', ''):
+                warnings.warn(
+                    'DATABASE_URL points to localhost on Render. Render has no local MySQL server — '
+                    'provide a hosted MySQL hostname.',
+                    RuntimeWarning,
+                    stacklevel=1,
+                )
+            ssl_opts = _mysql_ssl_options(ssl_enabled, ssl_ca)
+            if ssl_opts is not None:
+                options['ssl'] = ssl_opts
+            return {
                 'ENGINE': 'django.db.backends.mysql',
                 'NAME': unquote(parsed.path.lstrip('/')),
                 'USER': unquote(parsed.username or ''),
                 'PASSWORD': unquote(parsed.password or ''),
-                'HOST': parsed.hostname or 'localhost',
+                'HOST': host,
                 'PORT': str(parsed.port or 3306),
                 'CONN_MAX_AGE': int(os.getenv('DB_CONN_MAX_AGE', '60')),
                 'CONN_HEALTH_CHECKS': True,
+                'OPTIONS': options,
             }
-            if ssl_enabled:
-                options['ssl'] = {'ca': ssl_ca} if ssl_ca else {}
-            cfg['OPTIONS'] = options
-            return cfg
         warnings.warn(
             f'Unsupported DATABASE_URL scheme {parsed.scheme!r}; keeping MySQL DB_* configuration.',
             RuntimeWarning,
             stacklevel=1,
         )
 
-    if ssl_enabled:
-        options['ssl'] = {'ca': ssl_ca} if ssl_ca else {}
+    ssl_opts = _mysql_ssl_options(ssl_enabled, ssl_ca)
+    if ssl_opts is not None:
+        options['ssl'] = ssl_opts
 
-    host = os.getenv('DB_HOST', 'localhost')
-    if IS_RENDER and host in ('localhost', '127.0.0.1', ''):
+    host = os.getenv('DB_HOST', 'localhost').strip() or 'localhost'
+    if IS_RENDER and host in ('localhost', '127.0.0.1'):
         warnings.warn(
             'DB_HOST is set to localhost on Render (or unset). Render has no local MySQL server — '
             'set DATABASE_URL (mysql://...) or DB_HOST/DB_NAME/DB_USER/DB_PASSWORD to a managed MySQL host.',
