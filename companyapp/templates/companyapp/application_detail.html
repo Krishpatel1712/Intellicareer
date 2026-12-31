@@ -77,10 +77,22 @@
       </div>
 
       {% if application.applicant %}
-        <div class="co-card p-4">
+        <div class="co-card p-4 mb-3">
           <h2 class="h6 fw-bold mb-2">Next Steps</h2>
           <a href="{% url 'companyapp:schedule_interview' %}?application={{ application.pk }}" class="btn btn-ic-purple w-100 mb-2"><i class="bi bi-calendar-plus me-1"></i>Schedule Interview</a>
-          <a href="{% url 'companyapp:candidate_detail' application.applicant.id %}" class="btn btn-outline-secondary w-100">Full Student Profile</a>
+          <a href="{% url 'companyapp:candidate_detail' application.applicant.id %}" class="btn btn-outline-secondary w-100 mb-2">Full Student Profile</a>
+          <a href="{% url 'companyapp:messages' %}?with={{ application.applicant.id }}" class="btn btn-outline-primary w-100"><i class="bi bi-chat-dots me-1"></i>Open Message Thread</a>
+        </div>
+        <div class="co-card p-4">
+          <h2 class="h6 fw-bold mb-2">Message {{ application.full_name }}</h2>
+          <form method="post" action="{% url 'companyapp:send_direct_message' application.applicant.id %}">
+            {% csrf_token %}
+            <input type="hidden" name="application_id" value="{{ application.pk }}">
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <div class="mb-2"><input type="text" name="subject" class="form-control form-control-sm" value="Regarding {{ application.opportunity.title }}"></div>
+            <div class="mb-2"><textarea name="body" class="form-control form-control-sm" rows="3" required placeholder="Write a message to this applicant..."></textarea></div>
+            <button type="submit" class="btn btn-primary btn-sm w-100"><i class="bi bi-send me-1"></i>Send Message</button>
+          </form>
         </div>
       {% endif %}
     </div>

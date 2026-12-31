@@ -101,10 +101,12 @@ def _get_company_verification_status(company: CompanyProfile) -> str:
 
 def _base_context(request, active_menu: str) -> dict:
     from adminapp.models import CompanyVerificationRecord
+    from .models import DirectMessage
 
     profile, company, prefs = _ensure_company_records(request.user)
     notifs_qs = CompanyNotification.objects.filter(company=request.user)
     ver_status = _get_company_verification_status(company)
+    unread_msgs = DirectMessage.objects.filter(recipient=request.user, is_read=False).count()
     return {
         "active_menu": active_menu,
         "user_profile": profile,
@@ -113,6 +115,7 @@ def _base_context(request, active_menu: str) -> dict:
         "company_verification_status": ver_status,
         "company_is_approved": (ver_status == CompanyVerificationRecord.STATUS_APPROVED),
         "unread_notifications_count": notifs_qs.filter(is_read=False).count(),
+        "unread_messages_count": unread_msgs,
         "dropdown_notifications": notifs_qs[:4],
     }
 
@@ -314,6 +317,15 @@ def post_job_view(request):
             opp.is_sample = False
             opp.is_active = (opp.listing_status == Opportunity.STATUS_ACTIVE)
             opp.save()
+            from accountapp.auth_tracking import record_activity
+            record_activity(
+                request.user,
+                "Job Posted",
+                f"Posted job '{opp.title}' ({opp.listing_status}).",
+                role=UserProfile.ROLE_RECRUITER,
+                related_object_type="Opportunity",
+                related_object_id=opp.id,
+            )
             from accountapp.email_service import send_job_posted_email
             send_job_posted_email(opp)
             messages.success(request, f"Job '{opp.title}' saved as {opp.listing_status}.")
@@ -337,6 +349,15 @@ def edit_job_view(request, slug: str):
             saved = form.save(commit=False)
             saved.is_active = (saved.listing_status == Opportunity.STATUS_ACTIVE)
             saved.save()
+            from accountapp.auth_tracking import record_activity
+            record_activity(
+                request.user,
+                "Job Updated",
+                f"Updated job '{saved.title}' ({saved.listing_status}).",
+                role=UserProfile.ROLE_RECRUITER,
+                related_object_type="Opportunity",
+                related_object_id=saved.id,
+            )
             messages.success(request, f"Updated job '{saved.title}'.")
             return redirect("companyapp:manage_jobs")
         messages.error(request, "Please fix the errors below.")
@@ -370,6 +391,15 @@ def post_internship_view(request):
             opp.is_sample = False
             opp.is_active = (opp.listing_status == Opportunity.STATUS_ACTIVE)
             opp.save()
+            from accountapp.auth_tracking import record_activity
+            record_activity(
+                request.user,
+                "Internship Posted",
+                f"Posted internship '{opp.title}' ({opp.listing_status}).",
+                role=UserProfile.ROLE_RECRUITER,
+                related_object_type="Opportunity",
+                related_object_id=opp.id,
+            )
             from accountapp.email_service import send_job_posted_email
             send_job_posted_email(opp)
             messages.success(request, f"Internship '{opp.title}' saved as {opp.listing_status}.")
@@ -393,6 +423,15 @@ def edit_internship_view(request, slug: str):
             saved = form.save(commit=False)
             saved.is_active = (saved.listing_status == Opportunity.STATUS_ACTIVE)
             saved.save()
+            from accountapp.auth_tracking import record_activity
+            record_activity(
+                request.user,
+                "Internship Updated",
+                f"Updated internship '{saved.title}' ({saved.listing_status}).",
+                role=UserProfile.ROLE_RECRUITER,
+                related_object_type="Opportunity",
+                related_object_id=saved.id,
+            )
             messages.success(request, f"Updated internship '{saved.title}'.")
             return redirect("companyapp:manage_internships")
         messages.error(request, "Please fix the errors below.")
@@ -477,9 +516,13 @@ def delete_listing_view(request, slug: str):
 @company_required
 def applications_view(request):
     ctx = _base_context(request, "applications")
+    company: CompanyProfile = ctx["company"]
     qs = (
-        Application.objects.filter(opportunity__posted_by=request.user)
+        Application.objects.filter(
+            Q(opportunity__company_profile=company) | Q(opportunity__posted_by=request.user)
+        )
         .select_related("opportunity", "applicant", "applicant__profile")
+        .distinct()
         .order_by("-created_at")
     )
     q = request.GET.get("q", "").strip()
@@ -515,12 +558,14 @@ def applications_view(request):
 
 @company_required
 def application_detail_view(request, pk: int):
-    app_obj = get_object_or_404(
-        Application.objects.select_related("opportunity", "applicant"),
-        pk=pk,
-        opportunity__posted_by=request.user,
-    )
     ctx = _base_context(request, "applications")
+    company: CompanyProfile = ctx["company"]
+    app_obj = get_object_or_404(
+        Application.objects.select_related("opportunity", "applicant").filter(
+            Q(opportunity__company_profile=company) | Q(opportunity__posted_by=request.user)
+        ).distinct(),
+        pk=pk,
+    )
     student_profile = UserProfile.objects.filter(user=app_obj.applicant).first() if app_obj.applicant else None
     student_details = StudentDetails.objects.filter(user=app_obj.applicant).first() if app_obj.applicant else None
     student_resume = Resume.objects.filter(user=app_obj.applicant).first() if app_obj.applicant else None
@@ -539,15 +584,26 @@ def application_detail_view(request, pk: int):
 @company_required
 @require_POST
 def update_application_status_view(request, pk: int):
+    company = CompanyProfile.objects.filter(user=request.user).first()
     app_obj = get_object_or_404(
-        Application.objects.select_related("opportunity", "applicant"),
+        Application.objects.select_related("opportunity", "applicant").filter(
+            Q(opportunity__company_profile=company) | Q(opportunity__posted_by=request.user)
+        ).distinct(),
         pk=pk,
-        opportunity__posted_by=request.user,
     )
     new_status = request.POST.get("status", "").strip()
     if new_status in dict(Application.STATUS_CHOICES):
         app_obj.status = new_status
         app_obj.save(update_fields=["status", "updated_at"])
+        from accountapp.auth_tracking import record_activity
+        record_activity(
+            request.user,
+            "Application Status Updated",
+            f"Updated {app_obj.full_name}'s status to '{new_status}' for '{app_obj.opportunity.title}'.",
+            role=UserProfile.ROLE_RECRUITER,
+            related_object_type="Application",
+            related_object_id=app_obj.pk,
+        )
         from accountapp.email_service import send_application_status_email
         send_application_status_email(app_obj)
         if app_obj.applicant:

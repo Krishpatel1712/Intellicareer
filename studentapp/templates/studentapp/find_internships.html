@@ -10,17 +10,27 @@
     </div>
   </div>
 
-  <form method="get" class="filter-bar" style="grid-template-columns:1.3fr 1fr 1fr 0.9fr auto;">
+  <form method="get" class="filter-bar" style="grid-template-columns:repeat(auto-fit,minmax(145px,1fr));">
     <input type="text" name="q" value="{{ filters.q }}" class="form-control" placeholder="Role or company">
     <input type="text" name="location" value="{{ filters.location }}" class="form-control" placeholder="Location or Remote">
     <input type="text" name="skills" value="{{ filters.skills }}" class="form-control" placeholder="Skill (Python, Figma...)">
+    <input type="text" name="stipend" value="{{ filters.stipend }}" class="form-control" placeholder="Stipend (e.g. 10,000)">
     <select name="duration" class="form-control">
       <option value="">Any Duration</option>
       <option value="3" {% if filters.duration == '3' %}selected{% endif %}>3 Months</option>
       <option value="4" {% if filters.duration == '4' %}selected{% endif %}>4 Months</option>
       <option value="6" {% if filters.duration == '6' %}selected{% endif %}>6 Months</option>
     </select>
-    <button type="submit" class="btn btn-secondary">Filter</button>
+    <select name="work_mode" class="form-control">
+      <option value="">All Modes</option>
+      <option value="Remote" {% if filters.work_mode == 'Remote' %}selected{% endif %}>Remote</option>
+      <option value="Hybrid" {% if filters.work_mode == 'Hybrid' %}selected{% endif %}>Hybrid</option>
+      <option value="On-site" {% if filters.work_mode == 'On-site' %}selected{% endif %}>On-site</option>
+    </select>
+    <div style="display:flex;gap:0.4rem;">
+      <button type="submit" class="btn btn-secondary" style="flex:1;">Filter</button>
+      <a href="{% url 'studentapp:find_internships' %}" class="btn btn-soft">Clear</a>
+    </div>
   </form>
 
   {% if internships %}
@@ -67,6 +77,17 @@
         </article>
       {% endfor %}
     </div>
+    {% if page_obj.has_other_pages %}
+      <div style="display:flex;justify-content:center;align-items:center;gap:0.6rem;margin-top:1.25rem;">
+        {% if page_obj.has_previous %}
+          <a href="?page={{ page_obj.previous_page_number }}&q={{ filters.q }}&location={{ filters.location }}&skills={{ filters.skills }}&duration={{ filters.duration }}&stipend={{ filters.stipend }}&work_mode={{ filters.work_mode }}" class="btn btn-soft btn-sm">&larr; Prev</a>
+        {% endif %}
+        <span style="font-size:0.86rem;color:var(--muted);">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }} ({{ total_results }} internships)</span>
+        {% if page_obj.has_next %}
+          <a href="?page={{ page_obj.next_page_number }}&q={{ filters.q }}&location={{ filters.location }}&skills={{ filters.skills }}&duration={{ filters.duration }}&stipend={{ filters.stipend }}&work_mode={{ filters.work_mode }}" class="btn btn-soft btn-sm">Next &rarr;</a>
+        {% endif %}
+      </div>
+    {% endif %}
   {% else %}
     <div class="panel" style="text-align:center;">
       <p style="color:var(--muted);">No internships matched your search criteria.</p>

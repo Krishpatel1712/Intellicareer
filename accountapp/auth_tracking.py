@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from django.utils import timezone
 
-from .models import LoginHistory, RegistrationHistory, SocialAccount, UserProfile
+from .models import ActivityLog, LoginHistory, RegistrationHistory, SocialAccount, UserProfile
 
 
 def parse_user_agent(ua: str) -> tuple[str, str]:
@@ -41,6 +41,66 @@ def parse_user_agent(ua: str) -> tuple[str, str]:
     return browser, device
 
 
+def _resolve_user_role(user) -> str:
+    if not user:
+        return ""
+    if getattr(user, "is_superuser", False) or getattr(user, "is_staff", False):
+        return UserProfile.ROLE_ADMIN
+    prof = UserProfile.objects.filter(user=user).only("role").first()
+    return prof.role if prof else ""
+
+
+def record_activity(
+    user,
+    activity_type: str,
+    description: str,
+    *,
+    role: str = "",
+    related_object_type: str = "",
+    related_object_id: int | None = None,
+) -> ActivityLog | None:
+    """Persist a non-sensitive platform ActivityLog entry safely (never raises, never stores secrets)."""
+    try:
+        resolved_role = role or _resolve_user_role(user)
+        return ActivityLog.objects.create(
+            user=user if (user and getattr(user, "pk", None)) else None,
+            user_role=resolved_role[:24],
+            activity_type=activity_type[:60],
+            description=(description or "")[:1000],
+            related_object_type=related_object_type[:60],
+            related_object_id=related_object_id,
+        )
+    except Exception:
+        return None
+
+
+def record_company_join(company_profile) -> object | None:
+    """Create or sync the single CompanyJoinHistory record for a CompanyProfile (idempotent)."""
+    try:
+        from companyapp.models import CompanyJoinHistory
+        from adminapp.models import CompanyVerificationRecord
+
+        ver = CompanyVerificationRecord.objects.filter(company_profile=company_profile).first()
+        ver_status = ver.status if ver else "Pending"
+        acc_status = "Active" if (company_profile.is_active and company_profile.user.is_active) else "Inactive"
+        obj, _ = CompanyJoinHistory.objects.update_or_create(
+            company_profile=company_profile,
+            defaults={
+                "user": company_profile.user,
+                "company_name": company_profile.company_name,
+                "company_email": (company_profile.company_email or company_profile.user.email or "").lower(),
+                "company_type": company_profile.company_type or "General",
+                "industry": company_profile.industry or "",
+                "website_url": company_profile.website_url or "",
+                "verification_status": ver_status,
+                "account_status": acc_status,
+            },
+        )
+        return obj
+    except Exception:
+        return None
+
+
 def record_login_event(
     request,
     user=None,
@@ -55,15 +115,32 @@ def record_login_event(
         browser, device = parse_user_agent(ua)
         ip = (request.META.get("REMOTE_ADDR") or "").strip() if request else None
         email = (attempted_email or (user.email if user else "") or "").strip().lower()[:254]
-        return LoginHistory.objects.create(
+        role = _resolve_user_role(user)
+        entry = LoginHistory.objects.create(
             user=user,
             attempted_email=email,
+            user_role=role,
             login_method=method,
             status=status,
             browser_info=browser,
             device_info=device,
             ip_address=ip or None,
         )
+        if status == LoginHistory.STATUS_SUCCESS and user:
+            act_map = {
+                UserProfile.ROLE_ADMIN: "Admin Login",
+                UserProfile.ROLE_RECRUITER: "Company Login",
+                UserProfile.ROLE_STUDENT: "Student Login",
+            }
+            record_activity(
+                user,
+                act_map.get(role, "User Login"),
+                f"{email or user.username} logged in via {method}.",
+                role=role,
+                related_object_type="LoginHistory",
+                related_object_id=entry.id,
+            )
+        return entry
     except Exception:
         return None
 

@@ -1,0 +1,88 @@
+{% extends 'studentapp/student_base.html' %}
+
+{% block title %}{{ course.title }} — IntelliCareer Learning{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <a href="{% url 'studentapp:courses' %}" style="font-size:0.85rem;color:var(--primary);font-weight:600;text-decoration:none;">&larr; Back to Courses</a>
+      <h1 style="margin-top:0.35rem;">{{ course.title }}</h1>
+      <p>{{ course.description }}</p>
+      <div style="display:flex;gap:0.45rem;flex-wrap:wrap;margin-top:0.5rem;">
+        <span class="badge badge-blue">{{ course.level }}</span>
+        <span class="badge badge-purple">{{ course.duration }}</span>
+        <span class="badge badge-green">{{ course.instructor }}</span>
+      </div>
+    </div>
+    <div style="min-width:220px;">
+      {% if enrollment %}
+        <div style="display:flex;justify-content:space-between;font-size:0.84rem;font-weight:600;margin-bottom:0.35rem;">
+          <span>Course Progress</span>
+          <span>{{ progress.pct }}%</span>
+        </div>
+        <div class="progress-track progress-track-light" style="margin-bottom:0.75rem;">
+          <div class="progress-fill" style="width: {{ progress.pct }}%;"></div>
+        </div>
+        {% if resume_lesson %}
+          <a href="{% url 'studentapp:lesson_watch' course.slug resume_lesson.id %}" class="btn btn-primary btn-sm" style="width:100%;justify-content:center;">Resume Learning &rarr;</a>
+        {% endif %}
+      {% else %}
+        <form method="post" action="{% url 'studentapp:course_enroll' course.slug %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;">Enroll in Course</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="panel" style="margin-bottom:1.25rem;">
+    <div class="panel-head">
+      <h2>Course Lessons ({{ progress.completed }}/{{ progress.total }} Completed)</h2>
+    </div>
+    {% for row in lesson_rows %}
+      <div class="list-row" style="align-items:flex-start;">
+        <div>
+          <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+            <strong>{{ row.lesson.order }}. {{ row.lesson.title }}</strong>
+            {% if row.completed %}
+              <span class="badge badge-green">Completed</span>
+            {% else %}
+              <span class="badge badge-blue">Pending</span>
+            {% endif %}
+            <small style="color:var(--muted);">{{ row.lesson.duration_minutes }} min</small>
+          </div>
+          {% if row.lesson.topics %}
+            <div class="skills-row" style="margin-top:0.35rem;">
+              {% for t in row.lesson.topic_list %}<span class="skill-tag">{{ t }}</span>{% endfor %}
+            </div>
+          {% endif %}
+          <div style="font-size:0.82rem;color:var(--muted);margin-top:0.3rem;">
+            {{ row.videos|length }} Video{{ row.videos|pluralize }} &middot; {{ row.notes|length }} PDF Note{{ row.notes|pluralize }}
+          </div>
+        </div>
+        <div style="display:flex;gap:0.45rem;flex-wrap:wrap;">
+          <a href="{% url 'studentapp:lesson_watch' course.slug row.lesson.id %}" class="btn btn-primary btn-sm">Open Lesson</a>
+        </div>
+      </div>
+    {% empty %}
+      <p style="color:var(--muted);margin:0;">Lessons will be published soon.</p>
+    {% endfor %}
+  </div>
+
+  {% if quiz_rows %}
+    <div class="panel">
+      <div class="panel-head"><h2>Quizzes &amp; Assessments</h2></div>
+      {% for qr in quiz_rows %}
+        <div class="list-row">
+          <div>
+            <strong>{{ qr.quiz.title }}</strong><br>
+            <small style="color:var(--muted);">{{ qr.question_count }} Questions &middot; Passing: {{ qr.quiz.passing_percentage }}%
+              {% if qr.best %}&middot; Best: {{ qr.best.score }}/{{ qr.best.total_questions }} ({{ qr.best.percentage }}%){% endif %}
+            </small>
+          </div>
+          <a href="{% url 'studentapp:course_quiz' course.slug qr.quiz.id %}" class="btn btn-secondary btn-sm">{% if qr.best %}Retake Quiz{% else %}Take Quiz{% endif %}</a>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endblock %}

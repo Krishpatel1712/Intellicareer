@@ -1,0 +1,37 @@
+{% extends 'accountapp/base.html' %}
+
+{% block title %}{{ note.title }} — IntelliCareer Notes{% endblock %}
+
+{% block content %}
+  <section class="page-banner">
+    <div class="container">
+      {% if note.course.skill %}
+        <a href="{% url 'accountapp:skill_detail' note.course.skill.slug %}#notes" class="card-link">&larr; Back to {{ note.course.skill.name }} Learning Page</a>
+      {% else %}
+        <a href="{% url 'accountapp:career_guidance' %}#courses" class="card-link">&larr; Back to Learning</a>
+      {% endif %}
+      <h1 style="margin:0.4rem 0 0.2rem;">{{ note.title }}</h1>
+      <p style="margin:0;">{{ note.course.title }} &middot; Lesson: {{ note.lesson.title }} &middot; Size: {{ note.file_size_label }}</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;margin-bottom:1.25rem;">
+          <span class="badge badge-blue">Readable Study Notes</span>
+          {% if can_download %}
+            <a href="{{ note.pdf_file.url }}" download class="btn btn-primary btn-sm">Download PDF ({{ note.file_size_label }})</a>
+          {% else %}
+            <a href="{% url 'studentapp:course_detail' note.course.slug %}" class="btn btn-outline btn-sm">Enroll in Course to Download PDF</a>
+          {% endif %}
+        </div>
+        {% if note.readable_content %}
+          <pre style="white-space:pre-wrap;font-family:Inter,system-ui,sans-serif;font-size:0.95rem;line-height:1.68;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:1.4rem;color:#0f172a;margin:0;">{{ note.readable_content }}</pre>
+        {% else %}
+          <p style="color:#475569;margin:0;">{{ note.description }}</p>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+{% endblock %}

@@ -268,7 +268,11 @@
           <article class="opp-card" style="display:flex;flex-direction:column;height:100%;" data-keywords="{{ job.title }} {{ job.company }} {{ job.location }} {{ job.work_mode }} {{ job.skills }} {% if job.is_demo_only %}{{ job.category_label }}{% elif job.category %}{{ job.category.title }}{% endif %}">
             <div class="opp-card-top">
               <div class="opp-company-wrap">
-                <div class="company-logo" style="background: {{ job.logo_bg }};" aria-hidden="true">{{ job.company_initials }}</div>
+                {% if not job.is_demo_only and job.company_profile and job.company_profile.logo %}
+                  <img src="{{ job.company_profile.logo.url }}" alt="{{ job.company }} logo" class="company-logo-img">
+                {% else %}
+                  <div class="company-logo" style="background: {{ job.logo_bg }};" aria-hidden="true">{{ job.company_initials }}</div>
+                {% endif %}
                 <div>
                   <h3 class="opp-title">{{ job.title }}</h3>
                   <p class="opp-company">{{ job.company }}</p>
@@ -315,10 +319,16 @@
               {% if not job.is_demo_only %}
                 <span>
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
-                  {{ job.posted }}
+                  {{ job.vacancies }} Vacanc{{ job.vacancies|pluralize:"y,ies" }} &middot; {{ job.posted }}
                 </span>
               {% endif %}
             </div>
+            {% if not job.is_demo_only %}
+              <p style="color:var(--text-muted);font-size:0.86rem;margin:0 0 0.65rem;">
+                {% if job.qualification %}<strong>Qualification:</strong> {{ job.qualification }} &middot; {% endif %}
+                {{ job.description|truncatewords:16 }}
+              </p>
+            {% endif %}
 
             <div class="skills-row">
               {% for skill in job.skill_list %}
@@ -326,7 +336,7 @@
               {% endfor %}
             </div>
 
-            <div class="opp-footer" style="margin-top:auto;">
+            <div class="opp-footer" style="margin-top:auto;flex-wrap:wrap;gap:0.5rem;">
               {% if job.is_demo_only %}
                 <span style="font-size:0.8rem;color:var(--text-muted);font-weight:500;">Example card &middot; not a live vacancy</span>
                 <a href="{% url 'accountapp:jobs' %}" class="btn btn-outline btn-sm">View Details</a>
@@ -338,7 +348,15 @@
                     <span class="salary-text">Verified Listing</span>
                   {% endif %}
                 </div>
-                <a href="{% url 'accountapp:job_detail' job.slug %}" class="btn btn-primary btn-sm">View Details</a>
+                <div style="display:flex;flex-wrap:wrap;gap:0.4rem;align-items:center;">
+                  {% if job.company_profile and job.company_profile.website_url %}
+                    <a href="{{ job.company_profile.website_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Visit Company Website</a>
+                  {% else %}
+                    <span style="font-size:0.76rem;color:var(--text-muted);">Website unavailable</span>
+                  {% endif %}
+                  <a href="{% url 'accountapp:job_detail' job.slug %}" class="btn btn-soft btn-sm">View Details</a>
+                  <a href="{% url 'accountapp:job_detail' job.slug %}" class="btn btn-primary btn-sm">Apply Now</a>
+                </div>
               {% endif %}
             </div>
           </article>
@@ -383,7 +401,11 @@
           <article class="opp-card" style="display:flex;flex-direction:column;height:100%;" data-keywords="{{ intern.title }} {{ intern.company }} {{ intern.location }} {{ intern.work_mode }} {{ intern.skills }} {% if intern.is_demo_only %}{{ intern.category_label }}{% elif intern.category %}{{ intern.category.title }}{% endif %}">
             <div class="opp-card-top">
               <div class="opp-company-wrap">
-                <div class="company-logo" style="background: {{ intern.logo_bg }};" aria-hidden="true">{{ intern.company_initials }}</div>
+                {% if not intern.is_demo_only and intern.company_profile and intern.company_profile.logo %}
+                  <img src="{{ intern.company_profile.logo.url }}" alt="{{ intern.company }} logo" class="company-logo-img">
+                {% else %}
+                  <div class="company-logo" style="background: {{ intern.logo_bg }};" aria-hidden="true">{{ intern.company_initials }}</div>
+                {% endif %}
                 <div>
                   <h3 class="opp-title">{{ intern.title }}</h3>
                   <p class="opp-company">{{ intern.company }}</p>
@@ -429,10 +451,16 @@
               {% if intern.duration %}
                 <span>
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-                  Duration: {{ intern.duration }}
+                  Duration: {{ intern.duration }}{% if not intern.is_demo_only and intern.deadline %} &middot; Deadline: {{ intern.deadline|date:"d M Y" }}{% endif %}
                 </span>
               {% endif %}
             </div>
+            {% if not intern.is_demo_only %}
+              <p style="color:var(--text-muted);font-size:0.86rem;margin:0 0 0.65rem;">
+                {% if intern.qualification %}<strong>Qualification:</strong> {{ intern.qualification }} &middot; {% endif %}
+                {{ intern.description|truncatewords:16 }}
+              </p>
+            {% endif %}
 
             <div class="skills-row">
               {% for skill in intern.skill_list %}
@@ -440,7 +468,7 @@
               {% endfor %}
             </div>
 
-            <div class="opp-footer" style="margin-top:auto;">
+            <div class="opp-footer" style="margin-top:auto;flex-wrap:wrap;gap:0.5rem;">
               {% if intern.is_demo_only %}
                 <span style="font-size:0.8rem;color:var(--text-muted);font-weight:500;">Example card &middot; not a live vacancy</span>
                 <a href="{% url 'accountapp:internships' %}" class="btn btn-outline btn-sm">View Details</a>
@@ -452,7 +480,15 @@
                     <span class="salary-text">Verified Internship</span>
                   {% endif %}
                 </div>
-                <a href="{% url 'accountapp:internship_detail' intern.slug %}" class="btn btn-secondary btn-sm">View Details</a>
+                <div style="display:flex;flex-wrap:wrap;gap:0.4rem;align-items:center;">
+                  {% if intern.company_profile and intern.company_profile.website_url %}
+                    <a href="{{ intern.company_profile.website_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Visit Company Website</a>
+                  {% else %}
+                    <span style="font-size:0.76rem;color:var(--text-muted);">Website unavailable</span>
+                  {% endif %}
+                  <a href="{% url 'accountapp:internship_detail' intern.slug %}" class="btn btn-soft btn-sm">View Details</a>
+                  <a href="{% url 'accountapp:internship_detail' intern.slug %}" class="btn btn-secondary btn-sm">Apply Now</a>
+                </div>
               {% endif %}
             </div>
           </article>

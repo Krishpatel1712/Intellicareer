@@ -15,7 +15,15 @@ from django.http import FileResponse, Http404, HttpResponseForbidden
 
 from accountapp.models import Application, UserProfile
 from adminapp.utils import is_admin_user
-from studentapp.models import Certificate, MockInterviewAnswer, StudentSettings, UploadedResume
+from studentapp.models import (
+    Certificate,
+    CourseEnrollment,
+    CourseNote,
+    CourseVideo,
+    MockInterviewAnswer,
+    StudentSettings,
+    UploadedResume,
+)
 
 
 def _safe_media_path(subdir: str, filename: str) -> Path:
@@ -72,6 +80,29 @@ def protected_media_view(request, category: str, rel_path: str):
             .first()
         )
         owner = ans.question.session.user if ans else None
+    elif category == "course_notes":
+        note = CourseNote.objects.filter(pdf_file=full_rel).select_related("course").first()
+        if not note and not is_admin_user(request.user):
+            raise Http404("Course note not found.")
+        if is_admin_user(request.user) or (note and CourseEnrollment.objects.filter(student=request.user, course=note.course).exists()):
+            file_path = _safe_media_path(category, rel_path)
+            resp = FileResponse(open(file_path, "rb"), content_type="application/pdf")
+            resp["X-Content-Type-Options"] = "nosniff"
+            resp["Content-Disposition"] = f'inline; filename="{file_path.name}"'
+            return resp
+        return HttpResponseForbidden("Please enroll in this course to access PDF notes.")
+    elif category == "course_videos":
+        vid = CourseVideo.objects.filter(video_file=full_rel).select_related("course").first()
+        if not vid and not is_admin_user(request.user):
+            raise Http404("Course video not found.")
+        if is_admin_user(request.user) or (vid and CourseEnrollment.objects.filter(student=request.user, course=vid.course).exists()):
+            file_path = _safe_media_path(category, rel_path)
+            ctype, _ = mimetypes.guess_type(str(file_path))
+            resp = FileResponse(open(file_path, "rb"), content_type=ctype or "video/mp4")
+            resp["X-Content-Type-Options"] = "nosniff"
+            resp["Content-Disposition"] = f'inline; filename="{file_path.name}"'
+            return resp
+        return HttpResponseForbidden("Please enroll in this course to watch uploaded videos.")
 
     if owner is None and app_recruiter_id is None and not is_admin_user(request.user):
         raise Http404("Document not found.")

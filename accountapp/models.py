@@ -503,6 +503,7 @@ class LoginHistory(models.Model):
         related_name="login_history",
     )
     attempted_email = models.EmailField(blank=True, db_index=True)
+    user_role = models.CharField(max_length=24, blank=True, db_index=True)
     login_method = models.CharField(max_length=20, choices=METHOD_CHOICES, default=METHOD_EMAIL, db_index=True)
     status = models.CharField(max_length=16, choices=STATUS_CHOICES, default=STATUS_SUCCESS, db_index=True)
     browser_info = models.CharField(max_length=120, blank=True)
@@ -594,3 +595,35 @@ class UserSession(models.Model):
     def __str__(self) -> str:
         state = "Active" if self.is_active else "Ended"
         return f"{self.user.username} — {self.browser_info} / {self.device_info} ({state})"
+
+
+class ActivityLog(models.Model):
+    """Unified platform-wide audit trail for Student, Company, and Admin actions.
+
+    Never stores passwords, password hashes, tokens, or authentication secrets.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="activity_logs",
+    )
+    user_role = models.CharField(max_length=24, blank=True, db_index=True)
+    activity_type = models.CharField(max_length=60, db_index=True)
+    description = models.TextField()
+    related_object_type = models.CharField(max_length=60, blank=True, db_index=True)
+    related_object_id = models.PositiveIntegerField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["activity_type", "-created_at"]),
+            models.Index(fields=["user_role", "-created_at"]),
+        ]
+
+    def __str__(self) -> str:
+        who = self.user.username if self.user else "system"
+        return f"[{self.activity_type}] {who}: {self.description[:60]}"

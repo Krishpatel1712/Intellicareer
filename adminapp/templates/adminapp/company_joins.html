@@ -1,0 +1,73 @@
+{% extends 'adminapp/base.html' %}
+
+{% block title %}Company Joining History — Admin Console{% endblock %}
+
+{% block content %}
+  <div class="mb-4">
+    <h1 class="h4 fw-bold mb-1">Company Joining History</h1>
+    <p class="text-muted small mb-0">Live MySQL records of every company registered or seeded into IntelliCareer.</p>
+  </div>
+
+  <div class="row g-2 mb-3">
+    <div class="col-6 col-md-2"><div class="kpi-tile"><div class="kpi-label">Students</div><div class="kpi-value">{{ kpi_students }}</div></div></div>
+    <div class="col-6 col-md-2"><div class="kpi-tile sky"><div class="kpi-label">Companies</div><div class="kpi-value">{{ kpi_companies }}</div></div></div>
+    <div class="col-6 col-md-2"><div class="kpi-tile"><div class="kpi-label">Job Cos</div><div class="kpi-value">{{ kpi_job_companies }}</div></div></div>
+    <div class="col-6 col-md-2"><div class="kpi-tile purple"><div class="kpi-label">Intern Cos</div><div class="kpi-value">{{ kpi_internship_companies }}</div></div></div>
+    <div class="col-6 col-md-2"><div class="kpi-tile green"><div class="kpi-label">Jobs / Interns</div><div class="kpi-value">{{ kpi_jobs }}/{{ kpi_internships }}</div></div></div>
+    <div class="col-6 col-md-2"><div class="kpi-tile amber"><div class="kpi-label">Courses / Msgs</div><div class="kpi-value">{{ kpi_courses }}/{{ kpi_messages }}</div></div></div>
+  </div>
+
+  <div class="co-card p-3 mb-3">
+    <form method="get" class="row g-2">
+      <div class="col-md-4"><input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Search company, email, industry..."></div>
+      <div class="col-md-3">
+        <select name="type" class="form-select form-select-sm">
+          <option value="">All Company Types</option>
+          <option value="Job" {% if ctype == 'Job' %}selected{% endif %}>Job Company</option>
+          <option value="Internship" {% if ctype == 'Internship' %}selected{% endif %}>Internship Company</option>
+        </select>
+      </div>
+      <div class="col-md-3">
+        <select name="verification" class="form-select form-select-sm">
+          <option value="">All Verification</option>
+          <option value="Approved" {% if ver == 'Approved' %}selected{% endif %}>Approved</option>
+          <option value="Pending" {% if ver == 'Pending' %}selected{% endif %}>Pending</option>
+          <option value="Rejected" {% if ver == 'Rejected' %}selected{% endif %}>Rejected</option>
+        </select>
+      </div>
+      <div class="col-md-2 d-flex gap-1"><button class="btn btn-primary btn-sm flex-grow-1">Filter</button><a href="{% url 'adminapp:company_joins' %}" class="btn btn-outline-secondary btn-sm">Clear</a></div>
+    </form>
+  </div>
+
+  <div class="co-card p-3">
+    <div class="table-responsive">
+      <table class="table align-middle mb-0">
+        <thead><tr><th>Join ID</th><th>Company</th><th>Email</th><th>Type</th><th>Industry</th><th>Website</th><th>Verification</th><th>Account</th><th>Joined</th></tr></thead>
+        <tbody>
+          {% for row in page_obj %}
+            <tr>
+              <td class="small text-muted">#{{ row.id }}</td>
+              <td class="fw-semibold">{{ row.company_name }}</td>
+              <td class="small">{{ row.company_email|default:"—" }}</td>
+              <td><span class="badge bg-primary-subtle text-primary">{{ row.company_type }}</span></td>
+              <td class="small">{{ row.industry|default:"—" }}</td>
+              <td class="small">{% if row.website_url %}<a href="{{ row.website_url }}" target="_blank" rel="noopener noreferrer">Open &#8599;</a>{% else %}—{% endif %}</td>
+              <td><span class="badge {% if row.verification_status == 'Approved' %}bg-success-subtle text-success{% else %}bg-warning-subtle text-warning{% endif %}">{{ row.verification_status }}</span></td>
+              <td class="small">{{ row.account_status }}</td>
+              <td class="small text-muted">{{ row.joined_at|date:"d M Y" }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="9" class="text-center text-muted py-4">No company join records found.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if page_obj.has_other_pages %}
+      <div class="d-flex justify-content-center gap-2 mt-3">
+        {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}&q={{ q }}&type={{ ctype }}&verification={{ ver }}" class="btn btn-sm btn-outline-secondary">&larr; Prev</a>{% endif %}
+        <span class="small text-muted align-self-center">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&q={{ q }}&type={{ ctype }}&verification={{ ver }}" class="btn btn-sm btn-outline-secondary">Next &rarr;</a>{% endif %}
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}

@@ -1602,11 +1602,11 @@ class RealCompaniesAndApplySystemTests(TestCase):
                 "resume_file": pdf,
             },
         )
-        self.assertContains(r_ok, "Application submitted successfully")
+        self.assertContains(r_ok, "Your application has been submitted successfully through IntelliCareer.")
         app_obj = Application.objects.get(opportunity=live_job, applicant=stu)
         self.assertTrue(app_obj.application_code.startswith("IC-APP-"))
         self.assertContains(r_ok, app_obj.application_code)
-        self.assertEqual(app_obj.status, Application.STATUS_APPLIED)
+        self.assertEqual(app_obj.status, Application.STATUS_PENDING)
         self.assertTrue(bool(app_obj.resume_file))
         self.assertEqual(app_obj.phone, "9876500000")
         self.assertEqual(app_obj.cover_letter, "Excited to contribute!")

@@ -128,6 +128,20 @@
 
       <div class="grid-2">
         <div class="form-group">
+          <label for="pExp">Experience (Internships / Projects / Fresher)</label>
+          <textarea id="pExp" name="experience_summary" rows="2" class="form-control" placeholder="Summarize any internships, freelance work, or write 'Fresher'...">{{ student_details.experience_summary }}</textarea>
+        </div>
+        <div class="form-group">
+          <label for="pResume">Upload Resume (PDF or DOCX, max 5 MB)</label>
+          <input id="pResume" name="resume_file" type="file" accept=".pdf,.docx" class="form-control">
+          {% if current_resume %}
+            <small style="display:block;margin-top:0.35rem;color:var(--muted);">Current: <a href="{{ current_resume.file.url }}" target="_blank" rel="noopener" style="color:var(--primary);font-weight:600;">{{ current_resume.original_filename }}</a></small>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
           <label for="pLinkedin">LinkedIn Profile URL</label>
           <input id="pLinkedin" name="linkedin_url" type="url" class="form-control" value="{{ student_details.linkedin_url }}" placeholder="https://linkedin.com/in/yourname">
         </div>

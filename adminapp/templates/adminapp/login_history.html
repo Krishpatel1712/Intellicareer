@@ -1,0 +1,69 @@
+{% extends 'adminapp/base.html' %}
+
+{% block title %}Login History — Admin Console{% endblock %}
+
+{% block content %}
+  <div class="mb-4">
+    <h1 class="h4 fw-bold mb-1">Login History</h1>
+    <p class="text-muted small mb-0">Audit log of Student, Company, and Admin login events (never stores passwords or hashes).</p>
+  </div>
+
+  <div class="row g-2 mb-3">
+    <div class="col-6 col-md-3"><div class="kpi-tile"><div class="kpi-label">Student Logins</div><div class="kpi-value">{{ kpi_student_logins }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="kpi-tile purple"><div class="kpi-label">Company Logins</div><div class="kpi-value">{{ kpi_company_logins }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="kpi-tile sky"><div class="kpi-label">Job Applications</div><div class="kpi-value">{{ kpi_job_apps }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="kpi-tile green"><div class="kpi-label">Intern Applications</div><div class="kpi-value">{{ kpi_internship_apps }}</div></div></div>
+  </div>
+
+  <div class="co-card p-3 mb-3">
+    <form method="get" class="row g-2">
+      <div class="col-md-4"><input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Search email, username, browser..."></div>
+      <div class="col-md-3">
+        <select name="role" class="form-select form-select-sm">
+          <option value="">All Roles</option>
+          <option value="student" {% if role == 'student' %}selected{% endif %}>Student</option>
+          <option value="recruiter" {% if role == 'recruiter' %}selected{% endif %}>Company</option>
+          <option value="admin" {% if role == 'admin' %}selected{% endif %}>Admin</option>
+        </select>
+      </div>
+      <div class="col-md-3">
+        <select name="status" class="form-select form-select-sm">
+          <option value="">All Statuses</option>
+          {% for s in status_choices %}<option value="{{ s }}" {% if status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2 d-flex gap-1"><button class="btn btn-primary btn-sm flex-grow-1">Filter</button><a href="{% url 'adminapp:login_history' %}" class="btn btn-outline-secondary btn-sm">Clear</a></div>
+    </form>
+  </div>
+
+  <div class="co-card p-3">
+    <div class="table-responsive">
+      <table class="table align-middle mb-0">
+        <thead><tr><th>ID</th><th>User / Email</th><th>Role</th><th>Method</th><th>Status</th><th>Browser / Device</th><th>IP</th><th>Date &amp; Time</th></tr></thead>
+        <tbody>
+          {% for row in page_obj %}
+            <tr>
+              <td class="small text-muted">#{{ row.id }}</td>
+              <td class="small"><strong>{{ row.attempted_email|default:"—" }}</strong>{% if row.user %}<div class="text-muted">{{ row.user.username }}</div>{% endif %}</td>
+              <td><span class="badge bg-light text-dark">{{ row.user_role|default:"—"|title }}</span></td>
+              <td class="small">{{ row.get_login_method_display }}</td>
+              <td><span class="badge {% if row.status == 'Success' %}bg-success-subtle text-success{% elif row.status == 'Failed' or row.status == 'Locked' %}bg-danger-subtle text-danger{% else %}bg-secondary-subtle text-secondary{% endif %}">{{ row.status }}</span></td>
+              <td class="small">{{ row.browser_info }} / {{ row.device_info }}</td>
+              <td class="small text-muted">{{ row.ip_address|default:"—" }}</td>
+              <td class="small text-muted">{{ row.created_at|date:"d M Y, h:i A" }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="8" class="text-center text-muted py-4">No login events recorded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if page_obj.has_other_pages %}
+      <div class="d-flex justify-content-center gap-2 mt-3">
+        {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}&q={{ q }}&role={{ role }}&status={{ status }}" class="btn btn-sm btn-outline-secondary">&larr; Prev</a>{% endif %}
+        <span class="small text-muted align-self-center">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&q={{ q }}&role={{ role }}&status={{ status }}" class="btn btn-sm btn-outline-secondary">Next &rarr;</a>{% endif %}
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}

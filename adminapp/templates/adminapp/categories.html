@@ -1,0 +1,41 @@
+{% extends 'adminapp/base.html' %}
+
+{% block title %}Categories — Admin Console{% endblock %}
+
+{% block content %}
+  <div class="mb-4">
+    <h1 class="h4 fw-bold mb-1">Job &amp; Learning Categories</h1>
+    <p class="text-muted small mb-0">Manage categories powering Explore Opportunities, Jobs, Internships, and Courses.</p>
+  </div>
+  <div class="co-card p-3 p-md-4 mb-4">
+    <form method="post" class="row g-2">
+      {% csrf_token %}
+      <div class="col-md-3"><input type="text" name="title" class="form-control form-control-sm" required placeholder="Category Title"></div>
+      <div class="col-md-4"><input type="text" name="description" class="form-control form-control-sm" required placeholder="Short Description"></div>
+      <div class="col-md-3"><input type="text" name="skills" class="form-control form-control-sm" placeholder="Skills (comma-separated)"></div>
+      <div class="col-md-2"><button type="submit" class="btn btn-primary btn-sm w-100">Save Category</button></div>
+    </form>
+  </div>
+  <div class="co-card p-3 p-md-4">
+    <div class="table-responsive">
+      <table class="table align-middle mb-0">
+        <thead><tr><th>Title</th><th>Slug</th><th>Skills</th><th>Listings</th><th>Actions</th></tr></thead>
+        <tbody>
+          {% for cat in categories %}
+            <tr>
+              <td><strong>{{ cat.title }}</strong></td>
+              <td><code>{{ cat.slug }}</code></td>
+              <td class="small">{{ cat.skills }}</td>
+              <td>{{ cat.opp_count }}</td>
+              <td>
+                <form method="post" onsubmit="return confirm('Delete this category?');">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="category_id" value="{{ cat.id }}"><button class="btn btn-sm btn-outline-danger">Delete</button></form>
+              </td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-4">No categories yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}

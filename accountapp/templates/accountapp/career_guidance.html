@@ -13,6 +13,40 @@
 
   <section class="section">
     <div class="container">
+      {% if learning_skills %}
+        <div class="panel" id="skills-hub" style="margin-bottom:1.6rem;">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;margin-bottom:1.1rem;">
+            <div>
+              <span class="section-kicker">Skill-Based Learning</span>
+              <h2 style="margin:0.2rem 0 0;">Learn by Skill</h2>
+              <p style="color:var(--text-muted);margin:0.25rem 0 0;">Click any skill below to open its dedicated learning page with video lectures, courses, PDF notes, verified links, and quizzes.</p>
+            </div>
+          </div>
+          <div class="ic-skill-grid">
+            {% for sk in learning_skills %}
+              <a href="{% url 'accountapp:skill_detail' sk.slug %}" class="opp-card" style="text-decoration:none;color:inherit;display:flex;flex-direction:column;height:100%;">
+                <div class="opp-card-top" style="margin-bottom:0.5rem;">
+                  <div class="opp-company-wrap">
+                    <div class="company-logo" style="background:{{ sk.accent_color }};">{{ sk.initials }}</div>
+                    <div>
+                      <h3 class="opp-title" style="color:#0f172a;">{{ sk.name }}</h3>
+                      <p class="opp-company">{{ sk.level }} &middot; {{ sk.duration }}</p>
+                    </div>
+                  </div>
+                </div>
+                <p style="color:var(--text-muted);font-size:0.86rem;margin:0 0 0.75rem;">{{ sk.description|truncatewords:16 }}</p>
+                <span class="card-link" style="margin-top:auto;">Open {{ sk.name }} Learning Page &rarr;</span>
+              </a>
+            {% endfor %}
+          </div>
+          <style>
+            .ic-skill-grid { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:1rem; }
+            @media (max-width: 980px) { .ic-skill-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+            @media (max-width: 600px) { .ic-skill-grid { grid-template-columns:1fr; } }
+          </style>
+        </div>
+      {% endif %}
+
       <div class="cards-grid-2">
         {% for card in guidance_cards %}
           <article class="panel" id="{{ card.slug }}">
@@ -34,6 +68,44 @@
           </article>
         {% endfor %}
       </div>
+
+      {% if courses %}
+        <div class="panel" id="courses" style="margin-top:1.6rem;">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;margin-bottom:1.1rem;">
+            <div>
+              <span class="section-kicker">Online Learning</span>
+              <h2 style="margin:0.2rem 0 0;">IntelliCareer Courses &amp; E-Learning</h2>
+              <p style="color:var(--text-muted);margin:0.25rem 0 0;">Structured courses with video lectures, downloadable PDF notes, practice exercises, and quizzes.</p>
+            </div>
+            <a href="{% url 'studentapp:courses' %}" class="btn btn-primary btn-sm">Open Learning Portal &rarr;</a>
+          </div>
+          <div class="cards-grid-2">
+            {% for c in courses %}
+              <article class="opp-card">
+                <div class="opp-card-top">
+                  <div class="opp-company-wrap">
+                    <div class="company-logo" style="background: {{ c.accent_color }};">{{ c.initials }}</div>
+                    <div>
+                      <h3 class="opp-title">{{ c.title }}</h3>
+                      <p class="opp-company">{{ c.instructor }} &middot; {{ c.duration }}</p>
+                    </div>
+                  </div>
+                </div>
+                <div class="badges-row">
+                  <span class="badge badge-blue">{{ c.level }}</span>
+                  <span class="badge badge-purple">{{ c.videos.count }} Videos</span>
+                  <span class="badge badge-green">{{ c.notes.count }} PDF Notes</span>
+                </div>
+                <p style="color:var(--text-muted);font-size:0.9rem;margin:0 0 0.85rem;">{{ c.description }}</p>
+                <div class="opp-footer">
+                  <span>{{ c.lessons.count }} Lessons</span>
+                  <a href="{% url 'studentapp:course_detail' c.slug %}" class="btn btn-primary btn-sm">Start Learning &rarr;</a>
+                </div>
+              </article>
+            {% endfor %}
+          </div>
+        </div>
+      {% endif %}
 
       <div class="panel" id="faqs" style="margin-top:1.6rem;">
         <h2>Frequently Asked Questions</h2>

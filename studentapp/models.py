@@ -43,6 +43,7 @@ class StudentDetails(models.Model):
         validators=[MinValueValidator(1990), MaxValueValidator(2035)],
     )
     cgpa = models.CharField(max_length=24, blank=True)
+    experience_summary = models.TextField(blank=True)
     soft_skills = models.CharField(max_length=300, blank=True)
     projects = models.TextField(blank=True)
     linkedin_url = models.URLField(blank=True)
@@ -529,3 +530,389 @@ class CertificateVerification(models.Model):
 
     def __str__(self) -> str:
         return f"{self.certificate.original_filename} -> {self.status}"
+
+
+# ===========================================================================
+# E-Learning & Career Services Models (Courses, Videos, PDF Notes, Quizzes)
+# ===========================================================================
+
+class LearningSkill(models.Model):
+    """Dedicated skill hub powering the Service/Skills learning pages (Python, Django, HTML, etc.)."""
+
+    LEVEL_CHOICES = [
+        ("Beginner", "Beginner"),
+        ("Intermediate", "Intermediate"),
+        ("Advanced", "Advanced"),
+    ]
+
+    slug = models.SlugField(max_length=80, unique=True)
+    name = models.CharField(max_length=120)
+    short_label = models.CharField(max_length=40, blank=True)
+    icon_label = models.CharField(max_length=8, blank=True)
+    accent_color = models.CharField(max_length=20, default="#2563EB")
+    description = models.TextField()
+    what_you_learn = models.TextField(blank=True, help_text="One item per line")
+    level = models.CharField(max_length=24, choices=LEVEL_CHOICES, default="Beginner")
+    duration = models.CharField(max_length=60, default="4 Weeks")
+    prerequisites = models.CharField(max_length=255, blank=True)
+    career_opportunities = models.TextField(blank=True, help_text="One item per line")
+    related_roles = models.CharField(max_length=300, blank=True, help_text="Comma-separated roles")
+    coding_questions = models.TextField(blank=True, help_text="One question per line")
+    practical_assignments = models.TextField(blank=True, help_text="One assignment per line")
+    mini_projects = models.TextField(blank=True, help_text="One project per line")
+    is_published = models.BooleanField(default=True, db_index=True)
+    display_order = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["display_order", "name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+    @property
+    def initials(self) -> str:
+        return (self.icon_label or self.name[:2]).upper()
+
+    @property
+    def learn_points(self) -> list[str]:
+        return [ln.strip() for ln in (self.what_you_learn or "").splitlines() if ln.strip()]
+
+    @property
+    def career_list(self) -> list[str]:
+        return [ln.strip() for ln in (self.career_opportunities or "").splitlines() if ln.strip()]
+
+    @property
+    def role_list(self) -> list[str]:
+        return [r.strip() for r in (self.related_roles or "").split(",") if r.strip()]
+
+    @property
+    def coding_list(self) -> list[str]:
+        return [ln.strip() for ln in (self.coding_questions or "").splitlines() if ln.strip()]
+
+    @property
+    def assignment_list(self) -> list[str]:
+        return [ln.strip() for ln in (self.practical_assignments or "").splitlines() if ln.strip()]
+
+    @property
+    def project_list(self) -> list[str]:
+        return [ln.strip() for ln in (self.mini_projects or "").splitlines() if ln.strip()]
+
+
+class LearningResource(models.Model):
+    """Verified external learning links associated with a LearningSkill."""
+
+    skill = models.ForeignKey(LearningSkill, on_delete=models.CASCADE, related_name="resources")
+    title = models.CharField(max_length=180)
+    url = models.URLField(max_length=400)
+    description = models.TextField(blank=True)
+    resource_type = models.CharField(max_length=60, default="Official Documentation")
+    order = models.PositiveSmallIntegerField(default=1)
+
+    class Meta:
+        ordering = ["order", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["skill", "url"], name="unique_resource_url_per_skill")
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.skill.name} — {self.title}"
+
+
+class Course(models.Model):
+    """Structured online learning course offered on IntelliCareer."""
+
+    LEVEL_BEGINNER = "Beginner"
+    LEVEL_INTERMEDIATE = "Intermediate"
+    LEVEL_ADVANCED = "Advanced"
+    LEVEL_CHOICES = [
+        (LEVEL_BEGINNER, "Beginner"),
+        (LEVEL_INTERMEDIATE, "Intermediate"),
+        (LEVEL_ADVANCED, "Advanced"),
+    ]
+
+    title = models.CharField(max_length=160)
+    slug = models.SlugField(max_length=120, unique=True)
+    skill = models.ForeignKey(
+        LearningSkill,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="courses",
+    )
+    category = models.ForeignKey(
+        "accountapp.JobCategory",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="courses",
+    )
+    description = models.TextField()
+    thumbnail = models.ImageField(upload_to="course_thumbnails/", blank=True, null=True)
+    accent_color = models.CharField(max_length=20, default="#2563EB")
+    instructor = models.CharField(max_length=120, default="IntelliCareer Faculty")
+    level = models.CharField(max_length=24, choices=LEVEL_CHOICES, default=LEVEL_BEGINNER)
+    duration = models.CharField(max_length=60, default="4 Weeks")
+    is_published = models.BooleanField(default=True, db_index=True)
+    display_order = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["display_order", "title"]
+
+    def __str__(self) -> str:
+        return self.title
+
+    @property
+    def initials(self) -> str:
+        parts = [p for p in self.title.split() if p]
+        return ("".join(p[0] for p in parts[:2]).upper()) or "IC"
+
+    def completion_for_user(self, user) -> dict:
+        total_lessons = self.lessons.count()
+        if not user or not getattr(user, "is_authenticated", False) or total_lessons == 0:
+            return {"total": total_lessons, "completed": 0, "pending": total_lessons, "pct": 0}
+        completed = LessonProgress.objects.filter(
+            student=user, lesson__course=self, is_completed=True
+        ).count()
+        pct = round((completed / total_lessons) * 100)
+        return {
+            "total": total_lessons,
+            "completed": completed,
+            "pending": max(0, total_lessons - completed),
+            "pct": pct,
+        }
+
+
+class Lesson(models.Model):
+    """Ordered module/lesson belonging to a Course."""
+
+    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="lessons")
+    title = models.CharField(max_length=180)
+    description = models.TextField(blank=True)
+    topics = models.TextField(blank=True, help_text="Comma-separated or one topic per line")
+    practice_exercise = models.TextField(blank=True)
+    order = models.PositiveSmallIntegerField(default=1)
+    duration_minutes = models.PositiveSmallIntegerField(default=20)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["order", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["course", "title"], name="unique_lesson_title_per_course")
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.course.title} — {self.order}. {self.title}"
+
+    @property
+    def topic_list(self) -> list[str]:
+        raw = (self.topics or "").replace("\r", "\n")
+        items: list[str] = []
+        for line in raw.splitlines():
+            for part in line.split(","):
+                t = part.strip()
+                if t:
+                    items.append(t)
+        return items
+
+
+class CourseVideo(models.Model):
+    """Uploaded video file or safe YouTube lecture linked to a Course & Lesson."""
+
+    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="videos")
+    lesson = models.ForeignKey(Lesson, on_delete=models.CASCADE, related_name="videos")
+    title = models.CharField(max_length=180)
+    description = models.TextField(blank=True)
+    video_file = models.FileField(upload_to="course_videos/", blank=True, null=True)
+    youtube_url = models.URLField(max_length=400, blank=True)
+    channel_name = models.CharField(max_length=120, blank=True, default="Verified YouTube Educator")
+    level = models.CharField(max_length=24, choices=Course.LEVEL_CHOICES, default="Beginner")
+    embed_allowed = models.BooleanField(default=True)
+    order = models.PositiveSmallIntegerField(default=1)
+    duration_minutes = models.PositiveSmallIntegerField(default=15)
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="uploaded_course_videos",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["order", "id"]
+
+    def __str__(self) -> str:
+        return f"{self.course.title} — {self.title}"
+
+    @property
+    def youtube_video_id(self) -> str:
+        import re
+
+        url = (self.youtube_url or "").strip()
+        if not url:
+            return ""
+        m = re.search(
+            r"(?:youtube\.com/watch\?v=|youtu\.be/|youtube\.com/embed/|youtube\.com/shorts/)([A-Za-z0-9_-]{11})",
+            url,
+        )
+        return m.group(1) if m else ""
+
+    @property
+    def youtube_embed_url(self) -> str:
+        """Strictly extract a valid 11-char YouTube video ID and return safe nocookie embed URL."""
+        vid = self.youtube_video_id
+        if vid and self.embed_allowed:
+            return f"https://www.youtube-nocookie.com/embed/{vid}?rel=0"
+        return ""
+
+    @property
+    def youtube_thumbnail_url(self) -> str:
+        """Real YouTube thumbnail derived directly from verified YouTube video ID."""
+        vid = self.youtube_video_id
+        return f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg" if vid else ""
+
+
+class CourseNote(models.Model):
+    """Authorized downloadable PDF notes attached to a Course & Lesson."""
+
+    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="notes")
+    lesson = models.ForeignKey(Lesson, on_delete=models.CASCADE, related_name="notes")
+    title = models.CharField(max_length=180)
+    description = models.TextField(blank=True)
+    readable_content = models.TextField(blank=True, help_text="Structured readable study notes shown in-app and exported to PDF")
+    pdf_file = models.FileField(upload_to="course_notes/")
+    order = models.PositiveSmallIntegerField(default=1)
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="uploaded_course_notes",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["order", "id"]
+
+    def __str__(self) -> str:
+        return f"{self.course.title} — {self.title} (PDF)"
+
+    @property
+    def file_size_label(self) -> str:
+        try:
+            size = self.pdf_file.size
+        except Exception:
+            return "PDF"
+        if size < 1024:
+            return f"{size} B"
+        if size < 1024 * 1024:
+            return f"{size / 1024:.1f} KB"
+        return f"{size / (1024 * 1024):.1f} MB"
+
+
+class CourseEnrollment(models.Model):
+    """Tracks a student's enrollment in a Course."""
+
+    student = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="course_enrollments"
+    )
+    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="enrollments")
+    enrolled_at = models.DateTimeField(auto_now_add=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-enrolled_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["student", "course"], name="unique_student_course_enrollment")
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.student.username} → {self.course.title}"
+
+
+class LessonProgress(models.Model):
+    """Tracks per-student lesson completion and last watched position."""
+
+    student = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="lesson_progress"
+    )
+    lesson = models.ForeignKey(Lesson, on_delete=models.CASCADE, related_name="progress_records")
+    is_completed = models.BooleanField(default=False)
+    watched_seconds = models.PositiveIntegerField(default=0)
+    last_watched_at = models.DateTimeField(auto_now=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-last_watched_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["student", "lesson"], name="unique_student_lesson_progress")
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.student.username} — {self.lesson.title} ({'Done' if self.is_completed else 'In Progress'})"
+
+
+class CourseQuiz(models.Model):
+    """Quiz attached to a Course (and optionally a specific Lesson)."""
+
+    course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="quizzes")
+    lesson = models.ForeignKey(
+        Lesson, on_delete=models.SET_NULL, null=True, blank=True, related_name="quizzes"
+    )
+    title = models.CharField(max_length=160)
+    description = models.TextField(blank=True)
+    passing_percentage = models.PositiveSmallIntegerField(default=60)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["course", "id"]
+
+    def __str__(self) -> str:
+        return f"{self.course.title} — {self.title}"
+
+
+class CourseQuizQuestion(models.Model):
+    """Multiple-choice question for a CourseQuiz."""
+
+    OPTION_CHOICES = [("A", "A"), ("B", "B"), ("C", "C"), ("D", "D")]
+
+    quiz = models.ForeignKey(CourseQuiz, on_delete=models.CASCADE, related_name="questions")
+    question_text = models.TextField()
+    option_a = models.CharField(max_length=255)
+    option_b = models.CharField(max_length=255)
+    option_c = models.CharField(max_length=255)
+    option_d = models.CharField(max_length=255)
+    correct_option = models.CharField(max_length=1, choices=OPTION_CHOICES)
+    explanation = models.TextField(blank=True)
+    order = models.PositiveSmallIntegerField(default=1)
+
+    class Meta:
+        ordering = ["order", "id"]
+
+    def __str__(self) -> str:
+        return f"[{self.quiz.title}] {self.question_text[:60]}"
+
+
+class CourseQuizResult(models.Model):
+    """Stores a student's quiz score and attempt history."""
+
+    student = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="course_quiz_results"
+    )
+    quiz = models.ForeignKey(CourseQuiz, on_delete=models.CASCADE, related_name="results")
+    score = models.PositiveSmallIntegerField()
+    total_questions = models.PositiveSmallIntegerField()
+    percentage = models.DecimalField(max_digits=5, decimal_places=1)
+    passed = models.BooleanField(default=False)
+    answers_json = models.JSONField(default=dict)
+    taken_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-taken_at"]
+
+    def __str__(self) -> str:
+        return f"{self.student.username} — {self.quiz.title}: {self.score}/{self.total_questions}"

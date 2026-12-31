@@ -1,0 +1,66 @@
+{% extends 'studentapp/student_base.html' %}
+
+{% block title %}Messages — IntelliCareer Student Portal{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h1>Messages</h1>
+      <p>View messages from companies you&apos;ve applied to and reply directly.</p>
+    </div>
+    {% if unread_messages_count %}
+      <span class="badge badge-blue">{{ unread_messages_count }} Unread</span>
+    {% endif %}
+  </div>
+
+  <div class="grid-split">
+    <div class="panel">
+      <div class="panel-head"><h2>Conversations</h2></div>
+      {% for t in threads %}
+        <a href="?with={{ t.user.id }}" class="list-row" style="text-decoration:none;color:inherit;border-radius:10px;padding:0.75rem;background:{% if active_partner and active_partner.id == t.user.id %}#eff6ff{% else %}transparent{% endif %};">
+          <div>
+            <strong>{% if t.user.company_profile %}{{ t.user.company_profile.company_name }}{% else %}{{ t.user.get_full_name|default:t.user.username }}{% endif %}</strong><br>
+            <small style="color:var(--muted);">{% if t.last_msg %}{{ t.last_msg.body|truncatechars:42 }}{% else %}No messages yet{% endif %}</small>
+          </div>
+          {% if t.unread %}
+            <span class="badge badge-blue">{{ t.unread }}</span>
+          {% endif %}
+        </a>
+      {% empty %}
+        <p style="color:var(--muted);margin:0;">Apply to a job or internship to start messaging companies.</p>
+      {% endfor %}
+    </div>
+
+    <div class="panel">
+      {% if active_partner %}
+        <div class="panel-head">
+          <h2>{% if active_partner.company_profile %}{{ active_partner.company_profile.company_name }}{% else %}{{ active_partner.get_full_name|default:active_partner.username }}{% endif %}</h2>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:0.75rem;max-height:420px;overflow-y:auto;padding-right:0.25rem;margin-bottom:1rem;">
+          {% for m in messages_thread %}
+            <div style="align-self:{% if m.sender_id == request.user.id %}flex-end{% else %}flex-start{% endif %};max-width:80%;background:{% if m.sender_id == request.user.id %}#2563eb{% else %}#f1f5f9{% endif %};color:{% if m.sender_id == request.user.id %}#ffffff{% else %}#0f172a{% endif %};padding:0.7rem 0.95rem;border-radius:12px;">
+              {% if m.subject %}<div style="font-weight:700;font-size:0.84rem;margin-bottom:0.2rem;">{{ m.subject }}</div>{% endif %}
+              <div style="font-size:0.9rem;white-space:pre-line;">{{ m.body }}</div>
+              <div style="font-size:0.72rem;opacity:0.78;margin-top:0.3rem;">{{ m.created_at|date:"d M Y, h:i A" }}{% if m.sender_id == request.user.id %} &middot; {% if m.is_read %}Read{% else %}Sent{% endif %}{% endif %}</div>
+            </div>
+          {% empty %}
+            <p style="color:var(--muted);margin:0;">No messages in this thread yet. Say hello!</p>
+          {% endfor %}
+        </div>
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="recipient_id" value="{{ active_partner.id }}">
+          <div class="form-group">
+            <input type="text" name="subject" class="form-control" placeholder="Subject (optional)">
+          </div>
+          <div class="form-group">
+            <textarea name="body" class="form-control" rows="3" required placeholder="Write your reply..."></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary">Send Reply</button>
+        </form>
+      {% else %}
+        <p style="color:var(--muted);margin:0;">Select a conversation from the left to read and reply.</p>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

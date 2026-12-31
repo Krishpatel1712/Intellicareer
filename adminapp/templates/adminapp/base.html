@@ -64,6 +64,27 @@
       </a>
 
       <div class="ad-nav-group-label">Platform Tools</div>
+      <a href="{% url 'adminapp:courses' %}" class="co-nav-link {% if active_menu == 'courses' %}active{% endif %}">
+        <i class="bi bi-book"></i> Courses &amp; Learning
+      </a>
+      <a href="{% url 'adminapp:skills' %}" class="co-nav-link {% if active_menu == 'skills' %}active{% endif %}">
+        <i class="bi bi-lightbulb"></i> Skills Hub
+      </a>
+      <a href="{% url 'adminapp:categories' %}" class="co-nav-link {% if active_menu == 'categories' %}active{% endif %}">
+        <i class="bi bi-tags"></i> Categories
+      </a>
+      <a href="{% url 'adminapp:messages' %}" class="co-nav-link {% if active_menu == 'messages' %}active{% endif %}">
+        <i class="bi bi-chat-left-text"></i> Messages
+      </a>
+      <a href="{% url 'adminapp:company_joins' %}" class="co-nav-link {% if active_menu == 'company_joins' %}active{% endif %}">
+        <i class="bi bi-building-add"></i> Company Joins
+      </a>
+      <a href="{% url 'adminapp:login_history' %}" class="co-nav-link {% if active_menu == 'login_history' %}active{% endif %}">
+        <i class="bi bi-clock-history"></i> Login History
+      </a>
+      <a href="{% url 'adminapp:platform_activity' %}" class="co-nav-link {% if active_menu == 'platform_activity' %}active{% endif %}">
+        <i class="bi bi-activity"></i> Platform Activity
+      </a>
       <a href="{% url 'adminapp:recruiters' %}" class="co-nav-link {% if active_menu == 'recruiters' %}active{% endif %}">
         <i class="bi bi-person-badge"></i> Recruiters
       </a>

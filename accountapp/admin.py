@@ -1,6 +1,7 @@
 from django.contrib import admin
 
 from .models import (
+    ActivityLog,
     Application,
     ContactMessage,
     JobCategory,
@@ -30,10 +31,17 @@ class SocialAccountAdmin(admin.ModelAdmin):
     search_fields = ("email", "google_sub", "full_name", "user__username")
 
 
+@admin.register(ActivityLog)
+class ActivityLogAdmin(admin.ModelAdmin):
+    list_display = ("activity_type", "user", "user_role", "related_object_type", "related_object_id", "created_at")
+    list_filter = ("activity_type", "user_role")
+    search_fields = ("description", "user__username", "user__email")
+
+
 @admin.register(LoginHistory)
 class LoginHistoryAdmin(admin.ModelAdmin):
-    list_display = ("user", "attempted_email", "login_method", "status", "browser_info", "device_info", "created_at")
-    list_filter = ("login_method", "status")
+    list_display = ("user", "attempted_email", "user_role", "login_method", "status", "browser_info", "device_info", "created_at")
+    list_filter = ("login_method", "status", "user_role")
     search_fields = ("attempted_email", "user__username", "user__email")
 
 

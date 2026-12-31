@@ -45,6 +45,8 @@ urlpatterns = [
     path('media/application_resumes/<path:rel_path>', protected_media_view, {'category': 'application_resumes'}, name='protected_application_resume_media'),
     path('media/certificates/<path:rel_path>', protected_media_view, {'category': 'certificates'}, name='protected_certificate_media'),
     path('media/mock_interviews/<path:rel_path>', protected_media_view, {'category': 'mock_interviews'}, name='protected_mock_media'),
+    path('media/course_notes/<path:rel_path>', protected_media_view, {'category': 'course_notes'}, name='protected_course_note_media'),
+    path('media/course_videos/<path:rel_path>', protected_media_view, {'category': 'course_videos'}, name='protected_course_video_media'),
     path('', include('accountapp.urls')),
 ]
 

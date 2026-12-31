@@ -2,7 +2,7 @@
 
 from django.urls import include, path
 
-from . import views
+from . import db_views, learning_views, views
 
 app_name = "adminapp"
 
@@ -35,6 +35,14 @@ urlpatterns = [
     path("postings/<int:opp_id>/delete/", views.opportunity_delete_view, name="opportunity_delete"),
     path("applications/", views.applications_view, name="applications"),
     path("contact-messages/", views.contact_messages_view, name="contact_messages"),
+    path("messages/", learning_views.admin_messages_view, name="messages"),
+    path("courses/", learning_views.admin_courses_view, name="courses"),
+    path("courses/<int:course_id>/", learning_views.admin_course_manage_view, name="course_manage"),
+    path("skills/", learning_views.admin_skills_view, name="skills"),
+    path("categories/", learning_views.admin_categories_view, name="categories"),
+    path("company-joins/", db_views.admin_company_joins_view, name="company_joins"),
+    path("login-history/", db_views.admin_login_history_view, name="login_history"),
+    path("platform-activity/", db_views.admin_platform_activity_view, name="platform_activity"),
     path("certificates/", views.certificates_view, name="certificates"),
     path("reports/", views.reports_view, name="reports"),
     path("reports/export/", views.export_report_view, name="export_report"),

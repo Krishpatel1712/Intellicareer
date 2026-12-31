@@ -1,0 +1,76 @@
+{% extends 'companyapp/base.html' %}
+
+{% block title %}Messages — {{ company.company_name }} | IntelliCareer{% endblock %}
+
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+      <h1 class="h4 fw-bold mb-1">Messages</h1>
+      <p class="text-muted small mb-0">Communicate directly with applicants and reply to student messages.</p>
+    </div>
+    {% if unread_messages_count %}
+      <span class="badge bg-primary rounded-pill px-3 py-2">{{ unread_messages_count }} Unread</span>
+    {% endif %}
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-4">
+      <div class="co-card p-3 h-100">
+        <h2 class="h6 fw-bold mb-3">Applicant Conversations</h2>
+        <div class="d-grid gap-2">
+          {% for t in threads %}
+            <a href="?with={{ t.user.id }}" class="d-flex justify-content-between align-items-center p-2 px-3 rounded-3 border text-decoration-none {% if active_partner and active_partner.id == t.user.id %}bg-primary-subtle border-primary text-dark{% else %}bg-light-subtle text-dark{% endif %}">
+              <div>
+                <div class="fw-semibold small">{{ t.user.get_full_name|default:t.user.username }}</div>
+                <div class="text-muted" style="font-size:0.78rem;">{% if t.last_msg %}{{ t.last_msg.body|truncatechars:38 }}{% else %}Applicant — no messages yet{% endif %}</div>
+              </div>
+              {% if t.unread %}
+                <span class="badge bg-primary rounded-pill">{{ t.unread }}</span>
+              {% endif %}
+            </a>
+          {% empty %}
+            <p class="text-muted small mb-0">No applicant conversations yet. Messages appear once students apply.</p>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-8">
+      <div class="co-card p-3 p-md-4">
+        {% if active_partner %}
+          <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+            <div>
+              <h2 class="h6 fw-bold mb-0">{{ active_partner.get_full_name|default:active_partner.username }}</h2>
+              <small class="text-muted">{{ active_partner.email }}</small>
+            </div>
+            <a href="{% url 'companyapp:candidate_detail' active_partner.id %}" class="btn btn-sm btn-outline-primary">View Profile</a>
+          </div>
+          <div class="d-flex flex-column gap-2 mb-3" style="max-height:420px;overflow-y:auto;">
+            {% for m in messages_thread %}
+              <div class="p-3 rounded-3 {% if m.sender_id == request.user.id %}align-self-end bg-primary text-white{% else %}align-self-start bg-light text-dark border{% endif %}" style="max-width:80%;">
+                {% if m.subject %}<div class="fw-semibold small mb-1">{{ m.subject }}</div>{% endif %}
+                <div class="small" style="white-space:pre-line;">{{ m.body }}</div>
+                <div class="mt-1 opacity-75" style="font-size:0.72rem;">{{ m.created_at|date:"d M Y, h:i A" }}{% if m.sender_id == request.user.id %} &middot; {% if m.is_read %}Read{% else %}Sent{% endif %}{% endif %}</div>
+              </div>
+            {% empty %}
+              <p class="text-muted small mb-0">Start the conversation with {{ active_partner.get_full_name|default:active_partner.username }}.</p>
+            {% endfor %}
+          </div>
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="recipient_id" value="{{ active_partner.id }}">
+            <div class="mb-2">
+              <input type="text" name="subject" class="form-control form-control-sm" placeholder="Subject (optional)">
+            </div>
+            <div class="mb-2">
+              <textarea name="body" class="form-control" rows="3" required placeholder="Type your message to the candidate..."></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-send me-1"></i>Send Message</button>
+          </form>
+        {% else %}
+          <p class="text-muted small mb-0">Select an applicant thread on the left to view or send messages.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+{% endblock %}

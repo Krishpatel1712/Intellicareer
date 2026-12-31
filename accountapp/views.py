@@ -294,13 +294,13 @@ def home_view(request):
         Opportunity.objects.filter(live_base_q, opportunity_type=Opportunity.TYPE_JOB)
         .exclude(moderation_record__status__in=excluded_mod)
         .select_related("category", "company_profile")
-        .order_by("-is_featured", "-created_at")[:4]
+        .order_by("-is_featured", "-created_at")[:6]
     )
     live_internships = list(
         Opportunity.objects.filter(live_base_q, opportunity_type=Opportunity.TYPE_INTERNSHIP)
         .exclude(moderation_record__status__in=excluded_mod)
         .select_related("category", "company_profile")
-        .order_by("-is_featured", "-created_at")[:4]
+        .order_by("-is_featured", "-created_at")[:6]
     )
 
     featured_jobs = list(live_jobs)
@@ -452,6 +452,8 @@ def companies_list_view(request):
         qs = qs.filter(active_internships_count__gt=0)
     elif company_type == "hiring_any":
         qs = qs.filter(Q(active_jobs_count__gt=0) | Q(active_internships_count__gt=0))
+    elif company_type:
+        qs = qs.filter(company_type__icontains=company_type)
 
     if sort == "az":
         qs = qs.order_by("company_name")
@@ -817,7 +819,7 @@ def _handle_opportunity_detail(request, slug: str, opp_type: str):
                     cover_letter=cover_letter,
                     additional_info=additional_info,
                     note=note,
-                    status=Application.STATUS_APPLIED,
+                    status=Application.STATUS_PENDING,
                 )
                 from .email_service import (
                     send_application_confirmation_email,
@@ -838,7 +840,7 @@ def _handle_opportunity_detail(request, slug: str, opp_type: str):
                 already_applied = True
                 messages.success(
                     request,
-                    f"Application submitted successfully for {opportunity.title}! Application ID: {app_obj.application_code}.",
+                    f"Your application has been submitted successfully through IntelliCareer. Application ID: {app_obj.application_code}.",
                 )
 
     related = Opportunity.objects.filter(
@@ -900,6 +902,8 @@ def internship_detail_view(request, slug: str):
 
 
 def career_guidance_view(request):
+    from studentapp.models import Course, LearningSkill
+
     return render(
         request,
         "accountapp/career_guidance.html",
@@ -907,6 +911,108 @@ def career_guidance_view(request):
             "active_nav": "guidance",
             "guidance_cards": CAREER_GUIDANCE_CARDS,
             "categories": JobCategory.objects.all(),
+            "learning_skills": LearningSkill.objects.filter(is_published=True).order_by("display_order", "name"),
+            "courses": Course.objects.filter(is_published=True).prefetch_related("lessons", "videos", "notes").order_by("display_order", "title"),
+        },
+    )
+
+
+def skill_detail_public_view(request, slug: str):
+    """Dedicated skill-based learning page (/skills/<slug>/)."""
+    from studentapp.models import Course, CourseEnrollment, CourseNote, CourseQuiz, CourseVideo, LearningSkill
+
+    skill = get_object_or_404(
+        LearningSkill.objects.prefetch_related("resources"),
+        slug=slug,
+        is_published=True,
+    )
+    courses = list(
+        Course.objects.filter(skill=skill, is_published=True)
+        .prefetch_related("lessons", "videos", "notes", "quizzes__questions")
+        .order_by("display_order", "title")
+    )
+    videos = list(
+        CourseVideo.objects.filter(course__in=courses)
+        .select_related("course", "lesson")
+        .order_by("lesson__order", "order", "id")
+    )
+    notes = list(
+        CourseNote.objects.filter(course__in=courses)
+        .select_related("course", "lesson")
+        .order_by("lesson__order", "order", "id")
+    )
+    quizzes = list(CourseQuiz.objects.filter(course__in=courses).prefetch_related("questions"))
+
+    course_cards = []
+    enrolled_course_ids = set()
+    if request.user.is_authenticated:
+        enrolled_course_ids = set(
+            CourseEnrollment.objects.filter(student=request.user, course__in=courses).values_list("course_id", flat=True)
+        )
+    for c in courses:
+        course_cards.append(
+            {
+                "course": c,
+                "enrolled": c.id in enrolled_course_ids,
+                "progress": c.completion_for_user(request.user) if request.user.is_authenticated else {"pct": 0, "completed": 0, "total": c.lessons.count()},
+                "videos_count": c.videos.count(),
+                "lessons_count": c.lessons.count(),
+            }
+        )
+
+    related_jobs = Opportunity.objects.filter(
+        is_active=True,
+        listing_status=Opportunity.STATUS_ACTIVE,
+        opportunity_type=Opportunity.TYPE_JOB,
+        skills__icontains=skill.name.split(".")[0].split(" ")[0],
+    )[:3]
+
+    return render(
+        request,
+        "accountapp/skill_learning.html",
+        {
+            "active_nav": "guidance",
+            "skill": skill,
+            "course_cards": course_cards,
+            "videos": videos,
+            "notes": notes,
+            "quizzes": quizzes,
+            "resources": list(skill.resources.all()),
+            "related_jobs": related_jobs,
+            "enrolled_course_ids": enrolled_course_ids,
+        },
+    )
+
+
+def note_reader_view(request, note_id: int):
+    """In-app reader for structured study notes (PDF download gated to enrolled students/admin)."""
+    from studentapp.models import CourseEnrollment, CourseNote
+
+    note = get_object_or_404(
+        CourseNote.objects.select_related("course", "lesson", "course__skill"),
+        pk=note_id,
+    )
+    can_download = False
+    if request.user.is_authenticated:
+        from adminapp.utils import is_admin_user
+        can_download = is_admin_user(request.user) or CourseEnrollment.objects.filter(
+            student=request.user, course=note.course
+        ).exists()
+        from .auth_tracking import record_activity
+        record_activity(
+            request.user,
+            "Note Viewed",
+            f"Read study note '{note.title}' in '{note.course.title}'.",
+            related_object_type="CourseNote",
+            related_object_id=note.id,
+        )
+    return render(
+        request,
+        "accountapp/note_reader.html",
+        {
+            "active_nav": "guidance",
+            "note": note,
+            "can_download": can_download,
         },
     )
 

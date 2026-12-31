@@ -388,3 +388,80 @@ class CommunicationLog(models.Model):
 
     def __str__(self) -> str:
         return f"{self.comm_type} → {self.candidate.username}"
+
+
+class DirectMessage(models.Model):
+    """Two-way database-backed messaging between Students and Companies."""
+
+    sender = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="sent_direct_messages",
+    )
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="received_direct_messages",
+    )
+    application = models.ForeignKey(
+        Application,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="direct_messages",
+    )
+    opportunity = models.ForeignKey(
+        Opportunity,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="direct_messages",
+    )
+    subject = models.CharField(max_length=180, blank=True)
+    body = models.TextField()
+    is_read = models.BooleanField(default=False, db_index=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        indexes = [
+            models.Index(fields=["recipient", "is_read", "-created_at"]),
+            models.Index(fields=["sender", "recipient", "created_at"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.sender.username} → {self.recipient.username}: {(self.subject or self.body)[:40]}"
+
+
+class CompanyJoinHistory(models.Model):
+    """One-to-one joining/registration history record for every company in IntelliCareer."""
+
+    company_profile = models.OneToOneField(
+        CompanyProfile,
+        on_delete=models.CASCADE,
+        related_name="join_history",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="company_join_records",
+    )
+    company_name = models.CharField(max_length=180, db_index=True)
+    company_email = models.EmailField(blank=True, db_index=True)
+    company_type = models.CharField(max_length=60, blank=True, db_index=True)
+    industry = models.CharField(max_length=120, blank=True)
+    website_url = models.URLField(blank=True)
+    verification_status = models.CharField(max_length=24, default="Pending", db_index=True)
+    account_status = models.CharField(max_length=24, default="Active", db_index=True)
+    joined_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name_plural = "Company join histories"
+        ordering = ["-joined_at"]
+
+    def __str__(self) -> str:
+        return f"{self.company_name} ({self.verification_status})"

@@ -31,6 +31,8 @@ class CompanySettingsAdmin(admin.ModelAdmin):
 from .models import (
     CandidateScreeningScore,
     CommunicationLog,
+    CompanyJoinHistory,
+    DirectMessage,
     InterviewFeedback,
     RecruiterAptitudeAssignment,
     RecruiterNote,
@@ -42,6 +44,8 @@ for _m in (
     RecruiterAptitudeAssignment,
     InterviewFeedback,
     CommunicationLog,
+    DirectMessage,
+    CompanyJoinHistory,
 ):
     if not admin.site.is_registered(_m):
         admin.site.register(_m)

@@ -66,6 +66,12 @@
       <a href="{% url 'companyapp:communications' %}" class="co-nav-link {% if active_menu == 'communications' %}active{% endif %}">
         <i class="bi bi-envelope-paper"></i> Communications
       </a>
+      <a href="{% url 'companyapp:messages' %}" class="co-nav-link {% if active_menu == 'messages' %}active{% endif %}">
+        <i class="bi bi-chat-dots"></i> Messages
+        {% if unread_messages_count %}
+          <span class="badge rounded-pill bg-primary ms-auto">{{ unread_messages_count }}</span>
+        {% endif %}
+      </a>
       <a href="{% url 'companyapp:reports' %}" class="co-nav-link {% if active_menu == 'reports' %}active{% endif %}">
         <i class="bi bi-bar-chart-line"></i> Reports &amp; Analytics
       </a>

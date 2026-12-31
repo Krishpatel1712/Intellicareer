@@ -10,16 +10,23 @@
     </div>
   </div>
 
-  <form method="get" class="filter-bar">
+  <form method="get" class="filter-bar" style="grid-template-columns:repeat(auto-fit,minmax(145px,1fr));">
     <input type="text" name="q" value="{{ filters.q }}" class="form-control" placeholder="Job title or company">
-    <input type="text" name="location" value="{{ filters.location }}" class="form-control" placeholder="Location">
     <input type="text" name="skills" value="{{ filters.skills }}" class="form-control" placeholder="Skill (Python, Java...)">
+    <input type="text" name="qualification" value="{{ filters.qualification }}" class="form-control" placeholder="Qualification (B.Tech...)">
+    <input type="text" name="location" value="{{ filters.location }}" class="form-control" placeholder="Location">
+    <input type="text" name="experience" value="{{ filters.experience }}" class="form-control" placeholder="Experience (0-2)">
     <select name="job_type" class="form-control">
-      <option value="">All Types / Modes</option>
+      <option value="">All Job Types</option>
       <option value="Full-Time" {% if filters.job_type == 'Full-Time' %}selected{% endif %}>Full-Time</option>
-      <option value="Remote" {% if filters.job_type == 'Remote' %}selected{% endif %}>Remote</option>
-      <option value="Hybrid" {% if filters.job_type == 'Hybrid' %}selected{% endif %}>Hybrid</option>
-      <option value="On-site" {% if filters.job_type == 'On-site' %}selected{% endif %}>On-site</option>
+      <option value="Part-Time" {% if filters.job_type == 'Part-Time' %}selected{% endif %}>Part-Time</option>
+      <option value="Contract" {% if filters.job_type == 'Contract' %}selected{% endif %}>Contract</option>
+    </select>
+    <select name="work_mode" class="form-control">
+      <option value="">All Modes</option>
+      <option value="Remote" {% if filters.work_mode == 'Remote' %}selected{% endif %}>Remote</option>
+      <option value="Hybrid" {% if filters.work_mode == 'Hybrid' %}selected{% endif %}>Hybrid</option>
+      <option value="On-site" {% if filters.work_mode == 'On-site' %}selected{% endif %}>On-site</option>
     </select>
     <select name="salary" class="form-control">
       <option value="">Any Salary</option>
@@ -27,7 +34,10 @@
       <option value="6" {% if filters.salary == '6' %}selected{% endif %}>6+ LPA</option>
       <option value="8" {% if filters.salary == '8' %}selected{% endif %}>8+ LPA</option>
     </select>
-    <button type="submit" class="btn btn-primary">Filter</button>
+    <div style="display:flex;gap:0.4rem;">
+      <button type="submit" class="btn btn-primary" style="flex:1;">Filter</button>
+      <a href="{% url 'studentapp:find_jobs' %}" class="btn btn-soft">Clear</a>
+    </div>
   </form>
 
   {% if jobs %}
@@ -74,10 +84,32 @@
         </article>
       {% endfor %}
     </div>
+    {% if page_obj.has_other_pages %}
+      <div style="display:flex;justify-content:center;align-items:center;gap:0.6rem;margin-top:1.25rem;">
+        {% if page_obj.has_previous %}
+          <a href="?page={{ page_obj.previous_page_number }}&q={{ filters.q }}&location={{ filters.location }}&skills={{ filters.skills }}&qualification={{ filters.qualification }}&experience={{ filters.experience }}&job_type={{ filters.job_type }}&work_mode={{ filters.work_mode }}&salary={{ filters.salary }}" class="btn btn-soft btn-sm">&larr; Prev</a>
+        {% endif %}
+        <span style="font-size:0.86rem;color:var(--muted);">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }} ({{ total_results }} jobs)</span>
+        {% if page_obj.has_next %}
+          <a href="?page={{ page_obj.next_page_number }}&q={{ filters.q }}&location={{ filters.location }}&skills={{ filters.skills }}&qualification={{ filters.qualification }}&experience={{ filters.experience }}&job_type={{ filters.job_type }}&work_mode={{ filters.work_mode }}&salary={{ filters.salary }}" class="btn btn-soft btn-sm">Next &rarr;</a>
+        {% endif %}
+      </div>
+    {% endif %}
   {% else %}
     <div class="panel" style="text-align:center;">
       <p style="color:var(--muted);">No jobs matched your search criteria.</p>
       <a href="{% url 'studentapp:find_jobs' %}" class="btn btn-primary btn-sm">Clear Filters</a>
+    </div>
+  {% endif %}
+  {% if recommended_jobs %}
+    <div class="panel" style="margin-top:1.25rem;">
+      <div class="panel-head"><h2>Recommended For Your Skills</h2></div>
+      {% for rj in recommended_jobs %}
+        <div class="list-row">
+          <div><strong>{{ rj.title }}</strong><br><small style="color:var(--muted);">{{ rj.company }} &middot; {{ rj.location }} &middot; {{ rj.salary }}</small></div>
+          <a href="{% url 'studentapp:job_detail' rj.slug %}" class="btn btn-soft btn-sm">View</a>
+        </div>
+      {% endfor %}
     </div>
   {% endif %}
 {% endblock %}

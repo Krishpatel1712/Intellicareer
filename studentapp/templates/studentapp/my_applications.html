@@ -10,8 +10,9 @@
     </div>
   </div>
 
-  <form method="get" class="filter-bar" style="grid-template-columns:1.5fr 1fr 1fr auto;">
-    <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Search role or company">
+  <form method="get" class="filter-bar" style="grid-template-columns:repeat(auto-fit,minmax(145px,1fr));">
+    <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Role or keyword">
+    <input type="text" name="company" value="{{ company_filter }}" class="form-control" placeholder="Company name">
     <select name="type" class="form-control">
       <option value="">All Types</option>
       <option value="job" {% if type_filter == 'job' %}selected{% endif %}>Jobs</option>
@@ -23,7 +24,11 @@
         <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>
       {% endfor %}
     </select>
-    <button type="submit" class="btn btn-primary">Filter</button>
+    <input type="date" name="date" value="{{ date_filter }}" class="form-control" aria-label="Application Date">
+    <div style="display:flex;gap:0.4rem;">
+      <button type="submit" class="btn btn-primary" style="flex:1;">Filter</button>
+      <a href="{% url 'studentapp:my_applications' %}" class="btn btn-soft">Clear</a>
+    </div>
   </form>
 
   <div class="panel">
@@ -75,6 +80,17 @@
           </tbody>
         </table>
       </div>
+      {% if page_obj.has_other_pages %}
+        <div style="display:flex;justify-content:center;align-items:center;gap:0.6rem;margin-top:1rem;">
+          {% if page_obj.has_previous %}
+            <a href="?page={{ page_obj.previous_page_number }}&q={{ q }}&company={{ company_filter }}&type={{ type_filter }}&status={{ status_filter }}&date={{ date_filter }}" class="btn btn-soft btn-sm">&larr; Prev</a>
+          {% endif %}
+          <span style="font-size:0.86rem;color:var(--muted);">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+          {% if page_obj.has_next %}
+            <a href="?page={{ page_obj.next_page_number }}&q={{ q }}&company={{ company_filter }}&type={{ type_filter }}&status={{ status_filter }}&date={{ date_filter }}" class="btn btn-soft btn-sm">Next &rarr;</a>
+          {% endif %}
+        </div>
+      {% endif %}
     {% else %}
       <p style="color:var(--muted);margin:0;">No applications found. <a href="{% url 'studentapp:find_jobs' %}" style="color:var(--primary);font-weight:600;">Browse open jobs</a>.</p>
     {% endif %}

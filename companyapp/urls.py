@@ -3,7 +3,7 @@
 from django.urls import include, path
 from django.views.generic import RedirectView
 
-from . import ai_views, views
+from . import ai_views, messaging_views, views
 
 app_name = "companyapp"
 
@@ -60,6 +60,8 @@ urlpatterns = [
     path("aptitude-tests/", ai_views.aptitude_tests_view, name="aptitude_tests"),
     path("interviews/<int:pk>/feedback/", ai_views.interview_feedback_view, name="interview_feedback"),
     path("communications/", ai_views.communications_view, name="communications"),
+    path("messages/", messaging_views.company_messages_view, name="messages"),
+    path("messages/send/<int:user_id>/", messaging_views.send_direct_message_view, name="send_direct_message"),
     path("candidates/<int:user_id>/notes/add/", ai_views.add_recruiter_note_view, name="add_recruiter_note"),
 
     # Django REST Framework + JWT API

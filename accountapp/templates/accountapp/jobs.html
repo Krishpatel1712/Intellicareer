@@ -196,9 +196,14 @@
               <p style="color:var(--text-muted);font-size:0.91rem;margin:0 0 0.9rem;">{{ job.description }}</p>
               <div class="opp-meta"><span>{{ job.location }}</span><span>{{ job.posted }}</span></div>
               <div class="skills-row">{% for skill in job.skill_list %}<span class="skill-tag">{{ skill }}</span>{% endfor %}</div>
-              <div class="opp-footer">
+              <div class="opp-footer" style="flex-wrap:wrap;gap:0.45rem;">
                 <div><span class="salary-text">{{ job.salary|default:"See details" }}</span></div>
-                <a href="{% url 'accountapp:job_detail' job.slug %}" class="btn btn-primary btn-sm">{% if job.application_mode == 'external' %}View Official Link{% else %}Apply Now{% endif %}</a>
+                <div style="display:flex;flex-wrap:wrap;gap:0.4rem;align-items:center;">
+                  {% if job.company_profile and job.company_profile.website_url %}
+                    <a href="{{ job.company_profile.website_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Visit Company Website</a>
+                  {% endif %}
+                  <a href="{% url 'accountapp:job_detail' job.slug %}" class="btn btn-primary btn-sm">{% if job.application_mode == 'external' %}View Official Link{% else %}Apply Now{% endif %}</a>
+                </div>
               </div>
             </article>
           {% endfor %}

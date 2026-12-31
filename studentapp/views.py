@@ -101,14 +101,18 @@ def student_required(view_func):
 
 
 def _base_context(request, active_menu: str) -> dict:
+    from companyapp.models import DirectMessage
+
     profile, details, prefs = _ensure_student_records(request.user)
     unread_count = Notification.objects.filter(user=request.user, is_read=False).count()
+    unread_msgs = DirectMessage.objects.filter(recipient=request.user, is_read=False).count()
     return {
         "active_menu": active_menu,
         "user_profile": profile,
         "student_details": details,
         "student_settings": prefs,
         "unread_notifications_count": unread_count,
+        "unread_messages_count": unread_msgs,
         "profile_completion": details.completion_percentage(profile),
     }
 
@@ -152,6 +156,43 @@ def dashboard_view(request):
         )
         ctx["unread_notifications_count"] = Notification.objects.filter(user=request.user, is_read=False).count()
 
+    from datetime import date
+    from django.db.models import Count
+    from adminapp.models import CompanyVerificationRecord
+    from companyapp.models import CompanyProfile
+
+    today = date.today()
+    company_base = (
+        CompanyProfile.objects.filter(
+            is_active=True,
+            user__is_active=True,
+            verification_record__status=CompanyVerificationRecord.STATUS_APPROVED,
+        )
+        .annotate(
+            active_jobs_count=Count(
+                "opportunities",
+                filter=Q(
+                    opportunities__opportunity_type=Opportunity.TYPE_JOB,
+                    opportunities__is_active=True,
+                    opportunities__listing_status=Opportunity.STATUS_ACTIVE,
+                )
+                & (Q(opportunities__deadline__isnull=True) | Q(opportunities__deadline__gte=today)),
+                distinct=True,
+            ),
+            active_internships_count=Count(
+                "opportunities",
+                filter=Q(
+                    opportunities__opportunity_type=Opportunity.TYPE_INTERNSHIP,
+                    opportunities__is_active=True,
+                    opportunities__listing_status=Opportunity.STATUS_ACTIVE,
+                )
+                & (Q(opportunities__deadline__isnull=True) | Q(opportunities__deadline__gte=today)),
+                distinct=True,
+            ),
+        )
+        .order_by("company_name")
+    )
+
     ctx.update(
         {
             "total_applied_jobs": total_applied_jobs,
@@ -162,6 +203,8 @@ def dashboard_view(request):
             "recent_applications": user_apps[:5],
             "recommended_jobs": _recommended_opportunities(profile, Opportunity.TYPE_JOB, 3),
             "recommended_internships": _recommended_opportunities(profile, Opportunity.TYPE_INTERNSHIP, 2),
+            "hiring_job_companies": company_base.filter(active_jobs_count__gt=0)[:6],
+            "internship_companies": company_base.filter(active_internships_count__gt=0)[:6],
             "recent_notifications": Notification.objects.filter(user=request.user)[:4],
         }
     )
@@ -190,12 +233,14 @@ def my_profile_view(request):
         branch = request.POST.get("branch", "").strip()
         passing_year_raw = request.POST.get("passing_year", "").strip()
         cgpa = request.POST.get("cgpa", "").strip()
+        experience_summary = request.POST.get("experience_summary", "").strip()
         skills = request.POST.get("skills", "").strip()
         soft_skills = request.POST.get("soft_skills", "").strip()
         projects = request.POST.get("projects", "").strip()
         linkedin_url = request.POST.get("linkedin_url", "").strip()
         github_url = request.POST.get("github_url", "").strip()
         photo = request.FILES.get("profile_photo")
+        resume_upload = request.FILES.get("resume_file")
 
         if not full_name:
             messages.error(request, "Full Name is required.")
@@ -203,6 +248,10 @@ def my_profile_view(request):
             messages.error(request, "Passing Year must be a valid year between 1990 and 2035.")
         elif photo and photo.size > 3 * 1024 * 1024:
             messages.error(request, "Profile photo must be smaller than 3 MB.")
+        elif resume_upload and not resume_upload.name.lower().endswith((".pdf", ".docx")):
+            messages.error(request, "Resume must be a PDF or DOCX file.")
+        elif resume_upload and resume_upload.size > 5 * 1024 * 1024:
+            messages.error(request, "Resume file must be smaller than 5 MB.")
         else:
             parts = full_name.split(" ", 1)
             request.user.first_name = parts[0]
@@ -226,6 +275,7 @@ def my_profile_view(request):
             details.branch = branch
             details.passing_year = int(passing_year_raw) if passing_year_raw else None
             details.cgpa = cgpa
+            details.experience_summary = experience_summary
             details.soft_skills = soft_skills
             details.projects = projects
             details.linkedin_url = linkedin_url
@@ -234,9 +284,33 @@ def my_profile_view(request):
                 details.profile_photo = photo
             details.save()
 
+            if resume_upload:
+                from .models import UploadedResume
+                UploadedResume.objects.filter(user=request.user, is_current=True).update(is_current=False)
+                ext = resume_upload.name.rsplit(".", 1)[-1].lower()
+                UploadedResume.objects.create(
+                    user=request.user,
+                    file=resume_upload,
+                    original_filename=resume_upload.name[:200],
+                    file_type=ext,
+                    file_size_bytes=resume_upload.size,
+                    is_current=True,
+                )
+
             messages.success(request, "Profile updated successfully!")
+            from accountapp.auth_tracking import record_activity
+            record_activity(
+                request.user,
+                "Profile Updated",
+                f"Updated student profile for {request.user.get_full_name() or request.user.username}.",
+                role=UserProfile.ROLE_STUDENT,
+                related_object_type="StudentDetails",
+                related_object_id=details.id,
+            )
             return redirect("studentapp:my_profile")
 
+    from .models import UploadedResume
+    ctx["current_resume"] = UploadedResume.objects.filter(user=request.user, is_current=True).first()
     return render(request, "studentapp/my_profile.html", ctx)
 
 
@@ -244,26 +318,51 @@ def my_profile_view(request):
 # 3 & 4. Find Jobs & Find Internships
 # ---------------------------------------------------------------------------
 def _filter_list(request, opp_type: str):
-    qs = Opportunity.objects.filter(is_active=True, opportunity_type=opp_type).select_related("category")
+    qs = Opportunity.objects.filter(
+        is_active=True,
+        listing_status=Opportunity.STATUS_ACTIVE,
+        opportunity_type=opp_type,
+    ).select_related("category", "company_profile")
     q = request.GET.get("q", "").strip()
+    company = request.GET.get("company", "").strip()
     location = request.GET.get("location", "").strip()
     skills = request.GET.get("skills", "").strip()
+    qualification = request.GET.get("qualification", "").strip()
+    experience = request.GET.get("experience", "").strip()
     job_type = request.GET.get("job_type", "").strip()
+    work_mode = request.GET.get("work_mode", "").strip()
     salary_min = request.GET.get("salary", "").strip()
+    stipend = request.GET.get("stipend", "").strip()
     duration = request.GET.get("duration", "").strip()
 
     if q:
-        qs = qs.filter(Q(title__icontains=q) | Q(company__icontains=q) | Q(description__icontains=q))
+        qs = qs.filter(
+            Q(title__icontains=q)
+            | Q(company__icontains=q)
+            | Q(company_profile__company_name__icontains=q)
+            | Q(skills__icontains=q)
+            | Q(description__icontains=q)
+        )
+    if company:
+        qs = qs.filter(Q(company__icontains=company) | Q(company_profile__company_name__icontains=company))
     if location:
         qs = qs.filter(Q(location__icontains=location) | Q(work_mode__icontains=location))
     if skills:
         qs = qs.filter(skills__icontains=skills)
+    if qualification:
+        qs = qs.filter(Q(qualification__icontains=qualification) | Q(requirements__icontains=qualification))
+    if experience:
+        qs = qs.filter(experience__icontains=experience)
     if job_type:
         qs = qs.filter(Q(job_type__icontains=job_type) | Q(work_mode__iexact=job_type))
+    if work_mode:
+        qs = qs.filter(work_mode__iexact=work_mode)
     if duration:
         qs = qs.filter(duration__icontains=duration)
+    if stipend:
+        qs = qs.filter(stipend__icontains=stipend)
 
-    items = list(qs)
+    items = list(qs.order_by("-is_featured", "-created_at"))
     if salary_min and salary_min.isdigit():
         min_lpa = int(salary_min)
         filtered_items = []
@@ -275,18 +374,27 @@ def _filter_list(request, opp_type: str):
 
     return items, {
         "q": q,
+        "company": company,
         "location": location,
         "skills": skills,
+        "qualification": qualification,
+        "experience": experience,
         "job_type": job_type,
+        "work_mode": work_mode,
         "salary": salary_min,
+        "stipend": stipend,
         "duration": duration,
     }
 
 
 @student_required
 def find_jobs_view(request):
+    from django.core.paginator import Paginator
+
     ctx = _base_context(request, "find_jobs")
     jobs, filters = _filter_list(request, Opportunity.TYPE_JOB)
+    paginator = Paginator(jobs, 8)
+    page_obj = paginator.get_page(request.GET.get("page"))
     applied_map = {
         a.opportunity_id: a.status
         for a in Application.objects.filter(applicant=request.user)
@@ -294,11 +402,14 @@ def find_jobs_view(request):
     saved_ids = set(SavedOpportunity.objects.filter(user=request.user).values_list("opportunity_id", flat=True))
     ctx.update(
         {
-            "jobs": jobs,
+            "jobs": page_obj,
+            "page_obj": page_obj,
+            "total_results": len(jobs),
             "filters": filters,
             "applied_map": applied_map,
             "saved_ids": saved_ids,
             "categories": JobCategory.objects.all(),
+            "recommended_jobs": _recommended_opportunities(ctx["user_profile"], Opportunity.TYPE_JOB, limit=3),
         }
     )
     return render(request, "studentapp/find_jobs.html", ctx)
@@ -306,8 +417,12 @@ def find_jobs_view(request):
 
 @student_required
 def find_internships_view(request):
+    from django.core.paginator import Paginator
+
     ctx = _base_context(request, "find_internships")
     internships, filters = _filter_list(request, Opportunity.TYPE_INTERNSHIP)
+    paginator = Paginator(internships, 8)
+    page_obj = paginator.get_page(request.GET.get("page"))
     applied_map = {
         a.opportunity_id: a.status
         for a in Application.objects.filter(applicant=request.user)
@@ -315,10 +430,13 @@ def find_internships_view(request):
     saved_ids = set(SavedOpportunity.objects.filter(user=request.user).values_list("opportunity_id", flat=True))
     ctx.update(
         {
-            "internships": internships,
+            "internships": page_obj,
+            "page_obj": page_obj,
+            "total_results": len(internships),
             "filters": filters,
             "applied_map": applied_map,
             "saved_ids": saved_ids,
+            "recommended_internships": _recommended_opportunities(ctx["user_profile"], Opportunity.TYPE_INTERNSHIP, limit=3),
         }
     )
     return render(request, "studentapp/find_internships.html", ctx)
@@ -351,13 +469,26 @@ def apply_opportunity_view(request, slug: str):
         messages.info(request, f"You have already applied for {opp.title}.")
     else:
         note = request.POST.get("note", "").strip()
+        profile = UserProfile.objects.filter(user=request.user).first()
         app_obj = Application.objects.create(
             opportunity=opp,
             applicant=request.user,
             full_name=request.user.get_full_name() or request.user.username,
             email=request.user.email,
+            phone=profile.phone if profile else "",
+            qualification=profile.degree if profile else "",
+            skills=profile.skills if profile else "",
             note=note,
-            status="Applied",
+            status=Application.STATUS_PENDING,
+        )
+        from accountapp.auth_tracking import record_activity
+        record_activity(
+            request.user,
+            "Internship Application Submitted" if opp.opportunity_type == Opportunity.TYPE_INTERNSHIP else "Job Application Submitted",
+            f"Applied for {opp.get_opportunity_type_display().lower()} '{opp.title}' at {opp.company}.",
+            role=UserProfile.ROLE_STUDENT,
+            related_object_type="Application",
+            related_object_id=app_obj.pk,
         )
         from accountapp.email_service import (
             send_application_confirmation_email,
@@ -368,20 +499,24 @@ def apply_opportunity_view(request, slug: str):
         Notification.objects.create(
             user=request.user,
             title=f"Application Submitted: {opp.title}",
-            message=f"Your application to {opp.company} for {opp.title} has been recorded.",
+            message=f"Your application to {opp.company} for {opp.title} has been recorded (Status: Pending).",
             category=Notification.CATEGORY_APPLICATION,
             link_url=reverse("studentapp:my_applications"),
         )
-        if opp.posted_by:
+        company_owner = opp.posted_by or (opp.company_profile.user if opp.company_profile else None)
+        if company_owner:
             from companyapp.models import CompanyNotification
             CompanyNotification.objects.create(
-                company=opp.posted_by,
+                company=company_owner,
                 title=f"New Application: {opp.title}",
                 message=f"{request.user.get_full_name() or request.user.username} applied for {opp.title}.",
                 category=CompanyNotification.CATEGORY_APPLICATION,
-                link_url=reverse("companyapp:applications"),
+                link_url=reverse("companyapp:application_detail", args=[app_obj.pk]),
             )
-        messages.success(request, f"Successfully applied for {opp.title}!")
+        messages.success(
+            request,
+            f"Your application has been submitted successfully through IntelliCareer. Application ID: {app_obj.application_code}",
+        )
 
     return redirect(request.POST.get("next") or ("studentapp:find_jobs" if opp.opportunity_type == "job" else "studentapp:find_internships"))
 
@@ -404,27 +539,41 @@ def toggle_saved_view(request, slug: str):
 # ---------------------------------------------------------------------------
 @student_required
 def my_applications_view(request):
+    from django.core.paginator import Paginator
+
     ctx = _base_context(request, "my_applications")
-    qs = Application.objects.filter(applicant=request.user).select_related("opportunity")
+    qs = Application.objects.filter(applicant=request.user).select_related("opportunity", "opportunity__company_profile")
     q = request.GET.get("q", "").strip()
+    company_filter = request.GET.get("company", "").strip()
     status_filter = request.GET.get("status", "").strip()
     type_filter = request.GET.get("type", "").strip()
+    date_filter = request.GET.get("date", "").strip()
 
     if q:
         qs = qs.filter(Q(opportunity__title__icontains=q) | Q(opportunity__company__icontains=q))
+    if company_filter:
+        qs = qs.filter(Q(opportunity__company__icontains=company_filter) | Q(opportunity__company_profile__company_name__icontains=company_filter))
     if status_filter:
         qs = qs.filter(status__iexact=status_filter)
     if type_filter in ("job", "internship"):
         qs = qs.filter(opportunity__opportunity_type=type_filter)
+    if date_filter:
+        qs = qs.filter(created_at__date=date_filter)
+
+    paginator = Paginator(qs.order_by("-created_at"), 10)
+    page_obj = paginator.get_page(request.GET.get("page"))
 
     ctx.update(
         {
-            "applications": qs,
+            "applications": page_obj,
+            "page_obj": page_obj,
             "q": q,
+            "company_filter": company_filter,
             "status_filter": status_filter,
             "type_filter": type_filter,
+            "date_filter": date_filter,
             "status_options": [
-                "Applied", "Submitted", "Under Review", "Shortlisted",
+                "Pending", "Applied", "Submitted", "Under Review", "Shortlisted",
                 "Interview Scheduled", "Selected", "Rejected",
             ],
         }

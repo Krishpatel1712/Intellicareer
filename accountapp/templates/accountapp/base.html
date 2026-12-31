@@ -40,6 +40,8 @@
               <li><a href="{% url 'studentapp:find_jobs' %}" class="nav-link {% if active_nav == 'jobs' %}active{% endif %}">Find Jobs</a></li>
               <li><a href="{% url 'studentapp:find_internships' %}" class="nav-link {% if active_nav == 'internships' %}active{% endif %}">Find Internships</a></li>
               <li><a href="{% url 'studentapp:my_applications' %}" class="nav-link">My Applications</a></li>
+              <li><a href="{% url 'studentapp:courses' %}" class="nav-link">Courses</a></li>
+              <li><a href="{% url 'studentapp:messages' %}" class="nav-link">Messages</a></li>
               <li><a href="{% url 'studentapp:my_profile' %}" class="nav-link">My Profile</a></li>
               <li><a href="{% url 'studentapp:notifications' %}" class="nav-link">Notifications</a></li>
             {% elif nav_role == 'recruiter' %}
@@ -105,6 +107,8 @@
             <li><a href="{% url 'studentapp:find_jobs' %}">Find Jobs</a></li>
             <li><a href="{% url 'studentapp:find_internships' %}">Find Internships</a></li>
             <li><a href="{% url 'studentapp:my_applications' %}">My Applications</a></li>
+            <li><a href="{% url 'studentapp:courses' %}">Courses</a></li>
+            <li><a href="{% url 'studentapp:messages' %}">Messages</a></li>
             <li><a href="{% url 'studentapp:my_profile' %}">My Profile</a></li>
             <li><a href="{% url 'studentapp:notifications' %}">Notifications</a></li>
           {% elif nav_role == 'recruiter' %}

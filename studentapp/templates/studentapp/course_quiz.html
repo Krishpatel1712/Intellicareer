@@ -1,0 +1,50 @@
+{% extends 'studentapp/student_base.html' %}
+
+{% block title %}{{ quiz.title }} — IntelliCareer{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <a href="{% url 'studentapp:course_detail' course.slug %}" style="font-size:0.85rem;color:var(--primary);font-weight:600;text-decoration:none;">&larr; Back to {{ course.title }}</a>
+      <h1 style="margin-top:0.25rem;">{{ quiz.title }}</h1>
+      <p>{{ quiz.description }} Passing Score: {{ quiz.passing_percentage }}%.</p>
+    </div>
+  </div>
+
+  {% if result %}
+    <div class="panel" style="margin-bottom:1.25rem;border-left:4px solid {% if result.passed %}#059669{% else %}#d97706{% endif %};">
+      <h2 style="margin:0 0 0.35rem;">Your Score: {{ result.score }}/{{ result.total_questions }} ({{ result.percentage }}%) — {% if result.passed %}Passed{% else %}Keep Practicing{% endif %}</h2>
+      {% for rr in review_rows %}
+        <div class="list-row" style="align-items:flex-start;">
+          <div>
+            <strong>{{ forloop.counter }}. {{ rr.question.question_text }}</strong><br>
+            <small style="color:var(--muted);">Your answer: {{ rr.chosen|default:"Skipped" }} &middot; Correct: {{ rr.question.correct_option }}{% if rr.question.explanation %} — {{ rr.question.explanation }}{% endif %}</small>
+          </div>
+          <span class="badge {% if rr.is_right %}badge-green{% else %}badge-red{% endif %}">{% if rr.is_right %}Correct{% else %}Incorrect{% endif %}</span>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <div class="panel">
+    <form method="post">
+      {% csrf_token %}
+      {% for q in questions %}
+        <div style="margin-bottom:1.25rem;padding-bottom:1rem;border-bottom:1px solid var(--border);">
+          <p style="font-weight:600;margin:0 0 0.5rem;">{{ forloop.counter }}. {{ q.question_text }}</p>
+          <div style="display:grid;gap:0.4rem;">
+            <label><input type="radio" name="q_{{ q.id }}" value="A" required> A. {{ q.option_a }}</label>
+            <label><input type="radio" name="q_{{ q.id }}" value="B"> B. {{ q.option_b }}</label>
+            <label><input type="radio" name="q_{{ q.id }}" value="C"> C. {{ q.option_c }}</label>
+            <label><input type="radio" name="q_{{ q.id }}" value="D"> D. {{ q.option_d }}</label>
+          </div>
+        </div>
+      {% empty %}
+        <p style="color:var(--muted);">No quiz questions configured yet.</p>
+      {% endfor %}
+      {% if questions %}
+        <button type="submit" class="btn btn-primary">Submit Quiz</button>
+      {% endif %}
+    </form>
+  </div>
+{% endblock %}

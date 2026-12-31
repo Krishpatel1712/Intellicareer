@@ -1,0 +1,57 @@
+{% extends 'adminapp/base.html' %}
+
+{% block title %}Skills Hub — Admin Console{% endblock %}
+
+{% block content %}
+  <div class="mb-4">
+    <h1 class="h4 fw-bold mb-1">Skills Hub Management</h1>
+    <p class="text-muted small mb-0">Add or manage skill-based learning pages and verified external learning links.</p>
+  </div>
+
+  <div class="co-card p-3 p-md-4 mb-4">
+    <h2 class="h6 fw-bold mb-3">Add / Update Skill</h2>
+    <form method="post" class="row g-2">
+      {% csrf_token %}<input type="hidden" name="action" value="create_skill">
+      <div class="col-md-3"><input type="text" name="name" class="form-control form-control-sm" required placeholder="Skill Name (e.g., Python)"></div>
+      <div class="col-md-1"><input type="text" name="icon_label" class="form-control form-control-sm" placeholder="Py" maxlength="8"></div>
+      <div class="col-md-2"><select name="level" class="form-select form-select-sm">{% for lv in levels %}<option value="{{ lv }}">{{ lv }}</option>{% endfor %}</select></div>
+      <div class="col-md-2"><input type="text" name="duration" class="form-control form-control-sm" value="4 Weeks" placeholder="Duration"></div>
+      <div class="col-md-4"><input type="text" name="prerequisites" class="form-control form-control-sm" placeholder="Prerequisites"></div>
+      <div class="col-md-6"><input type="text" name="description" class="form-control form-control-sm" required placeholder="Skill description..."></div>
+      <div class="col-md-4"><input type="text" name="what_you_learn" class="form-control form-control-sm" placeholder="Key takeaways (one per line)"></div>
+      <div class="col-md-2"><button type="submit" class="btn btn-primary btn-sm w-100">Save Skill</button></div>
+    </form>
+  </div>
+
+  <div class="co-card p-3 p-md-4">
+    {% for sk in skills %}
+      <div class="border rounded-3 p-3 mb-3">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+          <div>
+            <strong>{{ sk.name }}</strong>
+            <span class="badge bg-primary-subtle text-primary ms-1">{{ sk.level }}</span>
+            <span class="badge bg-light text-dark ms-1">{{ sk.duration }}</span>
+            <a href="{% url 'accountapp:skill_detail' sk.slug %}" target="_blank" class="small ms-2">View Page &#8599;</a>
+          </div>
+          <form method="post" onsubmit="return confirm('Delete this skill?');">{% csrf_token %}<input type="hidden" name="action" value="delete_skill"><input type="hidden" name="skill_id" value="{{ sk.id }}"><button class="btn btn-sm btn-outline-danger">Delete Skill</button></form>
+        </div>
+        <div class="small text-muted mb-2">External Resources ({{ sk.resources.count }})</div>
+        {% for res in sk.resources.all %}
+          <div class="d-flex justify-content-between align-items-center small mb-1">
+            <span><a href="{{ res.url }}" target="_blank" rel="noopener">{{ res.title }}</a> — <span class="text-muted">{{ res.resource_type }}</span></span>
+            <form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete_resource"><input type="hidden" name="resource_id" value="{{ res.id }}"><button class="btn btn-sm btn-link text-danger p-0">Remove</button></form>
+          </div>
+        {% endfor %}
+        <form method="post" class="row g-1 mt-2">
+          {% csrf_token %}<input type="hidden" name="action" value="add_resource"><input type="hidden" name="skill_id" value="{{ sk.id }}">
+          <div class="col-md-3"><input type="text" name="title" class="form-control form-control-sm" required placeholder="Resource Title"></div>
+          <div class="col-md-4"><input type="url" name="url" class="form-control form-control-sm" required placeholder="https://docs.example.org"></div>
+          <div class="col-md-3"><input type="text" name="resource_type" class="form-control form-control-sm" value="Official Documentation"></div>
+          <div class="col-md-2"><button type="submit" class="btn btn-sm btn-outline-primary w-100">Add Link</button></div>
+        </form>
+      </div>
+    {% empty %}
+      <p class="text-muted small mb-0">No skills seeded yet. Run <code>python manage.py seed_skills</code>.</p>
+    {% endfor %}
+  </div>
+{% endblock %}

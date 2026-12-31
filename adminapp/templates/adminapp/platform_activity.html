@@ -1,0 +1,61 @@
+{% extends 'adminapp/base.html' %}
+
+{% block title %}Platform Activity Logs — Admin Console{% endblock %}
+
+{% block content %}
+  <div class="mb-4">
+    <h1 class="h4 fw-bold mb-1">Platform Activity Logs</h1>
+    <p class="text-muted small mb-0">Complete MySQL audit trail of Student, Company, and Admin actions (no secrets or passwords).</p>
+  </div>
+
+  <div class="co-card p-3 mb-3">
+    <form method="get" class="row g-2">
+      <div class="col-md-4"><input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Search activity or user..."></div>
+      <div class="col-md-3">
+        <select name="role" class="form-select form-select-sm">
+          <option value="">All Roles</option>
+          <option value="student" {% if role == 'student' %}selected{% endif %}>Student</option>
+          <option value="recruiter" {% if role == 'recruiter' %}selected{% endif %}>Company</option>
+          <option value="admin" {% if role == 'admin' %}selected{% endif %}>Admin</option>
+        </select>
+      </div>
+      <div class="col-md-3">
+        <select name="activity_type" class="form-select form-select-sm">
+          <option value="">All Activity Types</option>
+          {% for t in activity_types %}<option value="{{ t }}" {% if act_type == t %}selected{% endif %}>{{ t }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2 d-flex gap-1"><button class="btn btn-primary btn-sm flex-grow-1">Filter</button><a href="{% url 'adminapp:platform_activity' %}" class="btn btn-outline-secondary btn-sm">Clear</a></div>
+    </form>
+  </div>
+
+  <div class="co-card p-3">
+    <div class="table-responsive">
+      <table class="table align-middle mb-0">
+        <thead><tr><th>ID</th><th>User</th><th>Role</th><th>Activity Type</th><th>Description</th><th>Object</th><th>Timestamp</th></tr></thead>
+        <tbody>
+          {% for row in page_obj %}
+            <tr>
+              <td class="small text-muted">#{{ row.id }}</td>
+              <td class="small fw-semibold">{% if row.user %}{{ row.user.username }}{% else %}system{% endif %}</td>
+              <td><span class="badge bg-light text-dark">{{ row.user_role|default:"—"|title }}</span></td>
+              <td><span class="badge bg-primary-subtle text-primary">{{ row.activity_type }}</span></td>
+              <td class="small">{{ row.description }}</td>
+              <td class="small text-muted">{% if row.related_object_type %}{{ row.related_object_type }} #{{ row.related_object_id|default:"" }}{% else %}—{% endif %}</td>
+              <td class="small text-muted">{{ row.created_at|date:"d M Y, h:i A" }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="7" class="text-center text-muted py-4">No platform activity logged yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if page_obj.has_other_pages %}
+      <div class="d-flex justify-content-center gap-2 mt-3">
+        {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}&q={{ q }}&role={{ role }}&activity_type={{ act_type }}" class="btn btn-sm btn-outline-secondary">&larr; Prev</a>{% endif %}
+        <span class="small text-muted align-self-center">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}&q={{ q }}&role={{ role }}&activity_type={{ act_type }}" class="btn btn-sm btn-outline-secondary">Next &rarr;</a>{% endif %}
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}

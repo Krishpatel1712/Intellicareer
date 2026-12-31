@@ -1,0 +1,115 @@
+{% extends 'studentapp/student_base.html' %}
+
+{% block title %}{{ lesson.title }} — {{ course.title }}{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <a href="{% url 'studentapp:course_detail' course.slug %}" style="font-size:0.85rem;color:var(--primary);font-weight:600;text-decoration:none;">&larr; {{ course.title }}</a>
+      <h1 style="margin-top:0.25rem;">{{ lesson.order }}. {{ lesson.title }}</h1>
+      <p>{{ lesson.description }}</p>
+    </div>
+    <div>
+      <span class="badge {% if lesson_progress.is_completed %}badge-green{% else %}badge-blue{% endif %}">
+        {% if lesson_progress.is_completed %}Completed{% else %}In Progress{% endif %}
+      </span>
+      <span class="badge badge-purple" style="margin-left:0.35rem;">{{ progress.pct }}% Course Done</span>
+    </div>
+  </div>
+
+  <div class="grid-split">
+    <div>
+      <div class="panel" style="margin-bottom:1.25rem;">
+        {% if active_video %}
+          <h3 style="margin:0 0 0.75rem;">{{ active_video.title }}</h3>
+          {% if active_video.video_file %}
+            <video controls style="width:100%;border-radius:12px;background:#0f172a;max-height:460px;">
+              <source src="{{ active_video.video_file.url }}">
+              Your browser does not support video playback.
+            </video>
+          {% elif active_video.youtube_embed_url %}
+            <div style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:12px;background:#0f172a;">
+              <iframe src="{{ active_video.youtube_embed_url }}" title="{{ active_video.title }}" allowfullscreen loading="lazy" style="position:absolute;top:0;left:0;width:100%;height:100%;border:0;"></iframe>
+            </div>
+          {% endif %}
+          {% if active_video.description %}
+            <p style="color:var(--muted);font-size:0.9rem;margin:0.85rem 0 0;">{{ active_video.description }}</p>
+          {% endif %}
+        {% else %}
+          <p style="color:var(--muted);margin:0;">No video lecture attached to this lesson yet.</p>
+        {% endif %}
+
+        {% if videos|length > 1 %}
+          <div style="margin-top:1rem;display:flex;gap:0.45rem;flex-wrap:wrap;">
+            {% for v in videos %}
+              <a href="?video={{ v.id }}" class="btn {% if active_video and active_video.id == v.id %}btn-primary{% else %}btn-soft{% endif %} btn-sm">{{ forloop.counter }}. {{ v.title }}</a>
+            {% endfor %}
+          </div>
+        {% endif %}
+
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;margin-top:1.2rem;padding-top:1rem;border-top:1px solid var(--border);">
+          <div style="display:flex;gap:0.5rem;">
+            {% if prev_lesson %}
+              <a href="{% url 'studentapp:lesson_watch' course.slug prev_lesson.id %}" class="btn btn-soft btn-sm">&larr; Previous</a>
+            {% endif %}
+            {% if next_lesson %}
+              <a href="{% url 'studentapp:lesson_watch' course.slug next_lesson.id %}" class="btn btn-soft btn-sm">Next &rarr;</a>
+            {% endif %}
+          </div>
+          <form method="post" action="{% url 'studentapp:lesson_complete' course.slug lesson.id %}">
+            {% csrf_token %}
+            {% if lesson_progress.is_completed %}
+              <input type="hidden" name="action" value="incomplete">
+              <button type="submit" class="btn btn-soft btn-sm">Mark as Pending</button>
+            {% else %}
+              <button type="submit" class="btn btn-primary btn-sm">Mark Lesson Complete &#10003;</button>
+            {% endif %}
+          </form>
+        </div>
+      </div>
+
+      {% if lesson.practice_exercise %}
+        <div class="panel">
+          <h3 style="margin:0 0 0.5rem;">Practice Exercise</h3>
+          <p style="margin:0;color:var(--muted);">{{ lesson.practice_exercise }}</p>
+        </div>
+      {% endif %}
+    </div>
+
+    <div>
+      <div class="panel" style="margin-bottom:1.25rem;">
+        <h3 style="margin:0 0 0.75rem;">PDF Study Notes</h3>
+        {% for note in notes %}
+          <div class="list-row">
+            <div>
+              <strong>{{ note.title }}</strong><br>
+              <small style="color:var(--muted);">{{ note.description|default:"Authorized PDF Study Sheet" }}</small>
+            </div>
+            <div style="display:flex;gap:0.4rem;">
+              <a href="{{ note.pdf_file.url }}" target="_blank" rel="noopener" class="btn btn-soft btn-sm">View</a>
+              <a href="{{ note.pdf_file.url }}" download class="btn btn-primary btn-sm">Download</a>
+            </div>
+          </div>
+        {% empty %}
+          <p style="color:var(--muted);margin:0;">No PDF notes uploaded for this lesson yet.</p>
+        {% endfor %}
+      </div>
+
+      <div class="panel">
+        <h3 style="margin:0 0 0.75rem;">All Lessons</h3>
+        {% for l in all_lessons %}
+          <div class="list-row">
+            <a href="{% url 'studentapp:lesson_watch' course.slug l.id %}" style="text-decoration:none;font-weight:{% if l.id == lesson.id %}700{% else %}500{% endif %};color:{% if l.id == lesson.id %}var(--primary){% else %}inherit{% endif %};">
+              {{ l.order }}. {{ l.title }}
+            </a>
+            {% if l.id in completed_ids %}
+              <span class="badge badge-green">Done</span>
+            {% else %}
+              <span class="badge badge-blue">Open</span>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+{% endblock %}

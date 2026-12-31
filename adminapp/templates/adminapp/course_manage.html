@@ -1,0 +1,111 @@
+{% extends 'adminapp/base.html' %}
+
+{% block title %}Manage {{ course.title }} — Admin Console{% endblock %}
+
+{% block content %}
+  <div class="mb-4">
+    <a href="{% url 'adminapp:courses' %}" class="small text-decoration-none">&larr; Back to Courses</a>
+    <h1 class="h4 fw-bold mt-1 mb-0">{{ course.title }}</h1>
+    <p class="text-muted small mb-0">{{ course.description }}</p>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-lg-4">
+      <div class="co-card p-3 h-100">
+        <h2 class="h6 fw-bold mb-2">Add Lesson</h2>
+        <form method="post" class="d-grid gap-2">
+          {% csrf_token %}<input type="hidden" name="action" value="add_lesson">
+          <input type="text" name="title" class="form-control form-control-sm" required placeholder="Lesson Title">
+          <input type="text" name="topics" class="form-control form-control-sm" placeholder="Topics (comma-separated)">
+          <textarea name="practice_exercise" class="form-control form-control-sm" rows="2" placeholder="Practice exercise"></textarea>
+          <div class="row g-2">
+            <div class="col"><input type="number" name="order" class="form-control form-control-sm" value="{{ lessons|length|add:1 }}" min="1" placeholder="Order"></div>
+            <div class="col"><input type="number" name="duration_minutes" class="form-control form-control-sm" value="20" min="1" placeholder="Mins"></div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm">Save Lesson</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="co-card p-3 h-100">
+        <h2 class="h6 fw-bold mb-2">Add Video Lecture</h2>
+        <form method="post" enctype="multipart/form-data" class="d-grid gap-2">
+          {% csrf_token %}<input type="hidden" name="action" value="add_video">
+          <select name="lesson_id" class="form-select form-select-sm" required>
+            {% for l in lessons %}<option value="{{ l.id }}">{{ l.order }}. {{ l.title }}</option>{% endfor %}
+          </select>
+          <input type="text" name="title" class="form-control form-control-sm" required placeholder="Video Title">
+          <input type="url" name="youtube_url" class="form-control form-control-sm" placeholder="YouTube URL (optional)">
+          <input type="file" name="video_file" class="form-control form-control-sm" accept=".mp4,.webm,.ogg">
+          <button type="submit" class="btn btn-primary btn-sm">Add Video</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="co-card p-3 h-100">
+        <h2 class="h6 fw-bold mb-2">Upload PDF Notes</h2>
+        <form method="post" enctype="multipart/form-data" class="d-grid gap-2">
+          {% csrf_token %}<input type="hidden" name="action" value="add_note">
+          <select name="lesson_id" class="form-select form-select-sm" required>
+            {% for l in lessons %}<option value="{{ l.id }}">{{ l.order }}. {{ l.title }}</option>{% endfor %}
+          </select>
+          <input type="text" name="title" class="form-control form-control-sm" required placeholder="Note Title">
+          <input type="file" name="pdf_file" class="form-control form-control-sm" accept=".pdf" required>
+          <button type="submit" class="btn btn-primary btn-sm">Upload PDF</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="co-card p-3 p-md-4 mb-4">
+    <h2 class="h6 fw-bold mb-3">Lessons, Videos &amp; PDF Notes</h2>
+    {% for l in lessons %}
+      <div class="border rounded-3 p-3 mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <strong>{{ l.order }}. {{ l.title }} <span class="badge bg-light text-dark ms-1">{{ l.duration_minutes }} min</span></strong>
+          <form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete_lesson"><input type="hidden" name="lesson_id" value="{{ l.id }}"><button class="btn btn-sm btn-outline-danger">Remove Lesson</button></form>
+        </div>
+        <div class="row g-2 small">
+          <div class="col-md-6">
+            <div class="fw-semibold text-muted mb-1">Videos ({{ l.videos.count }})</div>
+            {% for v in l.videos.all %}
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <span>{{ v.title }} {% if v.youtube_url %}<span class="badge bg-danger-subtle text-danger">YouTube</span>{% else %}<span class="badge bg-info-subtle text-info">File</span>{% endif %}</span>
+                <form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete_video"><input type="hidden" name="video_id" value="{{ v.id }}"><button class="btn btn-sm btn-link text-danger p-0">Delete</button></form>
+              </div>
+            {% empty %}<span class="text-muted">No videos.</span>{% endfor %}
+          </div>
+          <div class="col-md-6">
+            <div class="fw-semibold text-muted mb-1">PDF Notes ({{ l.notes.count }})</div>
+            {% for n in l.notes.all %}
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <a href="{{ n.pdf_file.url }}" target="_blank">{{ n.title }}</a>
+                <form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete_note"><input type="hidden" name="note_id" value="{{ n.id }}"><button class="btn btn-sm btn-link text-danger p-0">Delete</button></form>
+              </div>
+            {% empty %}<span class="text-muted">No PDF notes.</span>{% endfor %}
+          </div>
+        </div>
+      </div>
+    {% empty %}
+      <p class="text-muted small mb-0">Add your first lesson above.</p>
+    {% endfor %}
+  </div>
+
+  <div class="co-card p-3 p-md-4">
+    <h2 class="h6 fw-bold mb-3">Add Quiz Question</h2>
+    <form method="post" class="row g-2">
+      {% csrf_token %}<input type="hidden" name="action" value="add_quiz_question">
+      {% if quizzes %}<input type="hidden" name="quiz_id" value="{{ quizzes.0.id }}">{% endif %}
+      <div class="col-12"><input type="text" name="question_text" class="form-control form-control-sm" required placeholder="Question text..."></div>
+      <div class="col-md-3"><input type="text" name="option_a" class="form-control form-control-sm" required placeholder="Option A"></div>
+      <div class="col-md-3"><input type="text" name="option_b" class="form-control form-control-sm" required placeholder="Option B"></div>
+      <div class="col-md-3"><input type="text" name="option_c" class="form-control form-control-sm" required placeholder="Option C"></div>
+      <div class="col-md-3"><input type="text" name="option_d" class="form-control form-control-sm" required placeholder="Option D"></div>
+      <div class="col-md-2"><select name="correct_option" class="form-select form-select-sm"><option value="A">Correct: A</option><option value="B">Correct: B</option><option value="C">Correct: C</option><option value="D">Correct: D</option></select></div>
+      <div class="col-md-8"><input type="text" name="explanation" class="form-control form-control-sm" placeholder="Explanation (optional)"></div>
+      <div class="col-md-2"><button type="submit" class="btn btn-primary btn-sm w-100">Add Question</button></div>
+    </form>
+  </div>
+{% endblock %}

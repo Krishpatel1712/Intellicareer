@@ -1,0 +1,247 @@
+{% extends 'accountapp/base.html' %}
+
+{% block title %}{{ skill.name }} Learning Page — IntelliCareer{% endblock %}
+
+{% block content %}
+  <section class="page-banner">
+    <div class="container">
+      <a href="{% url 'accountapp:career_guidance' %}#skills-hub" class="card-link" style="margin-bottom:0.75rem;display:inline-block;">&larr; Back to All Skills</a>
+      <div style="display:flex;align-items:center;gap:1.1rem;flex-wrap:wrap;">
+        <div class="company-logo" style="width:60px;height:60px;font-size:1.25rem;background:{{ skill.accent_color }};">{{ skill.initials }}</div>
+        <div>
+          <span class="section-kicker">Skill Learning Hub</span>
+          <h1 style="margin:0.15rem 0 0.2rem;">Learn {{ skill.name }}</h1>
+          <p style="margin:0;">{{ skill.description }}</p>
+        </div>
+      </div>
+      <div class="badges-row" style="margin-top:1rem;">
+        <span class="badge badge-blue">{{ skill.level }}</span>
+        <span class="badge badge-purple">{{ skill.duration }}</span>
+        <span class="badge badge-green">{{ videos|length }} Video{{ videos|length|pluralize }}</span>
+        <span class="badge badge-slate">{{ notes|length }} PDF Note{{ notes|length|pluralize }}</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <!-- A. Skill Information -->
+      <div class="cards-grid-2" style="margin-bottom:1.6rem;">
+        <div class="panel">
+          <h2>What You Will Learn</h2>
+          <ul class="clean-list">
+            {% for pt in skill.learn_points %}<li>{{ pt }}</li>{% endfor %}
+          </ul>
+          {% if skill.prerequisites %}
+            <p style="margin:1rem 0 0;font-size:0.9rem;color:#475569;"><strong>Prerequisites:</strong> {{ skill.prerequisites }}</p>
+          {% endif %}
+        </div>
+        <div class="panel">
+          <h2>Career Opportunities</h2>
+          <ul class="clean-list">
+            {% for co in skill.career_list %}<li>{{ co }}</li>{% endfor %}
+          </ul>
+          {% if skill.role_list %}
+            <div class="skills-row" style="margin-top:0.85rem;">
+              {% for r in skill.role_list %}<span class="skill-tag">{{ r }}</span>{% endfor %}
+            </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- B. Video Learning Section -->
+      <div class="panel" id="videos" style="margin-bottom:1.6rem;">
+        <h2>Video Lectures</h2>
+        <p style="color:var(--text-muted);margin-top:0;">Click <strong>Watch Video</strong> to play inside IntelliCareer (or open directly on YouTube).</p>
+        <div id="inlinePlayerBox" style="display:none;margin-bottom:1.25rem;padding:1rem;background:#0f172a;border-radius:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.65rem;color:#fff;">
+            <strong id="inlinePlayerTitle">Video Lecture</strong>
+            <button type="button" id="closePlayerBtn" class="btn btn-sm btn-outline" style="color:#fff;border-color:rgba(255,255,255,0.4);">Close Player</button>
+          </div>
+          <div style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:10px;">
+            <iframe id="inlinePlayerFrame" src="" title="Embedded lecture player" allowfullscreen loading="lazy" style="position:absolute;top:0;left:0;width:100%;height:100%;border:0;"></iframe>
+          </div>
+        </div>
+
+        <div class="cards-grid-2">
+          {% for v in videos %}
+            <article class="opp-card" style="display:flex;flex-direction:column;height:100%;">
+              {% if v.youtube_thumbnail_url %}
+                <img src="{{ v.youtube_thumbnail_url }}" alt="{{ v.title }}" loading="lazy" style="width:100%;height:180px;object-fit:cover;border-radius:10px;margin-bottom:0.8rem;">
+              {% endif %}
+              <h3 class="opp-title" style="margin:0 0 0.3rem;">{{ v.title }}</h3>
+              <p class="opp-company" style="margin:0 0 0.45rem;">{{ v.channel_name }} &middot; {{ v.duration_minutes }} min</p>
+              <div class="badges-row" style="margin-bottom:0.5rem;">
+                <span class="badge badge-blue">{{ v.level }}</span>
+                <span class="badge badge-purple">{{ v.lesson.title|truncatechars:28 }}</span>
+              </div>
+              <p style="color:var(--text-muted);font-size:0.86rem;margin:0 0 0.85rem;">{{ v.description }}</p>
+              <div class="opp-footer" style="margin-top:auto;flex-wrap:wrap;gap:0.45rem;">
+                {% if v.youtube_embed_url %}
+                  <button type="button" class="btn btn-primary btn-sm js-watch-video" data-embed="{{ v.youtube_embed_url }}" data-title="{{ v.title }}">Watch Video</button>
+                {% endif %}
+                {% if v.youtube_url %}
+                  <a href="{{ v.youtube_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Open on YouTube &rarr;</a>
+                {% elif v.video_file %}
+                  <a href="{% url 'studentapp:lesson_watch' v.course.slug v.lesson.id %}" class="btn btn-primary btn-sm">Watch Video</a>
+                {% endif %}
+              </div>
+            </article>
+          {% empty %}
+            <p style="color:var(--muted);margin:0;">No video lectures added for {{ skill.name }} yet.</p>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- C. Course Section -->
+      <div class="panel" id="courses" style="margin-bottom:1.6rem;">
+        <h2>Structured {{ skill.name }} Courses</h2>
+        <div class="cards-grid-2">
+          {% for card in course_cards %}
+            <article class="opp-card">
+              <div class="opp-card-top">
+                <div class="opp-company-wrap">
+                  <div class="company-logo" style="background:{{ card.course.accent_color }};">{{ card.course.initials }}</div>
+                  <div>
+                    <h3 class="opp-title">{{ card.course.title }}</h3>
+                    <p class="opp-company">{{ card.course.instructor }} &middot; {{ card.course.duration }}</p>
+                  </div>
+                </div>
+              </div>
+              <div class="badges-row">
+                <span class="badge badge-blue">{{ card.course.level }}</span>
+                <span class="badge badge-purple">{{ card.lessons_count }} Lessons</span>
+                <span class="badge badge-green">{{ card.videos_count }} Videos</span>
+                {% if card.enrolled %}<span class="badge badge-amber">{{ card.progress.pct }}% Completed</span>{% endif %}
+              </div>
+              <p style="color:var(--text-muted);font-size:0.9rem;margin:0 0 0.85rem;">{{ card.course.description }}</p>
+              <div class="opp-footer">
+                <a href="{% url 'studentapp:course_detail' card.course.slug %}" class="btn btn-primary btn-sm">{% if card.enrolled %}Continue Learning &rarr;{% else %}Start Learning &rarr;{% endif %}</a>
+              </div>
+            </article>
+          {% empty %}
+            <p style="color:var(--muted);margin:0;">Courses coming soon.</p>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- D. Notes / Study Material Section -->
+      <div class="panel" id="notes" style="margin-bottom:1.6rem;">
+        <h2>Study Notes &amp; PDF Materials</h2>
+        <div class="cards-grid-2">
+          {% for n in notes %}
+            <article class="opp-card">
+              <h3 class="opp-title" style="margin:0 0 0.25rem;">{{ n.title }}</h3>
+              <p class="opp-company" style="margin:0 0 0.45rem;">Topic: {{ n.lesson.title }} &middot; Size: {{ n.file_size_label }}</p>
+              <p style="color:var(--text-muted);font-size:0.86rem;margin:0 0 0.85rem;">{{ n.description }}</p>
+              <div class="opp-footer" style="flex-wrap:wrap;gap:0.45rem;">
+                <a href="{% url 'accountapp:note_reader' n.id %}" class="btn btn-soft btn-sm">Read Notes</a>
+                {% if n.course_id in enrolled_course_ids or user.is_staff or user.is_superuser %}
+                  <a href="{{ n.pdf_file.url }}" download class="btn btn-primary btn-sm">Download PDF</a>
+                {% else %}
+                  <a href="{% url 'studentapp:course_detail' n.course.slug %}" class="btn btn-outline btn-sm">Enroll to Download PDF</a>
+                {% endif %}
+              </div>
+            </article>
+          {% empty %}
+            <p style="color:var(--muted);margin:0;">No study notes uploaded yet.</p>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- E. Useful Learning Links -->
+      <div class="panel" id="resources" style="margin-bottom:1.6rem;">
+        <h2>Useful Learning Links</h2>
+        <div class="cards-grid-2">
+          {% for res in resources %}
+            <article class="opp-card">
+              <div class="badges-row" style="margin-bottom:0.4rem;"><span class="badge badge-blue">{{ res.resource_type }}</span></div>
+              <h3 class="opp-title" style="margin:0 0 0.3rem;">{{ res.title }}</h3>
+              <p style="color:var(--text-muted);font-size:0.88rem;margin:0 0 0.85rem;">{{ res.description }}</p>
+              <div class="opp-footer">
+                <a href="{{ res.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Open Resource &rarr;</a>
+              </div>
+            </article>
+          {% empty %}
+            <p style="color:var(--muted);margin:0;">No external resources added yet.</p>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- F. Practice & Test Section -->
+      <div class="panel" id="practice" style="margin-bottom:1.6rem;">
+        <h2>Practice &amp; Assessment</h2>
+        <div class="cards-grid-2">
+          <div>
+            <h3>Coding Questions</h3>
+            <ul class="clean-list">
+              {% for cq in skill.coding_list %}<li>{{ cq }}</li>{% endfor %}
+            </ul>
+            <h3 style="margin-top:1rem;">Mini Projects</h3>
+            <ul class="clean-list">
+              {% for mp in skill.project_list %}<li>{{ mp }}</li>{% endfor %}
+            </ul>
+          </div>
+          <div>
+            <h3>Practical Assignments</h3>
+            <ul class="clean-list">
+              {% for pa in skill.assignment_list %}<li>{{ pa }}</li>{% endfor %}
+            </ul>
+            <h3 style="margin-top:1rem;">Skill Assessment Quizzes</h3>
+            {% for qz in quizzes %}
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:0.7rem 0.9rem;border:1px solid var(--border);border-radius:10px;margin-bottom:0.5rem;">
+                <div>
+                  <strong>{{ qz.title }}</strong><br>
+                  <small style="color:var(--text-muted);">{{ qz.questions.count }} MCQs &middot; Pass: {{ qz.passing_percentage }}%</small>
+                </div>
+                <a href="{% url 'studentapp:course_quiz' qz.course.slug qz.id %}" class="btn btn-secondary btn-sm">Start Quiz</a>
+              </div>
+            {% empty %}
+              <p style="color:var(--text-muted);margin:0;">Quiz coming soon.</p>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      {% if related_jobs %}
+        <div class="panel">
+          <h2>Related {{ skill.name }} Jobs</h2>
+          <div class="cards-grid-2">
+            {% for rj in related_jobs %}
+              <article class="opp-card">
+                <h3 class="opp-title">{{ rj.title }}</h3>
+                <p class="opp-company">{{ rj.company }} &middot; {{ rj.location }}</p>
+                <a href="{% url 'accountapp:job_detail' rj.slug %}" class="btn btn-primary btn-sm">View Job &rarr;</a>
+              </article>
+            {% endfor %}
+          </div>
+        </div>
+      {% endif %}
+    </div>
+  </section>
+
+  <script>
+    (function () {
+      const box = document.getElementById("inlinePlayerBox");
+      const frame = document.getElementById("inlinePlayerFrame");
+      const titleEl = document.getElementById("inlinePlayerTitle");
+      const closeBtn = document.getElementById("closePlayerBtn");
+      document.querySelectorAll(".js-watch-video").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const embed = btn.getAttribute("data-embed");
+          if (!embed || !box || !frame) return;
+          frame.src = embed;
+          titleEl.textContent = btn.getAttribute("data-title") || "Video Lecture";
+          box.style.display = "block";
+          box.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+      });
+      if (closeBtn) {
+        closeBtn.addEventListener("click", () => {
+          frame.src = "";
+          box.style.display = "none";
+        });
+      }
+    })();
+  </script>
+{% endblock %}

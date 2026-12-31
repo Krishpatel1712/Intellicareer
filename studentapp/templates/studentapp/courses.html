@@ -1,0 +1,97 @@
+{% extends 'studentapp/student_base.html' %}
+
+{% block title %}Courses &amp; Learning — IntelliCareer{% endblock %}
+
+{% block content %}
+  <div class="page-header">
+    <div>
+      <h1>Courses &amp; E-Learning</h1>
+      <p>Build job-ready skills with video lectures, downloadable PDF notes, practice exercises, and quizzes.</p>
+    </div>
+    <div style="display:flex;gap:0.6rem;flex-wrap:wrap;">
+      <span class="badge badge-blue">Enrolled: {{ enrolled_count }}</span>
+      <span class="badge badge-green">Completed: {{ completed_courses_count }}</span>
+    </div>
+  </div>
+
+  <form method="get" class="filter-bar" style="grid-template-columns:1.5fr 1fr auto auto;">
+    <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Search courses or instructors...">
+    <select name="level" class="form-control">
+      <option value="">All Levels</option>
+      {% for lv in levels %}
+        <option value="{{ lv }}" {% if level == lv %}selected{% endif %}>{{ lv }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-primary">Filter</button>
+    <a href="{% url 'studentapp:courses' %}" class="btn btn-soft">Reset</a>
+  </form>
+
+  <div class="grid-2" style="margin-bottom:1.5rem;">
+    {% for card in course_cards %}
+      <article class="opp-card">
+        <div class="opp-card-head">
+          <div class="company-logo" style="background: {{ card.course.accent_color }};">{{ card.course.initials }}</div>
+          <div>
+            <h3 style="margin:0;font-size:1.08rem;">{{ card.course.title }}</h3>
+            <small style="color:var(--muted);">{{ card.course.instructor }} &middot; {{ card.course.duration }}</small>
+          </div>
+        </div>
+        <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+          <span class="badge badge-blue">{{ card.course.level }}</span>
+          <span class="badge badge-purple">{{ card.videos_count }} Video{{ card.videos_count|pluralize }}</span>
+          <span class="badge badge-green">{{ card.notes_count }} PDF Note{{ card.notes_count|pluralize }}</span>
+          {% if card.enrolled %}<span class="badge badge-amber">Enrolled &middot; {{ card.progress.pct }}%</span>{% endif %}
+        </div>
+        <p style="color:var(--muted);font-size:0.9rem;margin:0;">{{ card.course.description }}</p>
+        {% if card.enrolled %}
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:0.8rem;font-weight:600;margin-bottom:0.25rem;">
+              <span>Progress ({{ card.progress.completed }}/{{ card.progress.total }} lessons)</span>
+              <span>{{ card.progress.pct }}%</span>
+            </div>
+            <div class="progress-track progress-track-light">
+              <div class="progress-fill" style="width: {{ card.progress.pct }}%;"></div>
+            </div>
+          </div>
+        {% endif %}
+        <div class="opp-actions">
+          <a href="{% url 'studentapp:course_detail' card.course.slug %}" class="btn btn-soft btn-sm">View Course</a>
+          {% if card.enrolled and card.last_lesson %}
+            <a href="{% url 'studentapp:lesson_watch' card.course.slug card.last_lesson.id %}" class="btn btn-primary btn-sm">Continue Learning &rarr;</a>
+          {% else %}
+            <form method="post" action="{% url 'studentapp:course_enroll' card.course.slug %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-primary btn-sm">Enroll Now</button>
+            </form>
+          {% endif %}
+        </div>
+      </article>
+    {% empty %}
+      <div class="panel" style="grid-column:1 / -1;text-align:center;">
+        <p style="color:var(--muted);margin:0;">No published courses match your search.</p>
+      </div>
+    {% endfor %}
+  </div>
+
+  {% if quiz_history %}
+    <div class="panel">
+      <div class="panel-head"><h2>Recent Quiz Scores</h2></div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>Course</th><th>Quiz</th><th>Score</th><th>Result</th><th>Date</th></tr></thead>
+          <tbody>
+            {% for qr in quiz_history %}
+              <tr>
+                <td><strong>{{ qr.quiz.course.title }}</strong></td>
+                <td>{{ qr.quiz.title }}</td>
+                <td>{{ qr.score }}/{{ qr.total_questions }} ({{ qr.percentage }}%)</td>
+                <td><span class="badge {% if qr.passed %}badge-green{% else %}badge-amber{% endif %}">{% if qr.passed %}Passed{% else %}Retry{% endif %}</span></td>
+                <td>{{ qr.taken_at|date:"d M Y" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endif %}
+{% endblock %}

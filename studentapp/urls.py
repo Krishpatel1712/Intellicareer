@@ -3,7 +3,7 @@
 from django.urls import include, path
 from django.views.generic import RedirectView
 
-from . import ai_views, views
+from . import ai_views, learning_views, views
 
 app_name = "studentapp"
 
@@ -26,6 +26,13 @@ urlpatterns = [
     path("career-guidance/", views.career_guidance_view, name="career_guidance"),
     path("skill-assessment/", views.skill_assessment_view, name="skill_assessment"),
     path("skill-assessment/<slug:slug>/", views.take_assessment_view, name="take_assessment"),
+    path("courses/", learning_views.courses_list_view, name="courses"),
+    path("courses/<slug:slug>/", learning_views.course_detail_view, name="course_detail"),
+    path("courses/<slug:slug>/enroll/", learning_views.enroll_course_view, name="course_enroll"),
+    path("courses/<slug:slug>/lessons/<int:lesson_id>/", learning_views.lesson_watch_view, name="lesson_watch"),
+    path("courses/<slug:slug>/lessons/<int:lesson_id>/complete/", learning_views.mark_lesson_complete_view, name="lesson_complete"),
+    path("courses/<slug:slug>/quiz/<int:quiz_id>/", learning_views.course_quiz_view, name="course_quiz"),
+    path("messages/", learning_views.student_messages_view, name="messages"),
     path("notifications/", views.notifications_view, name="notifications"),
     path("notifications/<int:pk>/read/", views.notification_mark_read_view, name="notification_mark_read"),
     path("notifications/read-all/", views.notifications_mark_all_read_view, name="notifications_mark_all_read"),
