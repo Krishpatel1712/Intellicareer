@@ -257,9 +257,13 @@ def _featured_companies_queryset(request):
 def home_view(request):
     """Render the IntelliCareer Home Page showing live approved opportunities first, filled with demo-only samples."""
     from datetime import date
+    import logging
+    from django.db import DatabaseError
+    from django.http import HttpResponse
     from adminapp.models import JobModerationRecord
     from .home_samples import SAMPLE_FEATURED_INTERNSHIPS, SAMPLE_FEATURED_JOBS
 
+    db_logger = logging.getLogger("intellicareer.db")
     today = date.today()
     excluded_mod = [
         JobModerationRecord.STATUS_PENDING,
@@ -274,34 +278,56 @@ def home_view(request):
         & (Q(deadline__isnull=True) | Q(deadline__gte=today))
     )
 
-    categories = (
-        JobCategory.objects.annotate(
-            live_count=Count(
-                "opportunities",
-                filter=Q(
-                    opportunities__is_active=True,
-                    opportunities__listing_status=Opportunity.STATUS_ACTIVE,
-                    opportunities__is_sample=False,
+    try:
+        categories = list(
+            JobCategory.objects.annotate(
+                live_count=Count(
+                    "opportunities",
+                    filter=Q(
+                        opportunities__is_active=True,
+                        opportunities__listing_status=Opportunity.STATUS_ACTIVE,
+                        opportunities__is_sample=False,
+                    )
+                    & (Q(opportunities__deadline__isnull=True) | Q(opportunities__deadline__gte=today)),
+                    distinct=True,
                 )
-                & (Q(opportunities__deadline__isnull=True) | Q(opportunities__deadline__gte=today)),
-                distinct=True,
-            )
+            ).order_by("display_order", "title")
         )
-        .order_by("display_order", "title")
-    )
 
-    live_jobs = list(
-        Opportunity.objects.filter(live_base_q, opportunity_type=Opportunity.TYPE_JOB)
-        .exclude(moderation_record__status__in=excluded_mod)
-        .select_related("category", "company_profile")
-        .order_by("-is_featured", "-created_at")[:6]
-    )
-    live_internships = list(
-        Opportunity.objects.filter(live_base_q, opportunity_type=Opportunity.TYPE_INTERNSHIP)
-        .exclude(moderation_record__status__in=excluded_mod)
-        .select_related("category", "company_profile")
-        .order_by("-is_featured", "-created_at")[:6]
-    )
+        live_jobs = list(
+            Opportunity.objects.filter(live_base_q, opportunity_type=Opportunity.TYPE_JOB)
+            .exclude(moderation_record__status__in=excluded_mod)
+            .select_related("category", "company_profile")
+            .order_by("-is_featured", "-created_at")[:6]
+        )
+        live_internships = list(
+            Opportunity.objects.filter(live_base_q, opportunity_type=Opportunity.TYPE_INTERNSHIP)
+            .exclude(moderation_record__status__in=excluded_mod)
+            .select_related("category", "company_profile")
+            .order_by("-is_featured", "-created_at")[:6]
+        )
+        featured_companies_qs, company_filters = _featured_companies_queryset(request)
+        featured_companies = list(featured_companies_qs)
+        saved_ids = _saved_ids_for_user(request.user)
+    except DatabaseError as exc:
+        db_cfg = settings.DATABASES.get("default", {})
+        db_logger.error(
+            "Database unavailable in home_view (host=%s, port=%s, db=%s): %s",
+            db_cfg.get("HOST") or "<EMPTY>",
+            db_cfg.get("PORT") or "<EMPTY>",
+            db_cfg.get("NAME") or "<EMPTY>",
+            exc,
+        )
+        return HttpResponse(
+            "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+            "<title>Service Temporarily Unavailable — IntelliCareer</title></head>"
+            "<body style='font-family:system-ui,sans-serif;max-width:560px;margin:4rem auto;padding:1.5rem;text-align:center;'>"
+            "<h1>Database Temporarily Unavailable</h1>"
+            "<p>IntelliCareer could not connect to its MySQL database right now. "
+            "No placeholder jobs are shown. Please verify database configuration and try again shortly.</p>"
+            "</body></html>",
+            status=503,
+        )
 
     featured_jobs = list(live_jobs)
     if len(featured_jobs) < 4:
@@ -310,8 +336,6 @@ def home_view(request):
     internships = list(live_internships)
     if len(internships) < 4:
         internships.extend(SAMPLE_FEATURED_INTERNSHIPS[: 4 - len(internships)])
-
-    featured_companies, company_filters = _featured_companies_queryset(request)
 
     return render(
         request,
@@ -329,7 +353,7 @@ def home_view(request):
             "steps": HOW_IT_WORKS_STEPS,
             "features": WHY_CHOOSE_FEATURES,
             "guidance_cards": CAREER_GUIDANCE_CARDS,
-            "saved_ids": _saved_ids_for_user(request.user),
+            "saved_ids": saved_ids,
             **company_filters,
         },
     )

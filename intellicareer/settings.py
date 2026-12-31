@@ -426,5 +426,10 @@ LOGGING = {
             'level': 'INFO',
             'propagate': False,
         },
+        'intellicareer.db': {
+            'handlers': ['console'],
+            'level': 'ERROR',
+            'propagate': False,
+        },
     },
 }
