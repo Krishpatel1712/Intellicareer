@@ -242,19 +242,21 @@ def _build_mysql_config() -> dict:
     if ssl_opts is not None:
         options['ssl'] = ssl_opts
 
-    host = os.getenv('DB_HOST', 'localhost').strip() or 'localhost'
-    if IS_RENDER and host in ('localhost', '127.0.0.1'):
+    default_host = '' if IS_RENDER else '127.0.0.1'
+    host = os.getenv('DB_HOST', default_host).strip()
+    if IS_RENDER and host in ('localhost', '127.0.0.1', ''):
         warnings.warn(
-            'DB_HOST is set to localhost on Render (or unset). Render has no local MySQL server — '
-            'set DATABASE_URL (mysql://...) or DB_HOST/DB_NAME/DB_USER/DB_PASSWORD to a managed MySQL host.',
+            'Production DB_HOST is unset or points to localhost/127.0.0.1 on Render. '
+            'Set DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD (or DATABASE_URL) '
+            'in Render Environment Variables to your external MySQL host (e.g., Filess.io).',
             RuntimeWarning,
             stacklevel=1,
         )
 
     return {
         'ENGINE': 'django.db.backends.mysql',
-        'NAME': os.getenv('DB_NAME', 'intellicareer_db'),
-        'USER': os.getenv('DB_USER', 'root'),
+        'NAME': os.getenv('DB_NAME', '' if IS_RENDER else 'intellicareer_db'),
+        'USER': os.getenv('DB_USER', '' if IS_RENDER else 'root'),
         'PASSWORD': os.getenv('DB_PASSWORD', ''),
         'HOST': host,
         'PORT': os.getenv('DB_PORT', '3306'),
