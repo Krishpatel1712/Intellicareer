@@ -16,7 +16,7 @@
       <div class="table-responsive">
         <table class="table table-hover align-middle mb-0 small">
           <thead class="table-light">
-            <tr><th>Candidate</th><th>Role</th><th>Date &amp; Time</th><th>Mode / Details</th><th>Status</th><th class="text-end">Actions</th></tr>
+            <tr><th>Candidate</th><th>Role</th><th>Date &amp; Time</th><th>Mode / Details</th><th>Response</th><th>Status</th><th class="text-end">Actions</th></tr>
           </thead>
           <tbody>
             {% for iv in interviews %}
@@ -29,6 +29,11 @@
                   {% if iv.meeting_link %}<div class="mt-1"><a href="{{ iv.meeting_link }}" target="_blank" class="small">Meeting Link</a></div>{% endif %}
                 </td>
                 <td>
+                  <span class="badge {% if iv.student_response == 'Accepted' %}bg-success-subtle text-success{% elif iv.student_response == 'Declined' %}bg-danger-subtle text-danger{% else %}bg-warning-subtle text-warning-emphasis{% endif %}">
+                    {{ iv.student_response }}
+                  </span>
+                </td>
+                <td>
                   <form method="post" action="{% url 'companyapp:update_interview_status' iv.pk %}" class="d-flex gap-1 align-items-center">
                     {% csrf_token %}
                     <select name="status" class="form-select form-select-sm" style="width:auto;">
@@ -38,7 +43,10 @@
                   </form>
                 </td>
                 <td class="text-end">
-                  <div class="d-inline-flex gap-1">
+                  <div class="d-inline-flex gap-1 flex-wrap justify-content-end">
+                    {% if iv.room_token and iv.mode == 'Online' and iv.status != 'Cancelled' %}
+                      <a href="{% url 'companyapp:video_room' iv.room_token %}" class="btn btn-sm btn-success"><i class="bi bi-camera-video me-1"></i>Join Room</a>
+                    {% endif %}
                     <a href="{% url 'companyapp:interview_feedback' iv.pk %}" class="btn btn-sm btn-outline-success">Feedback</a>
                     <a href="{% url 'companyapp:edit_interview' iv.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
                     {% if iv.status != 'Cancelled' %}

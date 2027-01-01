@@ -3,7 +3,7 @@
 from django.urls import include, path
 from django.views.generic import RedirectView
 
-from . import ai_views, messaging_views, views
+from . import ai_views, interview_views, messaging_views, views
 
 app_name = "companyapp"
 
@@ -46,6 +46,9 @@ urlpatterns = [
     path("interviews/<int:pk>/edit/", views.edit_interview_view, name="edit_interview"),
     path("interviews/<int:pk>/status/", views.update_interview_status_view, name="update_interview_status"),
     path("interviews/<int:pk>/cancel/", views.cancel_interview_view, name="cancel_interview"),
+    path("interviews/room/<str:token>/", interview_views.video_interview_room_view, name="video_room"),
+    path("interviews/room/<str:token>/signal/send/", interview_views.interview_signal_send_view, name="video_signal_send"),
+    path("interviews/room/<str:token>/signal/poll/", interview_views.interview_signal_poll_view, name="video_signal_poll"),
 
     # Reports, Notifications, Settings & Logout
     path("reports/", views.reports_view, name="reports"),

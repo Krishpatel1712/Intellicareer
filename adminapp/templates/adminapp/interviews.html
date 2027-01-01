@@ -1,0 +1,115 @@
+{% extends 'adminapp/base.html' %}
+
+{% block title %}Manage Interviews — IntelliCareer Admin{% endblock %}
+
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1">Manage Interviews</h1>
+      <p class="text-muted mb-0">Monitor scheduled online and offline interviews across all companies and students.</p>
+    </div>
+    <div class="d-flex gap-2">
+      <span class="badge bg-primary-subtle text-primary fs-6">Total: {{ total_count }}</span>
+      <span class="badge bg-success-subtle text-success fs-6">Accepted: {{ accepted_count }}</span>
+      <span class="badge bg-warning-subtle text-warning-emphasis fs-6">Pending: {{ pending_count }}</span>
+    </div>
+  </div>
+
+  <div class="co-card p-3 mb-4">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-5">
+        <label class="form-label small fw-semibold mb-1">Search</label>
+        <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Student, company, or opportunity title">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold mb-1">Status</label>
+        <select name="status" class="form-select form-select-sm">
+          <option value="">All Statuses</option>
+          {% for st in status_choices %}
+            <option value="{{ st }}" {% if status == st %}selected{% endif %}>{{ st }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold mb-1">Mode</label>
+        <select name="mode" class="form-select form-select-sm">
+          <option value="">All Modes</option>
+          {% for m in mode_choices %}
+            <option value="{{ m }}" {% if mode == m %}selected{% endif %}>{{ m }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2 d-flex gap-1">
+        <button type="submit" class="btn btn-sm btn-primary flex-fill">Filter</button>
+        <a href="{% url 'adminapp:interviews' %}" class="btn btn-sm btn-outline-secondary">Clear</a>
+      </div>
+    </form>
+  </div>
+
+  <div class="co-card p-3">
+    {% if page_obj.object_list %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle small mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Role</th>
+              <th>Company</th>
+              <th>Student</th>
+              <th>Date &amp; Time</th>
+              <th>Mode</th>
+              <th>Student Response</th>
+              <th>Status</th>
+              <th class="text-end">Room</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for iv in page_obj %}
+              <tr>
+                <td><strong>{{ iv.opportunity.title }}</strong><div class="text-muted">{{ iv.opportunity.get_opportunity_type_display }}</div></td>
+                <td>{{ iv.opportunity.company }}</td>
+                <td><strong>{{ iv.student.get_full_name|default:iv.student.username }}</strong><div class="text-muted">{{ iv.student.email }}</div></td>
+                <td>{{ iv.interview_date|date:"d M Y" }}<div class="text-muted">{{ iv.interview_time|time:"H:i" }}</div></td>
+                <td><span class="badge {% if iv.mode == 'Online' %}bg-primary-subtle text-primary{% else %}bg-secondary-subtle text-secondary{% endif %}">{{ iv.mode }}</span></td>
+                <td>
+                  <span class="badge {% if iv.student_response == 'Accepted' %}bg-success-subtle text-success{% elif iv.student_response == 'Declined' %}bg-danger-subtle text-danger{% else %}bg-warning-subtle text-warning-emphasis{% endif %}">
+                    {{ iv.student_response }}
+                  </span>
+                </td>
+                <td>
+                  <span class="badge {% if iv.status == 'Completed' %}bg-success-subtle text-success{% elif iv.status == 'Cancelled' %}bg-danger-subtle text-danger{% else %}bg-info-subtle text-info-emphasis{% endif %}">
+                    {{ iv.status }}
+                  </span>
+                </td>
+                <td class="text-end">
+                  {% if iv.room_token and iv.status != 'Cancelled' %}
+                    <a href="{% url 'companyapp:video_room' iv.room_token %}" class="btn btn-sm btn-outline-primary">
+                      <i class="bi bi-camera-video me-1"></i>Observe
+                    </a>
+                  {% else %}
+                    <span class="text-muted">—</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% if page_obj.has_other_pages %}
+        <nav class="mt-3 d-flex justify-content-center">
+          <ul class="pagination pagination-sm mb-0">
+            {% if page_obj.has_previous %}
+              <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}&q={{ q }}&status={{ status }}&mode={{ mode }}">Prev</a></li>
+            {% endif %}
+            <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+            {% if page_obj.has_next %}
+              <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}&q={{ q }}&status={{ status }}&mode={{ mode }}">Next</a></li>
+            {% endif %}
+          </ul>
+        </nav>
+      {% endif %}
+    {% else %}
+      <p class="text-muted text-center py-4 mb-0">No interviews matched your filters.</p>
+    {% endif %}
+  </div>
+{% endblock %}

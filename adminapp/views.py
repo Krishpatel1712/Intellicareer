@@ -403,8 +403,42 @@ def companies_view(request):
                 company_profile=cp,
                 defaults={"status": new_status, "reviewed_by": request.user, "notes": notes},
             )
+            from accountapp.auth_tracking import record_activity, record_company_join
+            record_company_join(cp)
+            record_activity(
+                request.user,
+                "Company Approval Updated",
+                f"Set '{cp.company_name}' verification status to '{new_status}'.",
+                role=UserProfile.ROLE_ADMIN,
+                related_object_type="CompanyProfile",
+                related_object_id=cp.id,
+            )
             log_admin_action(request.user, "company_verification", "company", cp.id, cp.company_name, f"Set verification to '{new_status}'." + (f" Notes: {notes}" if notes else ""))
             notify_user(cp.user, f"Company Verification: {new_status}", f"'{cp.company_name}' review status: {new_status}." + (f" {notes}" if notes else ""), "status")
+            if new_status == CompanyVerificationRecord.STATUS_APPROVED:
+                from django.urls import reverse
+                from studentapp.models import Notification as StudentNotification
+                student_ids = list(
+                    User.objects.filter(profile__role=UserProfile.ROLE_STUDENT, is_active=True).values_list("id", flat=True)
+                )
+                title = f"New Company Joined: {cp.company_name}"
+                already = set(
+                    StudentNotification.objects.filter(user_id__in=student_ids, title=title).values_list("user_id", flat=True)
+                )
+                comp_url = reverse("accountapp:company_detail", args=[cp.id])
+                to_create = [
+                    StudentNotification(
+                        user_id=sid,
+                        title=title,
+                        message=f"{cp.company_name} ({cp.industry or 'Technology'}, {cp.display_location}) has joined IntelliCareer. Explore its profile and open roles!",
+                        category=StudentNotification.CATEGORY_SYSTEM,
+                        link_url=comp_url,
+                    )
+                    for sid in student_ids
+                    if sid not in already
+                ]
+                if to_create:
+                    StudentNotification.objects.bulk_create(to_create)
             from accountapp.email_service import send_company_verification_email
             send_company_verification_email(cp, new_status, notes)
             messages.success(request, f"Updated '{cp.company_name}' approval status to '{new_status}'.")

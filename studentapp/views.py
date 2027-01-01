@@ -193,6 +193,14 @@ def dashboard_view(request):
         .order_by("company_name")
     )
 
+    from companyapp.models import Interview
+    upcoming_interviews = (
+        Interview.objects.filter(student=request.user)
+        .exclude(status=Interview.STATUS_CANCELLED)
+        .select_related("opportunity", "company__company_profile")
+        .order_by("interview_date", "interview_time")[:5]
+    )
+
     ctx.update(
         {
             "total_applied_jobs": total_applied_jobs,
@@ -201,6 +209,7 @@ def dashboard_view(request):
             "total_interviews": total_interviews,
             "total_shortlisted": total_shortlisted,
             "recent_applications": user_apps[:5],
+            "upcoming_interviews": upcoming_interviews,
             "recommended_jobs": _recommended_opportunities(profile, Opportunity.TYPE_JOB, 3),
             "recommended_internships": _recommended_opportunities(profile, Opportunity.TYPE_INTERNSHIP, 2),
             "hiring_job_companies": company_base.filter(active_jobs_count__gt=0)[:6],

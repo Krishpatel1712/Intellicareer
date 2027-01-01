@@ -105,6 +105,44 @@
     </div>
 
     <div>
+      <!-- Upcoming Interviews -->
+      {% if upcoming_interviews %}
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Upcoming Interviews</h2>
+            <span class="badge badge-amber">{{ upcoming_interviews|length }}</span>
+          </div>
+          {% for iv in upcoming_interviews %}
+            <div class="list-row" style="align-items:flex-start;flex-wrap:wrap;gap:0.65rem;">
+              <div>
+                <strong>{{ iv.opportunity.title }}</strong>
+                <span class="badge {% if iv.student_response == 'Accepted' %}badge-green{% elif iv.student_response == 'Declined' %}badge-red{% else %}badge-amber{% endif %}" style="margin-left:0.3rem;">{{ iv.student_response }}</span><br>
+                <small style="color:var(--muted);">{{ iv.opportunity.company }} &middot; {{ iv.interview_date|date:"d M Y" }} at {{ iv.interview_time|time:"H:i" }} &middot; {{ iv.mode }}</small>
+              </div>
+              <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;">
+                {% if iv.mode == 'Online' and iv.room_token %}
+                  <a href="{% url 'companyapp:video_room' iv.room_token %}" class="btn btn-primary btn-sm">Join Video Room</a>
+                {% endif %}
+                {% if iv.student_response != 'Accepted' %}
+                  <form method="post" action="{% url 'studentapp:interview_respond' iv.pk %}" style="display:inline;">
+                    {% csrf_token %}
+                    <input type="hidden" name="response" value="Accepted">
+                    <button type="submit" class="btn btn-secondary btn-sm">Accept</button>
+                  </form>
+                {% endif %}
+                {% if iv.student_response != 'Declined' %}
+                  <form method="post" action="{% url 'studentapp:interview_respond' iv.pk %}" style="display:inline;">
+                    {% csrf_token %}
+                    <input type="hidden" name="response" value="Declined">
+                    <button type="submit" class="btn btn-danger btn-sm">Decline</button>
+                  </form>
+                {% endif %}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
       <!-- Recommended Internships -->
       <div class="panel">
         <div class="panel-head">

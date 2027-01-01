@@ -3,6 +3,7 @@
 from django.urls import include, path
 from django.views.generic import RedirectView
 
+from companyapp import interview_views as company_interview_views
 from . import ai_views, learning_views, views
 
 app_name = "studentapp"
@@ -20,6 +21,7 @@ urlpatterns = [
     path("opportunities/<slug:slug>/save/", views.toggle_saved_view, name="toggle_saved"),
     path("applications/", views.my_applications_view, name="my_applications"),
     path("applications/<int:pk>/withdraw/", views.withdraw_application_view, name="withdraw_application"),
+    path("interviews/<int:pk>/respond/", company_interview_views.student_interview_respond_view, name="interview_respond"),
     path("saved-jobs/", views.saved_jobs_view, name="saved_jobs"),
     path("resume-builder/", views.resume_builder_view, name="resume_builder"),
     path("resume-builder/download-pdf/", views.resume_download_pdf_view, name="resume_download_pdf"),

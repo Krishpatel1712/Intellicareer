@@ -771,6 +771,10 @@ def schedule_interview_view(request):
             matching_app = Application.objects.filter(opportunity=iv.opportunity, applicant=iv.student).first()
             iv.application = matching_app
             iv.save()
+            room_url = reverse("companyapp:video_room", args=[iv.room_token])
+            if iv.mode == Interview.MODE_ONLINE and not iv.meeting_link:
+                iv.meeting_link = request.build_absolute_uri(room_url)
+                iv.save(update_fields=["meeting_link", "updated_at"])
             from accountapp.email_service import send_interview_scheduled_email
             send_interview_scheduled_email(iv)
             if matching_app:
@@ -784,7 +788,7 @@ def schedule_interview_view(request):
                     f"{iv.interview_date.strftime('%d %b %Y')} at {iv.interview_time.strftime('%H:%M')}."
                 ),
                 category=StudentNotification.CATEGORY_INTERVIEW,
-                link_url=reverse("studentapp:my_applications"),
+                link_url=room_url if iv.mode == Interview.MODE_ONLINE else reverse("studentapp:my_applications"),
             )
             messages.success(request, f"Interview scheduled for {iv.student.get_full_name() or iv.student.username}!")
             return redirect("companyapp:interviews")
@@ -806,6 +810,10 @@ def edit_interview_view(request, pk: int):
         form = InterviewForm(request.POST, instance=iv, company_user=request.user, student_qs=student_qs)
         if form.is_valid():
             saved = form.save()
+            room_url = reverse("companyapp:video_room", args=[saved.room_token])
+            if saved.mode == Interview.MODE_ONLINE and not saved.meeting_link:
+                saved.meeting_link = request.build_absolute_uri(room_url)
+                saved.save(update_fields=["meeting_link", "updated_at"])
             StudentNotification.objects.create(
                 user=saved.student,
                 title=f"Interview Updated: {saved.opportunity.title}",
@@ -814,7 +822,7 @@ def edit_interview_view(request, pk: int):
                     f"{saved.interview_date.strftime('%d %b %Y')} at {saved.interview_time.strftime('%H:%M')} ({saved.status})."
                 ),
                 category=StudentNotification.CATEGORY_INTERVIEW,
-                link_url=reverse("studentapp:my_applications"),
+                link_url=room_url if saved.mode == Interview.MODE_ONLINE else reverse("studentapp:my_applications"),
             )
             messages.success(request, "Interview updated and student notified.")
             return redirect("companyapp:interviews")

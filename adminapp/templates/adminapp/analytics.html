@@ -1,0 +1,191 @@
+{% extends 'adminapp/base.html' %}
+
+{% block title %}Job Market Insights &amp; Analytics — IntelliCareer Admin{% endblock %}
+
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-1">Job Market Insights &amp; Analytics</h1>
+      <p class="text-muted mb-0">Live MySQL analytics for <strong>{{ range_label }}</strong> ({{ start_date|date:"d M Y" }} &ndash; {{ end_date|date:"d M Y" }}).</p>
+    </div>
+    <div class="btn-group btn-group-sm" role="group" aria-label="Quick date range">
+      <a href="?range=today" class="btn {% if range_key == 'today' %}btn-primary{% else %}btn-outline-primary{% endif %}">Today</a>
+      <a href="?range=7d" class="btn {% if range_key == '7d' %}btn-primary{% else %}btn-outline-primary{% endif %}">Last 7 Days</a>
+      <a href="?range=30d" class="btn {% if range_key == '30d' %}btn-primary{% else %}btn-outline-primary{% endif %}">Last 30 Days</a>
+      <a href="?range=90d" class="btn {% if range_key == '90d' %}btn-primary{% else %}btn-outline-primary{% endif %}">Last 3 Months</a>
+    </div>
+  </div>
+
+  <div class="co-card p-3 mb-4">
+    <form method="get" class="row g-2 align-items-end">
+      <input type="hidden" name="range" value="custom">
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold mb-1">Start Date</label>
+        <input type="date" name="start" value="{{ start_date|date:'Y-m-d' }}" class="form-control form-control-sm" required>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold mb-1">End Date</label>
+        <input type="date" name="end" value="{{ end_date|date:'Y-m-d' }}" class="form-control form-control-sm" required>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold mb-1">Grouping</label>
+        <select name="group" class="form-select form-select-sm">
+          <option value="daily" {% if group_by == 'daily' %}selected{% endif %}>Daily</option>
+          <option value="weekly" {% if group_by == 'weekly' %}selected{% endif %}>Weekly</option>
+          <option value="monthly" {% if group_by == 'monthly' %}selected{% endif %}>Monthly</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <button type="submit" class="btn btn-sm btn-primary w-100"><i class="bi bi-funnel me-1"></i>Apply Range</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-2">
+      <div class="co-card p-3 h-100">
+        <div class="small text-muted">Jobs Posted</div>
+        <div class="h4 fw-bold text-primary mb-0">{{ metrics.jobs_count }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-2">
+      <div class="co-card p-3 h-100">
+        <div class="small text-muted">Internships</div>
+        <div class="h4 fw-bold text-info mb-0">{{ metrics.internships_count }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-2">
+      <div class="co-card p-3 h-100">
+        <div class="small text-muted">Applications</div>
+        <div class="h4 fw-bold text-success mb-0">{{ metrics.applications_count }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-2">
+      <div class="co-card p-3 h-100">
+        <div class="small text-muted">Interviews</div>
+        <div class="h4 fw-bold text-warning-emphasis mb-0">{{ metrics.interviews_count }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-2">
+      <div class="co-card p-3 h-100">
+        <div class="small text-muted">New Students</div>
+        <div class="h4 fw-bold text-dark mb-0">{{ metrics.students_count }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-2">
+      <div class="co-card p-3 h-100">
+        <div class="small text-muted">New Companies</div>
+        <div class="h4 fw-bold text-secondary mb-0">{{ metrics.companies_count }}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4 mb-4">
+    <div class="col-lg-8">
+      <div class="co-card p-3 h-100">
+        <h2 class="h6 fw-bold mb-3">Opportunities &amp; Applications Trend ({{ group_by|title }})</h2>
+        <div style="position:relative;height:290px;">
+          <canvas id="trendChart"></canvas>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="co-card p-3 h-100">
+        <h2 class="h6 fw-bold mb-3">Application Status Breakdown</h2>
+        <div style="position:relative;height:290px;">
+          <canvas id="statusChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-6">
+      <div class="co-card p-3 h-100">
+        <h2 class="h6 fw-bold mb-3">Top In-Demand Skills</h2>
+        <div style="position:relative;height:280px;">
+          <canvas id="skillsChart"></canvas>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="co-card p-3 h-100">
+        <h2 class="h6 fw-bold mb-3">Top Company Industries</h2>
+        <div style="position:relative;height:280px;">
+          <canvas id="industriesChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {{ chart_data|json_script:"analyticsChartData" }}
+{% endblock %}
+
+{% block extra_js %}
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script>
+    (function () {
+      const raw = document.getElementById("analyticsChartData");
+      if (!raw || typeof Chart === "undefined") return;
+      const data = JSON.parse(raw.textContent);
+
+      new Chart(document.getElementById("trendChart"), {
+        type: "line",
+        data: {
+          labels: data.trend_labels,
+          datasets: [
+            { label: "Jobs", data: data.trend_jobs, borderColor: "#2563eb", backgroundColor: "rgba(37,99,235,0.12)", tension: 0.3, fill: true },
+            { label: "Internships", data: data.trend_internships, borderColor: "#7c3aed", backgroundColor: "rgba(124,58,237,0.10)", tension: 0.3, fill: true },
+            { label: "Applications", data: data.trend_apps, borderColor: "#059669", backgroundColor: "rgba(5,150,105,0.10)", tension: 0.3, fill: true },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
+        },
+      });
+
+      new Chart(document.getElementById("statusChart"), {
+        type: "doughnut",
+        data: {
+          labels: data.status_labels.length ? data.status_labels : ["No Data"],
+          datasets: [{
+            data: data.status_values.length ? data.status_values : [1],
+            backgroundColor: data.status_values.length
+              ? ["#2563eb", "#7c3aed", "#f59e0b", "#10b981", "#ef4444", "#06b6d4", "#64748b"]
+              : ["#e2e8f0"],
+          }],
+        },
+        options: { responsive: true, maintainAspectRatio: false },
+      });
+
+      new Chart(document.getElementById("skillsChart"), {
+        type: "bar",
+        data: {
+          labels: data.skill_labels,
+          datasets: [{ label: "Mentions in Opportunities", data: data.skill_values, backgroundColor: "#4f46e5" }],
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { x: { beginAtZero: true, ticks: { precision: 0 } } },
+        },
+      });
+
+      new Chart(document.getElementById("industriesChart"), {
+        type: "bar",
+        data: {
+          labels: data.industry_labels,
+          datasets: [{ label: "Companies", data: data.industry_values, backgroundColor: "#0ea5e9" }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
+        },
+      });
+    })();
+  </script>
+{% endblock %}

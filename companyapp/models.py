@@ -166,6 +166,13 @@ class Interview(models.Model):
     location = models.CharField(max_length=255, blank=True)
     notes = models.TextField(blank=True)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_SCHEDULED)
+    room_token = models.CharField(max_length=64, unique=True, null=True, blank=True, db_index=True)
+    RESPONSE_CHOICES = [
+        ("Pending", "Pending"),
+        ("Accepted", "Accepted"),
+        ("Declined", "Declined"),
+    ]
+    student_response = models.CharField(max_length=20, choices=RESPONSE_CHOICES, default="Pending")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -173,8 +180,33 @@ class Interview(models.Model):
         ordering = ["interview_date", "interview_time"]
         indexes = [models.Index(fields=["company", "status", "interview_date"])]
 
+    def save(self, *args, **kwargs):
+        if not self.room_token:
+            import secrets
+            self.room_token = secrets.token_urlsafe(24)[:48]
+        super().save(*args, **kwargs)
+
     def __str__(self) -> str:
         return f"{self.opportunity.title} — {self.student.username} ({self.interview_date})"
+
+
+class InterviewSignal(models.Model):
+    """Secure database-backed WebRTC signaling message (SDP offer/answer, ICE, leave).
+
+    Enables real-time video interview signaling natively on WSGI/Gunicorn without requiring Redis.
+    """
+
+    interview = models.ForeignKey(Interview, on_delete=models.CASCADE, related_name="signals")
+    sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="interview_signals")
+    signal_type = models.CharField(max_length=16, db_index=True)
+    payload = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self) -> str:
+        return f"{self.signal_type} by {self.sender.username} (iv#{self.interview_id})"
 
 
 class CompanyNotification(models.Model):

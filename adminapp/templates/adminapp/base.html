@@ -52,6 +52,12 @@
       <a href="{% url 'adminapp:applications' %}" class="co-nav-link {% if active_menu == 'applications' %}active{% endif %}">
         <i class="bi bi-file-earmark-person"></i> Applications
       </a>
+      <a href="{% url 'adminapp:interviews' %}" class="co-nav-link {% if active_menu == 'interviews' %}active{% endif %}">
+        <i class="bi bi-camera-video"></i> Manage Interviews
+      </a>
+      <a href="{% url 'adminapp:analytics' %}" class="co-nav-link {% if active_menu == 'analytics' %}active{% endif %}">
+        <i class="bi bi-graph-up-arrow"></i> Market Analytics
+      </a>
       <a href="{% url 'adminapp:contact_messages' %}" class="co-nav-link {% if active_menu == 'contact_messages' %}active{% endif %}">
         <i class="bi bi-envelope-paper"></i> Contact Messages
       </a>
